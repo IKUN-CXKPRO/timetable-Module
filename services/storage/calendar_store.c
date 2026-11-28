@@ -33,6 +33,21 @@ static void ensure_cal_dir(void)
     (void)mk("/data/app/calendar", 0755u);
 }
 
+int cal_file_size(void)
+{
+    typedef int (*open_fn)(const char *, int, ...);
+    typedef int64_t (*lseek_fn)(int, int64_t, int);
+    typedef int (*close_fn)(int);
+    int fd;
+    int64_t size;
+
+    fd = ((open_fn)(uintptr_t)FW_OPEN)(CAL_DB_PATH, 0);
+    if (fd < 0) return -1;
+    size = ((lseek_fn)(uintptr_t)FW_LSEEK)(fd, 0, 2);
+    (void)((close_fn)(uintptr_t)FW_CLOSE)(fd);
+    return (size > 0) ? (int)size : 0;
+}
+
 static uint8_t s_buf[CAL_BUF_SIZE];
 static cal_item s_items[CAL_MAX_ITEMS_IN_DB];
 
@@ -384,7 +399,7 @@ int cal_load(cal_item *out, int max)
 
     ensure_cal_dir();
     if (unqlite_open(&db, CAL_DB_PATH, UNQLITE_OPEN_CREATE) != UNQLITE_OK) {
-        s_last_error = -10;
+        s_last_error = -10;   /* cal_load: 打开失败 */
         return -1;
     }
     rc = load_db(db, &count);
@@ -409,7 +424,7 @@ int cal_append(const cal_item *item)
 
     ensure_cal_dir();
     if (unqlite_open(&db, CAL_DB_PATH, UNQLITE_OPEN_CREATE) != UNQLITE_OK) {
-        s_last_error = -20;
+        s_last_error = -20;   /* cal_append: 打开失败 */
         return -1;
     }
 
@@ -439,8 +454,9 @@ int cal_append(const cal_item *item)
 
     if (unqlite_kv_store(db, CAL_KEY, -1, s_buf, (unqlite_int64)w.len) == UNQLITE_OK) {
         rc = 0;
+        s_last_error = 0;
     } else {
-        s_last_error = -30;
+        s_last_error = -30;   /* kv_store 失败 */
     }
     unqlite_close(db);
     return rc;

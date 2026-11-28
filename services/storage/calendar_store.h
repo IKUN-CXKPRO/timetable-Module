@@ -31,6 +31,12 @@ typedef struct {
     char field9[CAL_TEXT_MAX];
 } cal_item;
 
+/* 库文件是否存在及其字节数（-1 打不开） */
+int cal_file_size(void);
+
+/* 最近一次 cal_append 的返回值（0 成功） */
+int cal_last_error(void);
+
 /* 读取全部条目，返回条数（失败返回负值） */
 int cal_load(cal_item *out, int max);
 

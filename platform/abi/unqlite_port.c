@@ -38,7 +38,9 @@ typedef int (*fw_open_fn)(const char *, int, ...);
 typedef int (*fw_close_fn)(int);
 typedef int32_t (*fw_read_fn)(int, void *, uint32_t);
 typedef int32_t (*fw_write_fn)(int, const void *, uint32_t);
-typedef int32_t (*fw_lseek_fn)(int, int32_t, int);
+/* 符号表原型是 int64_t(int, int64_t, int)：offset 是 64 位，占 r2:r3。
+ * 早先按 32 位写，参数错位，UnQLite 的每次寻址都落到错误位置。 */
+typedef int64_t (*fw_lseek_fn)(int, int64_t, int);
 typedef int (*fw_one_path_fn)(const char *);
 typedef int (*fw_fd_fn)(int);
 typedef int (*fw_two_path_fn)(const char *, const char *);
@@ -326,10 +328,9 @@ int32_t write(int fd, const void *buf, uint32_t n)
     return fw_write()(fd, buf, n);
 }
 
-/* NuttX 的 off_t 为 32 位，参数只占一个寄存器，不能按 int64 传 */
 int64_t lseek(int fd, int64_t offset, int whence)
 {
-    return (int64_t)fw_lseek()(fd, (int32_t)offset, whence);
+    return fw_lseek()(fd, offset, whence);
 }
 
 int unlink(const char *path)

@@ -90,9 +90,22 @@ int32_t tt_test_on_create(uint32_t page, uint32_t root, uint32_t start_data)
         char line[64];
         int at = 0;
         const char *n = (s_cal_count > 0) ? s_cal_first.title : "\0";
+        int sz = cal_file_size();
+        int err = cal_last_error();
         line[at++] = 'N';
         line[at++] = '=';
-        line[at++] = (char)('0' + (s_cal_count > 9 ? 9 : s_cal_count));
+        if (s_cal_count < 0) { line[at++] = '-'; line[at++] = '1'; }
+        else line[at++] = (char)('0' + (s_cal_count > 9 ? 9 : s_cal_count));
+        line[at++] = ' ';
+        line[at++] = 'S';
+        line[at++] = '=';
+        if (sz < 0) { line[at++] = 'X'; }
+        else if (sz == 0) { line[at++] = '0'; }
+        else if (sz >= 1000) { line[at++] = (char)('0' + (sz / 1000) % 10); line[at++] = (char)('0' + (sz / 100) % 10); }
+        else { line[at++] = (char)('0' + (sz / 10) % 10); line[at++] = (char)('0' + sz % 10); }
+        line[at++] = ' ';
+        line[at++] = 'E';
+        line[at++] = (char)('0' + (err < 0 ? 1 : 0));
         line[at++] = ' ';
         /* 末尾带最近一次写入的错误码，方便真机排错 */
         line[at++] = 'e';
