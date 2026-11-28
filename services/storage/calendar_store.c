@@ -20,6 +20,19 @@
 #define CAL_BUF_SIZE 8192
 #define CAL_MAX_ITEMS_IN_DB 256
 
+/* UnQLite 的 OPEN_CREATE 只建文件、不建目录。
+ * 这台设备若从没同步过日程，/data/app/calendar 根本不存在，open 会直接失败，
+ * 文件自然永远不会出现。所以开库前先补两级目录（已存在时 mkdir 返回 -1，忽略）。
+ * 与 Chaos 用的是同一个 NuttX mkdir（0x0C1D05E9）。 */
+static void ensure_cal_dir(void)
+{
+    typedef int (*mkdir_fn)(const char *, uint32_t);
+    const mkdir_fn mk = (mkdir_fn)(uintptr_t)FW_MKDIR;
+    if (mk == 0) return;
+    (void)mk("/data/app", 0755u);
+    (void)mk("/data/app/calendar", 0755u);
+}
+
 static uint8_t s_buf[CAL_BUF_SIZE];
 static cal_item s_items[CAL_MAX_ITEMS_IN_DB];
 
@@ -369,6 +382,7 @@ int cal_load(cal_item *out, int max)
     int i;
     int rc;
 
+    ensure_cal_dir();
     if (unqlite_open(&db, CAL_DB_PATH, UNQLITE_OPEN_CREATE) != UNQLITE_OK) {
         s_last_error = -10;
         return -1;
@@ -393,6 +407,7 @@ int cal_append(const cal_item *item)
     pb_writer w;
     int rc = -1;
 
+    ensure_cal_dir();
     if (unqlite_open(&db, CAL_DB_PATH, UNQLITE_OPEN_CREATE) != UNQLITE_OK) {
         s_last_error = -20;
         return -1;
