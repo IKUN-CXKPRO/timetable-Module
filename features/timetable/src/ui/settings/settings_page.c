@@ -3,6 +3,7 @@
  */
 #include <stdint.h>
 
+#include "calendar_store.h"
 #include "course_table.h"
 #include "firmware.h"
 #include "layout.h"
@@ -68,7 +69,13 @@ static void build_settings_content(void *content)
         at = append_num(sync_sub, at, s_sync_result);
         at = append_str(sync_sub, at, " 节课程", sizeof(sync_sub));
     } else {
+        int err = cal_last_error();
         at = append_str(sync_sub, at, "同步失败", sizeof(sync_sub));
+        if (err < 0) {
+            at = append_str(sync_sub, at, " (-", sizeof(sync_sub));
+            at = append_num(sync_sub, at, -err);
+            at = append_str(sync_sub, at, ")", sizeof(sync_sub));
+        }
     }
     sync_sub[at] = '\0';
 

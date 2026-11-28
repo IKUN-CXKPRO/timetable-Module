@@ -376,7 +376,11 @@ static int load_db(unqlite *db, int *count)
         return 0;
     }
     if (rc != UNQLITE_OK) return -1;
-    if (size <= 0 || size > (unqlite_int64)CAL_BUF_SIZE) return -1;
+    if (size == 0) {
+        *count = 0;
+        return 0;
+    }
+    if (size < 0 || size > (unqlite_int64)CAL_BUF_SIZE) return -1;
 
     rc = unqlite_kv_fetch(db, CAL_KEY, -1, s_buf, &size);
     if (rc != UNQLITE_OK) return -1;
@@ -462,7 +466,7 @@ int cal_append(const cal_item *item)
         s_last_error = -30;   /* kv_store / commit 失败 */
     }
     unqlite_close(db);
-    if (rc == 0) {
+    if (rc == 0 && FW_CALENDAR_RELOAD != 0u) {
         /* 通知系统日历重读 /data/app/calendar/calendar.db 到内存链表并刷新提醒 */
         typedef void (*cal_reload_fn)(void);
         ((cal_reload_fn)(uintptr_t)FW_CALENDAR_RELOAD)();
@@ -540,7 +544,7 @@ int cal_replace(const char *old_title, uint32_t old_start, const cal_item *new_i
         s_last_error = -30;
     }
     unqlite_close(db);
-    if (rc == 0) {
+    if (rc == 0 && FW_CALENDAR_RELOAD != 0u) {
         typedef void (*cal_reload_fn)(void);
         ((cal_reload_fn)(uintptr_t)FW_CALENDAR_RELOAD)();
     }
@@ -582,7 +586,7 @@ int cal_sync_batch(const cal_item *items, int count)
         s_last_error = -30;
     }
     unqlite_close(db);
-    if (rc == 0) {
+    if (rc == 0 && FW_CALENDAR_RELOAD != 0u) {
         typedef void (*cal_reload_fn)(void);
         ((cal_reload_fn)(uintptr_t)FW_CALENDAR_RELOAD)();
     }
