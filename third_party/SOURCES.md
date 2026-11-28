@@ -20,6 +20,18 @@
 - 改动：无。`third_party/canopus` 保持原样，构建过程只读；目标包以只读挂载方式进入
   `build/canopus-root/`。
 
+## Chaos-Module（`toolchain/packaging/` 内的 Python 派生实现）
+
+- 来源：Chaos-Module（本地副本 `Research/Chaos-Module`）
+- 许可证：AGPL-3.0-only
+- 复用的部分（**源码级派生，已按本项目调整**）：
+  - `tools/p67_pack.py` → `toolchain/packaging/watchface_container.py`
+    （表盘容器打包/解析；改动：版本号改为显式传入、新增 `verify()` 回读校验、
+    去掉对 supervisor/Cargo.toml 的依赖）
+  - `tools/gen_preview.py` 的格式还原结论 → `toolchain/packaging/make_preview.py`
+    （预览块 + 小米 RLE 压缩；重写：不依赖 PIL、不绘制文字，纯像素生成并做编解码回环校验）
+- 未复制：Chaos 的安装器 Lua、supervisor、Rust UI 与业务代码。
+
 ## 参考项目中未直接纳入本仓库的资料
 
 - `Research/Firmware/10p-p67/3.101.043/` — 固件镜像，仅用于核对 `firmware_sha256`，不提交。

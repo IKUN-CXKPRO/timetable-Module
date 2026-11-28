@@ -23,13 +23,13 @@ dist/10pro-3.101.043/
 ├── timetable.elf               # 课程表模块（ELF32 / ET_REL / ARM，零导入）
 ├── timetable.ko                # 同上，按 modlib 习惯命名
 ├── canopus_supervisor.elf      # 运行环境 Supervisor（模块注册 / 原生应用注册）
-├── timetable-installer.zip     # 表盘加载器安装包（main.lua + 资源）
+├── timetable-installer.bin     # 表盘加载器安装包（5A A5 34 12 容器，可直接安装）
 └── build-info.json             # 产物清单与 SHA-256，device_status=NOT_PROBED
 ```
 
-安装包内的资源：`main.lua`、`canopus_supervisor-<target>.bin`、`timetable-<canopus-target>.bin`（模块）、`timetable-<canopus-target>.cmi.bin`（CMI2 回执）、`timetable_icon.bin`、`manager_icon.bin`。
+`timetable-installer.bin` 是真正的表盘容器，不是 zip：主头 `0xA8` + 11 组 `(count, offset)` + 风格名 72B + 定义表 + 根属性 + 预览块 + 资源块，资源统一挂在 `_lua/xiaomi-band-10-pro-3.101.043/` 下，与 `main.lua` 同目录（即运行时的 `SCRIPT_PATH`）。预览块是 LVGL v8 图像描述 + 小米 RLE 压缩（magic `0x5AA521E0`，m=1，1024B 调色板 + w*h 索引）。
 
-> **关于 `.bin`**：真正的表盘包（`5A A5 34 12` 头 + 12 位表盘 ID）只能由官方 Windows 表盘编译器（`WatchFace/scripts/build_face.ps1` + `Compiler.exe`）生成，macOS 上无法产出。本项目因此交付**待编译资源包** `timetable-installer.zip`，内容即编译器的输入，未伪造 `.bin`。
+容器内资源：`main.lua`、`canopus_supervisor-<target>.bin`、`timetable-<canopus-target>.bin`（模块）、`timetable-<canopus-target>.cmi.bin`（CMI2 回执）、`timetable_icon.bin`、`manager_icon.bin`。
 
 ## 架构
 
@@ -64,7 +64,9 @@ third_party/canopus   复用的 SDK / 运行时 / 构建工具（只读）
 - 模块与 Supervisor 均编译通过，且通过 `canopus verify`：0 个未定义符号、无越界绝对地址、无禁用段。
 - Supervisor 128392 / 133120 字节，与参考项目对同一目标的构建体积一致。
 - CMI2 回执与 ELF 的长度、SHA-256、模块 ID、目标 ID、固件 SHA-256 全部匹配。
-- 安装器 Lua 通过 `luac -p` 语法检查；安装包资源齐全且内嵌 ELF 与 dist 一致。
+- 表盘容器可回读：魔数、版本字、表盘 ID、预览尺寸、6 个资源名与字节逐项一致。
+- 安装器 Lua 通过 `luac -p` 语法检查。
+- 预览块 RLE 通过编码→解码回环校验。
 
 **未验证（无真机授权）**：安装、启动、页面渲染、触摸与返回行为全部未经真机确认。`build-info.json` 中 `device_status` 保持 `NOT_PROBED`。
 

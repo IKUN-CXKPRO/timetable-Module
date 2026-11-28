@@ -18,11 +18,14 @@ import json
 import struct
 import sys
 import tomllib
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
+
+# 表盘容器解析器（打包器同源）
+sys.path.insert(0, str(ROOT / "toolchain" / "packaging"))
+import watchface_container as container_module  # noqa: E402
 
 failures: list[str] = []
 checks = 0
@@ -73,22 +76,45 @@ def check_target(target_id: str) -> None:
     check(not budget or len(supervisor) <= budget, "Supervisor 未超体积预算",
           f"{len(supervisor)} > {budget}")
 
-    archive = out / f"{stem}-installer.zip"
-    with zipfile.ZipFile(archive) as bundle:
-        names = set(bundle.namelist())
-        expected = {
-            "main.lua",
-            f"canopus_supervisor-{target_id}.bin",
-            f"{stem}-{profile['canopus_target_id']}.bin",
-            f"{stem}-{profile['canopus_target_id']}.cmi.bin",
-            f"{stem}_icon.bin",
-            "manager_icon.bin",
-        }
-        check(expected <= names, "安装包资源齐全", str(sorted(expected - names)))
-        packed_elf = bundle.read(f"{stem}-{profile['canopus_target_id']}.bin")
-        check(packed_elf == module_elf, "安装包内嵌 ELF 与 dist 一致")
-        receipt = bundle.read(f"{stem}-{profile['canopus_target_id']}.cmi.bin")
-        main_lua = bundle.read("main.lua").decode("utf-8", "replace")
+    container = out / f"{stem}-installer.bin"
+    packed_bytes = container.read_bytes()
+    info_container = container_module.inspect(container)
+    check(packed_bytes[:4] == b"\x5a\xa5\x34\x12", "表盘容器魔数为 5A A5 34 12")
+    check(info_container["magic"] == container_module.MAGIC, "容器主头魔数正确")
+    check(info_container["version"] == container_module.version_word(module_manifest["version"]),
+          "容器版本号与模块版本一致", f"{info_container['version']:#x}")
+    check(info_container["id"] == module_manifest["watchface_id"]
+          and len(info_container["id"]) == 12 and info_container["id"].isdigit()
+          and not info_container["id"].startswith("1209"),
+          "表盘 ID 为 12 位自建 ID", info_container["id"])
+    display = tomllib.loads((ROOT / "devices" / profile["device"] / "display.toml").read_text(encoding="utf-8"))
+    check(tuple(info_container["preview"]) == (display["width"], display["height"]),
+          "预览块尺寸与机型一致", str(info_container["preview"]))
+
+    prefix = f"_lua/{profile['canopus_target_id']}/"
+    packed = {item["name"]: item for item in info_container["files"]}
+    expected = {
+        prefix + "main.lua",
+        prefix + f"canopus_supervisor-{target_id}.bin",
+        prefix + f"{stem}-{profile['canopus_target_id']}.bin",
+        prefix + f"{stem}-{profile['canopus_target_id']}.cmi.bin",
+        prefix + f"{stem}_icon.bin",
+        prefix + "manager_icon.bin",
+    }
+    check(expected <= set(packed), "容器资源齐全", str(sorted(expected - set(packed))))
+    check(all(name.startswith(prefix) for name in packed), "全部资源位于 _lua/<target>/ 目录")
+
+    # 从容器里把资源原样取回，做字节级比对。
+    raw = packed_bytes
+    offsets = {item["name"]: item["offset"] for item in info_container["files"]}
+    payload = {name: container_module.read_block(raw, offsets[name])["data"]
+               for name in expected if name in offsets}
+    packed_elf = payload[prefix + f"{stem}-{profile['canopus_target_id']}.bin"]
+    check(packed_elf == module_elf, "容器内嵌 ELF 与 dist 一致")
+    check(payload[prefix + f"canopus_supervisor-{target_id}.bin"] == supervisor,
+          "容器内嵌 Supervisor 与 dist 一致")
+    receipt = payload[prefix + f"{stem}-{profile['canopus_target_id']}.cmi.bin"]
+    main_lua = payload[prefix + "main.lua"].decode("utf-8", "replace")
     check(hashlib.sha256(packed_elf).digest() == receipt[144:176], "回执 SHA-256 与 ELF 匹配")
     check(struct.unpack_from("<I", receipt, 24)[0] == len(packed_elf), "回执记录长度与 ELF 匹配")
     check(receipt[32:64].split(b"\0")[0].decode() == stem, "回执模块 ID 正确")
