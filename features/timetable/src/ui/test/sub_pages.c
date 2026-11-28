@@ -13,7 +13,6 @@
 #include "ui.h"
 
 typedef void *(*title_create_fn)(void *root, const char *text, uint32_t flags, void *cb, void *user);
-typedef void *(*content_create_fn)(void *root);
 typedef void (*obj_delete_fn)(void *obj);
 typedef void (*set_size_fn)(void *obj, int32_t w, int32_t h);
 typedef void (*set_width_fn)(void *obj, int32_t w);
@@ -179,7 +178,6 @@ int32_t tt_dt_on_ui_destroy(uint32_t p) { (void)p; s_time_w1 = 0; s_time_w2 = 0;
 int32_t tt_dt_on_create(uint32_t page, uint32_t root, uint32_t start_data)
 {
     title_create_fn title_create = (title_create_fn)(uintptr_t)FW_LVX_PAGE_TITLE_CREATE;
-    content_create_fn content_create = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
     clear_state_fn clear_state = (clear_state_fn)(uintptr_t)FW_OBJ_CLEAR_STATE;
@@ -193,15 +191,15 @@ int32_t tt_dt_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     (void)page; (void)start_data;
     if (root == 0u) return -1;
     (void)title_create(sroot, is_end ? "结束时间" : "开始时间", 0u, 0, 0);
-    content = content_create(sroot);
+    content = tt_ui_content_create(sroot);
     if (content == 0) return -1;
-    set_size(content, 336, 480);
+    set_size(content, TT_SCREEN_WIDTH, TT_SCREEN_HEIGHT);
     align(content, TT_ALIGN_TOP_MID, 0, 0);
 
-    create_sep(content, ":", 160);
+    create_sep(content, ":", TT_SCREEN_WIDTH / 2 - 8);
     s_time_w1 = create_picker(content, 0, 23, hh, 60);
     s_time_w2 = create_picker(content, 0, 59, mm, 190);
-    if (s_time_w1 != 0) clear_state(s_time_w1, FW_STATE_FOCUSED);
+    if (s_time_w1 != 0 && clear_state != 0) clear_state(s_time_w1, FW_STATE_FOCUSED);
     create_mask(content, "/resource/app/settings/icon/time_top2.bin", 1);
     create_mask(content, "/resource/app/settings/icon/time_bottom2.bin", 0);
     create_confirm_btn(content, (void *)on_time_confirm);
@@ -242,7 +240,6 @@ int32_t tt_date_on_ui_destroy(uint32_t p) { (void)p; s_date_w1 = 0; s_date_w2 = 
 int32_t tt_date_on_create(uint32_t page, uint32_t root, uint32_t start_data)
 {
     title_create_fn title_create = (title_create_fn)(uintptr_t)FW_LVX_PAGE_TITLE_CREATE;
-    content_create_fn content_create = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
     clear_state_fn clear_state = (clear_state_fn)(uintptr_t)FW_OBJ_CLEAR_STATE;
@@ -259,15 +256,15 @@ int32_t tt_date_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     (void)page; (void)start_data;
     if (root == 0u) return -1;
     (void)title_create(sroot, title, 0u, 0, 0);
-    content = content_create(sroot);
+    content = tt_ui_content_create(sroot);
     if (content == 0) return -1;
-    set_size(content, 336, 480);
+    set_size(content, TT_SCREEN_WIDTH, TT_SCREEN_HEIGHT);
     align(content, TT_ALIGN_TOP_MID, 0, 0);
 
-    create_sep(content, "/", 160);
+    create_sep(content, "/", TT_SCREEN_WIDTH / 2 - 8);
     s_date_w1 = create_picker(content, 1, 12, mo, 60);
     s_date_w2 = create_picker(content, 1, 31, da, 190);
-    if (s_date_w1 != 0) clear_state(s_date_w1, FW_STATE_FOCUSED);
+    if (s_date_w1 != 0 && clear_state != 0) clear_state(s_date_w1, FW_STATE_FOCUSED);
     create_mask(content, "/resource/app/settings/icon/time_top2.bin", 1);
     create_mask(content, "/resource/app/settings/icon/time_bottom2.bin", 0);
     create_confirm_btn(content, (void *)on_date_confirm);
@@ -340,14 +337,13 @@ static void build_rpt_content(void *content)
 static void rpt_timer_cb(void *timer)
 {
     obj_delete_fn obj_del = (obj_delete_fn)(uintptr_t)FW_LVX_OBJECT_DELETE;
-    content_create_fn cc = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     set_size_fn ss = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
     (void)timer;
     if (!s_rpt_dirty || s_rpt_root == 0) return;
     s_rpt_dirty = 0u;
     if (s_rpt_content != 0 && obj_del != 0) { obj_del(s_rpt_content); s_rpt_content = 0; }
-    s_rpt_content = cc(s_rpt_root);
+    s_rpt_content = tt_ui_content_create(s_rpt_root);
     if (s_rpt_content == 0) return;
     ss(s_rpt_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
     align(s_rpt_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);
@@ -363,7 +359,6 @@ int32_t tt_rpt_on_ui_destroy(uint32_t p) { (void)p; s_rpt_root = 0; s_rpt_conten
 int32_t tt_rpt_on_create(uint32_t page, uint32_t root, uint32_t start_data)
 {
     title_create_fn tc = (title_create_fn)(uintptr_t)FW_LVX_PAGE_TITLE_CREATE;
-    content_create_fn cc = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     set_size_fn ss = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
     timer_create_fn tcr = (timer_create_fn)(uintptr_t)FW_LV_TIMER_CREATE;
@@ -373,7 +368,7 @@ int32_t tt_rpt_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     if (root == 0u) return -1;
     s_rpt_dirty = 0u;
     (void)tc(s_rpt_root, "重复", 0u, 0, 0);
-    s_rpt_content = cc(s_rpt_root);
+    s_rpt_content = tt_ui_content_create(s_rpt_root);
     if (s_rpt_content == 0) return -1;
     ss(s_rpt_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
     align(s_rpt_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);
@@ -449,14 +444,13 @@ static void build_rmd_content(void *content)
 static void rmd_timer_cb(void *timer)
 {
     obj_delete_fn obj_del = (obj_delete_fn)(uintptr_t)FW_LVX_OBJECT_DELETE;
-    content_create_fn cc = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     set_size_fn ss = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
     (void)timer;
     if (!s_rmd_dirty || s_rmd_root == 0) return;
     s_rmd_dirty = 0u;
     if (s_rmd_content != 0 && obj_del != 0) { obj_del(s_rmd_content); s_rmd_content = 0; }
-    s_rmd_content = cc(s_rmd_root);
+    s_rmd_content = tt_ui_content_create(s_rmd_root);
     if (s_rmd_content == 0) return;
     ss(s_rmd_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
     align(s_rmd_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);
@@ -472,7 +466,6 @@ int32_t tt_rmd_on_ui_destroy(uint32_t p) { (void)p; s_rmd_root = 0; s_rmd_conten
 int32_t tt_rmd_on_create(uint32_t page, uint32_t root, uint32_t start_data)
 {
     title_create_fn tc = (title_create_fn)(uintptr_t)FW_LVX_PAGE_TITLE_CREATE;
-    content_create_fn cc = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     set_size_fn ss = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
     timer_create_fn tcr = (timer_create_fn)(uintptr_t)FW_LV_TIMER_CREATE;
@@ -482,7 +475,7 @@ int32_t tt_rmd_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     if (root == 0u) return -1;
     s_rmd_dirty = 0u;
     (void)tc(s_rmd_root, "提醒设置", 0u, 0, 0);
-    s_rmd_content = cc(s_rmd_root);
+    s_rmd_content = tt_ui_content_create(s_rmd_root);
     if (s_rmd_content == 0) return -1;
     ss(s_rmd_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
     align(s_rmd_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);

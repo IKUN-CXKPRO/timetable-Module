@@ -1,0 +1,7 @@
+schema = 1
+device_id = "q66"
+width = 212
+height = 520
+content_width = 212
+row_gap = 8
+card_top = 8

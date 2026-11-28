@@ -1,0 +1,56 @@
+# q66-4.100.188 — Xiaomi Smart Band 11 / 4.100.188
+schema = 1
+
+target_id = "q66-4.100.188"
+device = "q66"
+
+firmware_key = "xiaomi-band-11-4.100.188"
+firmware_version = "4.100.188"
+firmware_build = "user-4.100.188-cn-202610212330"
+firmware_sha256 = "d8c517e3e9a7414876492e940e3e9d5b19de35619ceace1c079e3e097499e325"
+
+architecture = "armv8-m.main"
+cpu = "cortex-m33"
+instruction_set = "thumb2"
+float_abi = "soft"
+module_loader = "band11-bootstrap-elf32-rel"
+
+[loader]
+elf_type = "ET_REL"
+loader_family = "band11-bootstrap"
+max_module_size = 524288
+lua_version = "Lua 5.4"
+identity_path = "/etc/build.prop"
+pmain = 208505224
+pmain_error_handler = 208483508
+os_execute = 208787696
+luaopen_os = 208773068
+system = 204936816
+io_open = 208786712
+umem_slot = 537601648
+umem_descriptor = 1010133824
+mpu_bitmap = 537871400
+cache_d_clean = 210998235
+cache_barrier = 210925319
+cache_i_invalidate = 202119199
+fw_version_addr = 211900850
+fw_build_addr = 211900970
+mem_data_begin = 1006632960
+mem_data_end = 1023410176
+mem_code_alias_delta = 536870912
+mpu_type_addr = 3758157204
+mpu_type_expected = 5
+mair0_addr = 3758157248
+mair0_expected = 4486946
+mpu_rnr = 3758157208
+mpu_rbar = 3758157212
+mpu_rlar = 3758157216
+icache_ctrl = 134193152
+dcache_ctrl = 134201344
+fw_open = 204745877
+fw_read = 204724165
+fw_write = 204725391
+fw_close = 204702253
+fw_memalign = 204802025
+fw_mallinfo = 204796065
+fw_free = 204786989

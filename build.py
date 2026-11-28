@@ -23,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import tomllib
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -215,7 +216,15 @@ def build_module(target: Target) -> Path:
     sources += [ROOT / s for s in module.get("extra_sources", [])]
 
     include_dirs: list[Path] = []
+    fw_dir = target.directory
+    if (fw_dir / "firmware.h").is_file():
+        include_dirs.append(fw_dir)
+    pres_dir = ROOT / "presentation" / "devices" / target.device
+    if (pres_dir / "layout.h").is_file():
+        include_dirs.append(pres_dir)
     for entry in module.get("include_dirs", []):
+        if entry.startswith("presentation/devices/") and entry != f"presentation/devices/{target.device}":
+            continue
         local = module_dir / entry
         include_dirs.append(local if local.is_dir() else ROOT / entry)
 
@@ -281,44 +290,157 @@ def build_module(target: Target) -> Path:
 
 # --------------------------------------------------------------------------- 打包
 
-def render_installer(target: Target) -> bytes:
+def build_band11_bootstrap(target: Target, module_elf: Path) -> bytes:
+    clang = find_tool(["clang"])
+    ld = find_tool(["ld.lld", "/opt/homebrew/bin/ld.lld"])
+    objcopy = find_tool(["llvm-objcopy", "/opt/homebrew/opt/llvm/bin/llvm-objcopy",
+                         "/usr/local/opt/llvm/bin/llvm-objcopy", "arm-none-eabi-objcopy"])
+    if not clang or not ld or not objcopy:
+        raise SystemExit("Band 11 bootstrap 需要 clang / ld.lld / llvm-objcopy")
+
+    ldr = target.profile.get("loader", {})
+    elf_bytes = module_elf.read_bytes()
+    mod_crc = zlib.crc32(elf_bytes) & 0xFFFFFFFF
+    stem = target.module["module_id"]
+    out = target.out / "bootstrap"
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+
+    defines = {
+        "MODULE_SIZE": f"{len(elf_bytes)}u",
+        "MODULE_CRC": f"0x{mod_crc:08x}u",
+        "TT_ELF_PATH": f'"/data/{stem}/{stem}.elf"',
+        "TT_DEV_PATH": f'"/dev/{stem}"',
+        "FW_EXPECTED_VERSION": f'"{target.profile["firmware_version"]}"',
+        "FW_EXPECTED_BUILD": f'"{target.profile["firmware_build"]}"',
+        "FW_VERSION_ADDR": f'0x{int(ldr["fw_version_addr"]):08x}u',
+        "FW_BUILD_ADDR": f'0x{int(ldr["fw_build_addr"]):08x}u',
+        "FW_OPEN": f'0x{int(ldr["fw_open"]):08x}u',
+        "FW_READ": f'0x{int(ldr["fw_read"]):08x}u',
+        "FW_CLOSE": f'0x{int(ldr["fw_close"]):08x}u',
+        "FW_MEMALIGN": f'0x{int(ldr["fw_memalign"]):08x}u',
+        "FW_MALLINFO": f'0x{int(ldr["fw_mallinfo"]):08x}u',
+        "FW_FREE": f'0x{int(ldr["fw_free"]):08x}u',
+        "FW_UMEM_SLOT": f'0x{int(ldr["umem_slot"]):08x}u',
+        "FW_UMEM_DESCRIPTOR": f'0x{int(ldr["umem_descriptor"]):08x}u',
+        "FW_MEMORY_DATA_BEGIN": f'0x{int(ldr["mem_data_begin"]):08x}u',
+        "FW_MEMORY_DATA_END": f'0x{int(ldr["mem_data_end"]):08x}u',
+        "FW_MEMORY_CODE_ALIAS_DELTA": f'0x{int(ldr["mem_code_alias_delta"]):08x}u',
+        "FW_MPU_RNR": f'0x{int(ldr["mpu_rnr"]):08x}u',
+        "FW_MPU_RBAR": f'0x{int(ldr["mpu_rbar"]):08x}u',
+        "FW_MPU_RLAR": f'0x{int(ldr["mpu_rlar"]):08x}u',
+        "FW_MPU_TYPE": f'0x{int(ldr["mpu_type_addr"]):08x}u',
+        "FW_MPU_TYPE_EXPECTED": f'{int(ldr["mpu_type_expected"])}u',
+        "FW_MAIR0": f'0x{int(ldr["mair0_addr"]):08x}u',
+        "FW_MAIR0_EXPECTED": f'0x{int(ldr["mair0_expected"])}u',
+        "FW_ICACHE_CONTROL": f'0x{int(ldr["icache_ctrl"]):08x}u',
+        "FW_DCACHE_CONTROL": f'0x{int(ldr["dcache_ctrl"]):08x}u',
+        "FW_CACHE_D_CLEAN": f'0x{int(ldr["cache_d_clean"]):08x}u',
+        "FW_CACHE_BARRIER": f'0x{int(ldr["cache_barrier"]):08x}u',
+        "FW_CACHE_I_INVALIDATE": f'0x{int(ldr["cache_i_invalidate"]):08x}u',
+    }
+
+    obj = out / "bootstrap.o"
+    elf = out / "bootstrap.elf"
+    bin_path = out / "bootstrap.bin"
+    boot_src = ROOT / "loader" / "watchface" / "bootstrap" / "bootstrap.c"
+    boot_ld = ROOT / "loader" / "watchface" / "bootstrap" / "bootstrap.ld"
+    flags = list(ARM_FLAGS) + ["-fPIC", "-Os", "-ffunction-sections", "-fdata-sections", "-Wall", "-Wextra"]
+    flags += [f"-D{k}={v}" for k, v in defines.items()]
+    run([clang, *flags, "-c", str(boot_src), "-o", str(obj)], "编译 Band 11 bootstrap")
+    run([ld, "--gc-sections", "-T", str(boot_ld), str(obj), "-o", str(elf)], "链接 Band 11 bootstrap")
+    run([objcopy, "-O", "binary", str(elf), str(bin_path)], "提取 bootstrap.bin")
+    return bin_path.read_bytes()
+
+
+def render_installer(target: Target, extra_profile: dict | None = None) -> bytes:
     module = target.module
-    family = target.firmware_key.rsplit("-", 1)[0]
-    device_hook = ROOT / "loader" / "watchface" / "lua" / f"device-{family}.lua"
-    if not device_hook.is_file():
-        raise SystemExit(f"缺少设备族钩子：device-{family}.lua")
-    template = (ROOT / "loader" / "watchface" / "templates" / "installer.lua").read_text(encoding="utf-8")
+    loader_family = target.profile.get("loader", {}).get("loader_family", "insmod")
     progress = (ROOT / "loader" / "watchface" / "lua" / "progress.lua").read_text(encoding="utf-8")
     ui = (ROOT / "loader" / "watchface" / "lua" / "installer_ui.lua").read_text(encoding="utf-8")
     device_meta = tomllib.loads(
         (ROOT / "devices" / target.device / "device.toml").read_text(encoding="utf-8"))
 
     stem = module["module_id"]
-    config = {
-        "token": stem,
-        "title": f"{module['display_name']} 安装器",
-        "device_name": device_meta.get("device_model", target.device),
-        "data_dir": f"/data/{stem}",
-        "device": f"/dev/{stem}",
-        "icon_name": f"{stem}_icon.bin",
-        "cmd_register": "R",
-        "status_magic": 0x31305454,
-        "max_size": int(target.profile.get("loader", {}).get("max_module_size", 262144)),
-        "targets": {
-            target.profile["firmware_version"]: {
-                "id": target.firmware_key,
-                "module": f"{stem}-{target.firmware_key}.bin",
-                "icon": f"{stem}_icon.bin",
-            }
-        },
-    }
+    if loader_family == "band11-bootstrap":
+        template = (ROOT / "loader" / "watchface" / "templates" / "installer_band11.lua").read_text(encoding="utf-8")
+        ldr = target.profile["loader"]
+        profile = {
+            "target_id": target.target_id,
+            "firmware_version": target.profile["firmware_version"],
+            "firmware_build": target.profile["firmware_build"],
+            "lua_version": ldr["lua_version"],
+            "identity_path": ldr["identity_path"],
+            "pmain": int(ldr["pmain"]),
+            "pmain_error_handler": int(ldr["pmain_error_handler"]),
+            "os_execute": int(ldr["os_execute"]),
+            "io_open": int(ldr["io_open"]),
+            "umem_slot": int(ldr["umem_slot"]),
+            "umem_descriptor": int(ldr["umem_descriptor"]),
+            "cache_d_clean": int(ldr["cache_d_clean"]),
+            "cache_barrier": int(ldr["cache_barrier"]),
+            "cache_i_invalidate": int(ldr["cache_i_invalidate"]),
+            "mem_data_begin": int(ldr["mem_data_begin"]),
+            "mem_data_end": int(ldr["mem_data_end"]),
+            "mem_code_alias_delta": int(ldr["mem_code_alias_delta"]),
+            "mpu_type_addr": int(ldr["mpu_type_addr"]),
+            "mpu_type_expected": int(ldr["mpu_type_expected"]),
+            "mair0_addr": int(ldr["mair0_addr"]),
+            "mair0_expected": int(ldr["mair0_expected"]),
+            "icache_ctrl": int(ldr["icache_ctrl"]),
+            "dcache_ctrl": int(ldr["dcache_ctrl"]),
+            "mailbox_offset": 8,
+            **(extra_profile or {}),
+        }
+        config = {
+            "token": stem,
+            "title": f"{module['display_name']} 安装器",
+            "device_name": device_meta.get("device_model", target.device),
+            "data_dir": f"/data/{stem}",
+            "device": f"/dev/{stem}",
+            "icon_name": f"{stem}_icon.bin",
+            "cmd_register": "R",
+            "status_magic": 0x31305454,
+            "profile": profile,
+        }
+        replacements = {
+            "-- @CONFIG@": "local CONFIG = " + lua_value(config),
+            "-- @UI@": "local installer_ui = (function()\n" + ui + "\nend)()",
+            "-- @PROGRESS@": "local progress = (function()\n" + progress + "\nend)()",
+        }
+    else:
+        family = target.firmware_key.rsplit("-", 1)[0]
+        device_hook = ROOT / "loader" / "watchface" / "lua" / f"device-{family}.lua"
+        if not device_hook.is_file():
+            raise SystemExit(f"缺少设备族钩子：device-{family}.lua")
+        template = (ROOT / "loader" / "watchface" / "templates" / "installer.lua").read_text(encoding="utf-8")
+        config = {
+            "token": stem,
+            "title": f"{module['display_name']} 安装器",
+            "device_name": device_meta.get("device_model", target.device),
+            "data_dir": f"/data/{stem}",
+            "device": f"/dev/{stem}",
+            "icon_name": f"{stem}_icon.bin",
+            "cmd_register": "R",
+            "status_magic": 0x31305454,
+            "max_size": int(target.profile.get("loader", {}).get("max_module_size", 262144)),
+            "targets": {
+                target.profile["firmware_version"]: {
+                    "id": target.firmware_key,
+                    "module": f"{stem}-{target.firmware_key}.bin",
+                    "icon": f"{stem}_icon.bin",
+                }
+            },
+        }
+        replacements = {
+            "-- @CONFIG@": "local CONFIG = " + lua_value(config),
+            "-- @UI@": "local installer_ui = (function()\n" + ui + "\nend)()",
+            "-- @PROGRESS@": "local progress = (function()\n" + progress + "\nend)()",
+            "-- @DEVICE@": device_hook.read_text(encoding="utf-8").rstrip("\n"),
+        }
+
     source = template
-    replacements = {
-        "-- @CONFIG@": "local CONFIG = " + lua_value(config),
-        "-- @UI@": "local installer_ui = (function()\n" + ui + "\nend)()",
-        "-- @PROGRESS@": "local progress = (function()\n" + progress + "\nend)()",
-        "-- @DEVICE@": device_hook.read_text(encoding="utf-8").rstrip("\n"),
-    }
     for marker, replacement in replacements.items():
         if source.count(marker) != 1:
             raise SystemExit(f"安装器模板标记异常：{marker}")
@@ -354,11 +476,33 @@ def package_target(target: Target, module_elf: Path, icon: Path) -> None:
     lua_dir.mkdir(parents=True)
 
     # 容器内资源与 main.lua 同目录：运行时的 SCRIPT_PATH 就是 _lua/<fw>/ 目录。
-    resources = {
-        "main.lua": render_installer(target),
-        f"{stem}-{target.firmware_key}.bin": module_elf.read_bytes(),
-        f"{stem}_icon.bin": icon.read_bytes(),
-    }
+    mod_bytes = module_elf.read_bytes()
+    icon_bytes = icon.read_bytes()
+    mod_filename = f"{stem}-{target.firmware_key}.bin"
+    loader_family = target.profile.get("loader", {}).get("loader_family", "insmod")
+    if loader_family == "band11-bootstrap":
+        boot_bytes = build_band11_bootstrap(target, module_elf)
+        extra_profile = {
+            "module_file": mod_filename,
+            "module_size": len(mod_bytes),
+            "module_crc": zlib.crc32(mod_bytes) & 0xFFFFFFFF,
+            "bootstrap_size": len(boot_bytes),
+            "bootstrap_crc": zlib.crc32(boot_bytes) & 0xFFFFFFFF,
+            "icon_size": len(icon_bytes),
+            "icon_crc": zlib.crc32(icon_bytes) & 0xFFFFFFFF,
+        }
+        resources = {
+            "main.lua": render_installer(target, extra_profile),
+            "bootstrap.bin": boot_bytes,
+            mod_filename: mod_bytes,
+            f"{stem}_icon.bin": icon_bytes,
+        }
+    else:
+        resources = {
+            "main.lua": render_installer(target),
+            mod_filename: mod_bytes,
+            f"{stem}_icon.bin": icon_bytes,
+        }
     for name, data in resources.items():
         (lua_dir / name).write_bytes(data)
 

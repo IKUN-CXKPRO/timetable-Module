@@ -9,7 +9,6 @@
 #include "ui.h"
 
 typedef void *(*title_create_fn)(void *root, const char *text, uint32_t flags, void *cb, void *user);
-typedef void *(*content_create_fn)(void *root);
 typedef void (*obj_delete_fn)(void *obj);
 typedef void (*set_size_fn)(void *obj, int32_t w, int32_t h);
 typedef void (*align_fn)(void *obj, uint32_t align, int32_t x, int32_t y);
@@ -106,14 +105,13 @@ static void build_settings_content(void *content)
 static void settings_timer_cb(void *timer)
 {
     obj_delete_fn obj_del = (obj_delete_fn)(uintptr_t)FW_LVX_OBJECT_DELETE;
-    content_create_fn cc = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     set_size_fn ss = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
     (void)timer;
     if (!s_dirty || s_root == 0) return;
     s_dirty = 0u;
     if (s_content != 0 && obj_del != 0) { obj_del(s_content); s_content = 0; }
-    s_content = cc(s_root);
+    s_content = tt_ui_content_create(s_root);
     if (s_content == 0) return;
     ss(s_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
     align(s_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);
@@ -137,7 +135,6 @@ int32_t tt_settings_on_ui_destroy(uint32_t p)
 int32_t tt_settings_on_create(uint32_t page, uint32_t root, uint32_t start_data)
 {
     title_create_fn tc = (title_create_fn)(uintptr_t)FW_LVX_PAGE_TITLE_CREATE;
-    content_create_fn cc = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     set_size_fn ss = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
     timer_create_fn tcr = (timer_create_fn)(uintptr_t)FW_LV_TIMER_CREATE;
@@ -147,7 +144,7 @@ int32_t tt_settings_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     if (root == 0u) return -1;
     s_dirty = 0u;
     (void)tc(s_root, "设置", 0u, 0, 0);
-    s_content = cc(s_root);
+    s_content = tt_ui_content_create(s_root);
     if (s_content == 0) return -1;
     ss(s_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
     align(s_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);

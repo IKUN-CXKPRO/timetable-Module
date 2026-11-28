@@ -266,7 +266,12 @@ void *calloc(size_t n, size_t size)
     size_t total = n * size;
     void *p;
     if (total == 0u) total = 1;
-    p = fw_zalloc()((uint32_t)total);
+    if (fw_zalloc() != 0) {
+        p = fw_zalloc()((uint32_t)total);
+    } else {
+        p = fw_malloc()((uint32_t)total);
+        if (p != 0) memset(p, 0, total);
+    }
     alloc_note(p, (uint32_t)total);
     return p;
 }

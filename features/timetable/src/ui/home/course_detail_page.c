@@ -63,13 +63,11 @@ int32_t tt_cd_on_ui_destroy(uint32_t p) { (void)p; s_root = 0; return 0; }
 int32_t tt_cd_on_create(uint32_t page, uint32_t root, uint32_t start_data)
 {
     typedef void *(*title_create_fn)(void *root, const char *text, uint32_t flags, void *cb, void *user);
-    typedef void *(*content_create_fn)(void *root);
     typedef void (*set_size_fn)(void *obj, int32_t w, int32_t h);
     typedef void (*align_fn)(void *obj, uint32_t align, int32_t x, int32_t y);
     typedef void (*align_to_fn)(void *obj, void *base, uint32_t align, int32_t x, int32_t y);
 
     title_create_fn title_create = (title_create_fn)(uintptr_t)FW_LVX_PAGE_TITLE_CREATE;
-    content_create_fn content_create = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
     align_to_fn align_to = (align_to_fn)(uintptr_t)FW_LV_OBJ_ALIGN_TO;
@@ -91,7 +89,7 @@ int32_t tt_cd_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     if (root == 0u) return -1;
 
     (void)title_create(s_root, cr->name[0] ? cr->name : "课程详情", 0u, 0, 0);
-    content = content_create(s_root);
+    content = tt_ui_content_create(s_root);
     if (content == 0) return -1;
     set_size(content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
     align(content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);

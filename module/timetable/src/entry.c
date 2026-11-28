@@ -54,16 +54,17 @@ void tt_unregister_driver(void)
         return;
     }
     /* 卸载后页面回调会指向已释放内存：先把桌面图标摘掉，避免留下能点崩的入口 */
-    if (app_id != 0u) {
+    if (app_id != 0u && FW_APP_LAUNCHER_DEL != 0u) {
         (void)launcher_del(app_id);
     }
     (void)unregister_driver(TT_DEV_PATH);
     s_driver_on = 0u;
 }
 
-__attribute__((constructor)) static void tt_ctor(void)
+__attribute__((constructor)) static int tt_ctor(void)
 {
     tt_register_driver();
+    return 0;
 }
 
 __attribute__((destructor)) static void tt_dtor(void)

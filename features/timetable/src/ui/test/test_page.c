@@ -205,12 +205,10 @@ int32_t tt_test_on_signal(uint32_t page, uint32_t event, uint32_t payload)
 int32_t tt_test_on_create(uint32_t page, uint32_t root, uint32_t start_data)
 {
     typedef void *(*title_create_fn)(void *root, const char *text, uint32_t flags, void *cb, void *user);
-    typedef void *(*content_create_fn)(void *root);
     typedef void (*set_size_fn)(void *obj, int32_t w, int32_t h);
     typedef void (*align_fn)(void *obj, uint32_t align, int32_t x, int32_t y);
 
     title_create_fn title_create = (title_create_fn)(uintptr_t)FW_LVX_PAGE_TITLE_CREATE;
-    content_create_fn content_create = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
 
@@ -219,7 +217,7 @@ int32_t tt_test_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     if (root == 0u) return -1;
 
     (void)title_create(s_root, "测试", 0u, 0, 0);
-    s_content = content_create(s_root);
+    s_content = tt_ui_content_create(s_root);
     if (s_content == 0) return -1;
     set_size(s_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
     align(s_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);
@@ -230,11 +228,9 @@ int32_t tt_test_on_create(uint32_t page, uint32_t root, uint32_t start_data)
 int32_t tt_test_on_resume(uint32_t page)
 {
     typedef void (*obj_del_fn)(void *obj);
-    typedef void *(*content_create_fn)(void *root);
     typedef void (*set_size_fn)(void *obj, int32_t w, int32_t h);
     typedef void (*align_fn)(void *obj, uint32_t align, int32_t x, int32_t y);
     obj_del_fn obj_del = (obj_del_fn)(uintptr_t)FW_LVX_OBJECT_DELETE;
-    content_create_fn content_create = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
 
@@ -245,7 +241,7 @@ int32_t tt_test_on_resume(uint32_t page)
         s_content = 0;
         s_cal_tip = 0;
     }
-    s_content = content_create(s_root);
+    s_content = tt_ui_content_create(s_root);
     if (s_content == 0) return 0;
     set_size(s_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
     align(s_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);

@@ -207,11 +207,9 @@ static void build_home_content(void *content)
 static void rebuild_home(void)
 {
     typedef void (*obj_del_fn)(void *obj);
-    typedef void *(*content_create_fn)(void *root);
     typedef void (*set_size_fn)(void *obj, int32_t w, int32_t h);
     typedef void (*align_fn)(void *obj, uint32_t align, int32_t x, int32_t y);
     obj_del_fn obj_del = (obj_del_fn)(uintptr_t)FW_LVX_OBJECT_DELETE;
-    content_create_fn content_create = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
 
@@ -220,7 +218,7 @@ static void rebuild_home(void)
         obj_del(s_content);
         s_content = 0;
     }
-    s_content = content_create(s_root);
+    s_content = tt_ui_content_create(s_root);
     if (s_content == 0) return;
     set_size(s_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
     align(s_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);
@@ -244,13 +242,11 @@ int32_t tt_home_on_signal(uint32_t page, uint32_t event, uint32_t payload)
 int32_t tt_home_on_create(uint32_t page, uint32_t root, uint32_t start_data)
 {
     typedef void *(*title_create_fn)(void *root, const char *text, uint32_t flags, void *cb, void *user);
-    typedef void *(*content_create_fn)(void *root);
     typedef void (*set_size_fn)(void *obj, int32_t w, int32_t h);
     typedef void (*align_fn)(void *obj, uint32_t align, int32_t x, int32_t y);
     typedef void *(*timer_create_fn)(void *cb, uint32_t period_ms, uint32_t user_data);
 
     title_create_fn title_create = (title_create_fn)(uintptr_t)FW_LVX_PAGE_TITLE_CREATE;
-    content_create_fn content_create = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
     timer_create_fn timer_create = (timer_create_fn)(uintptr_t)FW_LV_TIMER_CREATE;
@@ -261,7 +257,7 @@ int32_t tt_home_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     s_dirty = 0u;
 
     (void)title_create(s_root, TT_PAGE_TITLE, 0u, 0, 0);
-    s_content = content_create(s_root);
+    s_content = tt_ui_content_create(s_root);
     if (s_content == 0) return -1;
     set_size(s_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
     align(s_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);

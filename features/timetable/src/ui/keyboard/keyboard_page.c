@@ -34,7 +34,7 @@
 #define KEY_CANDIDATE_END (KEY_CANDIDATE + MAX_CAND - 1u)
 
 /* 版式常数（与 Chaos keyboard.rs 一致） */
-#define VIEWPORT_WIDTH 336
+#define VIEWPORT_WIDTH TT_CONTENT_WIDTH
 #define KEY_WIDTH 56
 #define KEY_HEIGHT 50
 #define KEY_GAP 8
@@ -69,7 +69,6 @@
 
 /* ---- 固件函数指针 ---- */
 typedef void *(*title_create_fn)(void *root, const char *text, uint32_t flags, void *cb, void *user);
-typedef void *(*content_create_fn)(void *root);
 typedef void *(*obj_create_fn)(void *parent, uint32_t options);
 typedef void (*obj_delete_fn)(void *obj);
 typedef void *(*label_create_fn)(void *parent);
@@ -641,7 +640,6 @@ static int render_keyboard(void *parent)
 static void kbd_timer_cb(void *timer)
 {
     const obj_delete_fn obj_del = (obj_delete_fn)(uintptr_t)FW_LVX_OBJECT_DELETE;
-    const content_create_fn content_create = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     const size_wh_fn set_size_wh = (size_wh_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     const align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
     (void)timer;
@@ -653,7 +651,7 @@ static void kbd_timer_cb(void *timer)
         obj_del(s_content);
         s_content = 0;
     }
-    s_content = content_create(s_root);
+    s_content = tt_ui_content_create(s_root);
     if (s_content == 0) return;
     set_size_wh(s_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
     align(s_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);
@@ -662,11 +660,10 @@ static void kbd_timer_cb(void *timer)
 
 static uint32_t on_key_event(uint32_t event)
 {
-    const event_get_fn get_code = (event_get_fn)(uintptr_t)FW_LV_EVENT_GET_CODE;
     const event_get_fn get_user_data = (event_get_fn)(uintptr_t)FW_LV_EVENT_GET_USER_DATA;
     uint32_t code;
 
-    if (event == 0u || s_root == 0 || get_code(event) != FW_EVENT_CLICKED) return 0u;
+    if (event == 0u || s_root == 0 || tt_ui_event_code(event) != FW_EVENT_CLICKED) return 0u;
     code = get_user_data(event);
 
     switch (code) {
@@ -797,7 +794,6 @@ int32_t tt_kbd_on_signal(uint32_t page, uint32_t event, uint32_t payload)
 int32_t tt_kbd_on_create(uint32_t page, uint32_t root, uint32_t start_data)
 {
     const title_create_fn title_create = (title_create_fn)(uintptr_t)FW_LVX_PAGE_TITLE_CREATE;
-    const content_create_fn content_create = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     const size_wh_fn set_size_wh = (size_wh_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     const align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
     const timer_create_fn timer_create = (timer_create_fn)(uintptr_t)FW_LV_TIMER_CREATE;
@@ -826,7 +822,7 @@ int32_t tt_kbd_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     s_render_dirty = 0u;
 
     (void)title_create(s_root, "输入", 0u, 0, 0);
-    s_content = content_create(s_root);
+    s_content = tt_ui_content_create(s_root);
     if (s_content == 0) return -1;
     set_size_wh(s_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
     align(s_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);

@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "firmware.h"
+#include "layout.h"
 #include "timetable.h"
 #include "ui.h"
 
@@ -32,11 +33,20 @@ static uint32_t s_kbd_capacity;
 static tt_course s_detail_course;
 static const tt_course_table *s_detail_tbl;
 
+uint32_t tt_ui_event_code(uint32_t event)
+{
+    if (event == 0u) return 0u;
+#if FW_LV_EVENT_GET_CODE != 0
+    return ((event_get_fn)(uintptr_t)FW_LV_EVENT_GET_CODE)(event);
+#else
+    return *(const uint16_t *)((const uint8_t *)(uintptr_t)event + 8u);
+#endif
+}
+
 static uint32_t on_row_event(uint32_t event)
 {
-    const event_get_fn get_code = (event_get_fn)(uintptr_t)FW_LV_EVENT_GET_CODE;
     const event_get_fn get_user_data = (event_get_fn)(uintptr_t)FW_LV_EVENT_GET_USER_DATA;
-    uint32_t code = get_code(event);
+    uint32_t code = tt_ui_event_code(event);
     uint32_t udata = get_user_data(event);
 
     if (code == FW_EVENT_LONG_PRESSED) {
@@ -79,14 +89,61 @@ void tt_ui_set_long_handler(tt_row_handler handler)
     s_long_fired = 0u;
 }
 
+void *tt_ui_content_create(void *root)
+{
+    if (root == 0) return 0;
+#if defined(FW_USE_OBJ_CONTENT) && FW_USE_OBJ_CONTENT
+    {
+        typedef void *(*obj_create_fn)(void *parent);
+        typedef void (*scrollbar_fn)(void *obj, uint32_t mode);
+        typedef void (*set_prop_fn)(void *obj, uint32_t prop, uint32_t value);
+        obj_create_fn obj_create = (obj_create_fn)(uintptr_t)FW_LV_OBJ_CREATE;
+        scrollbar_fn set_bar = (scrollbar_fn)(uintptr_t)FW_LV_OBJ_SET_SCROLLBAR_MODE;
+        set_prop_fn set_prop = (set_prop_fn)(uintptr_t)FW_LV_OBJ_SET_LOCAL_STYLE_PROP;
+        void *c = obj_create(root);
+        if (c == 0) return 0;
+        if (set_bar != 0) set_bar(c, FW_SCROLLBAR_OFF);
+        if (set_prop != 0) {
+            set_prop(c, 0x1Au, 0u); /* bg_opa = 0 */
+            set_prop(c, 0x2Eu, 0u); /* border_width = 0 */
+        }
+        return c;
+    }
+#else
+    {
+        typedef void *(*content_create_fn)(void *root);
+        return ((content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE)(root);
+    }
+#endif
+}
+
 void *tt_ui_row(void *parent, const char *title, const char *value, uint32_t index)
 {
-    const row_create_fn row_create = (row_create_fn)(uintptr_t)FW_LVX_LIST_ROW_CREATE;
     const add_event_fn add_event = (add_event_fn)(uintptr_t)FW_LV_OBJ_ADD_EVENT_CB;
-    void *row;
+    void *row = 0;
 
     if (parent == 0) return 0;
-    row = row_create(parent, title, value, 0u);
+#if defined(FW_USE_LIST_ITEM_ROW) && FW_USE_LIST_ITEM_ROW
+    {
+        typedef void *(*item_create_fn)(void *parent);
+        typedef void (*set_size_fn)(void *obj, int32_t w, int32_t h);
+        typedef void *(*add_content_fn)(void *item, const char *primary, const char *secondary,
+                                        uint32_t a3, uint32_t a4, uint32_t a5, uint32_t trailing);
+        item_create_fn item_create = (item_create_fn)(uintptr_t)FW_LVX_LIST_ITEM_CREATE;
+        set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
+        add_content_fn add_content = (add_content_fn)(uintptr_t)FW_LVX_LIST_ITEM_ADD_CONTENT;
+        row = item_create(parent);
+        if (row != 0) {
+            set_size(row, TT_CONTENT_WIDTH, (value != 0) ? 74 : 56);
+            (void)add_content(row, title, value, 0u, 0u, 0u, 0u);
+        }
+    }
+#else
+    {
+        const row_create_fn row_create = (row_create_fn)(uintptr_t)FW_LVX_LIST_ROW_CREATE;
+        row = row_create(parent, title, value, 0u);
+    }
+#endif
     if (row != 0 && add_event != 0) {
         (void)add_event(row, (void *)on_row_event, FW_EVENT_CLICKED, index);
         (void)add_event(row, (void *)on_row_event, FW_EVENT_LONG_PRESSED, index);
