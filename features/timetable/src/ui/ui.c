@@ -464,11 +464,25 @@ uint32_t tt_ui_keyboard_capacity(void) { return s_kbd_capacity; }
 
 void tt_ui_highlight_card(void *obj)
 {
-    typedef void *(*style_color_fn)(void *obj, uint32_t rgb, uint32_t a);
-    style_color_fn set_color = (style_color_fn)(uintptr_t)FW_LVX_OBJ_STYLE_COLOR;
-    if (obj != 0 && set_color != 0) {
-        (void)set_color(obj, UINT32_C(0x1D4ED8), 0u);
+    if (obj == 0) return;
+#if defined(FW_USE_LIST_ITEM_ROW) && FW_USE_LIST_ITEM_ROW
+    {
+        typedef void (*set_prop_fn)(void *obj, uint32_t prop, uint32_t val, uint32_t sel);
+        set_prop_fn set_prop = (set_prop_fn)(uintptr_t)FW_LV_OBJ_SET_LOCAL_STYLE_PROP;
+        if (set_prop != 0) {
+            set_prop(obj, 0x1Cu, UINT32_C(0x1D4ED8), 0u);
+            set_prop(obj, 0x1Du, 255u, 0u);
+        }
     }
+#else
+    {
+        typedef void *(*style_color_fn)(void *obj, uint32_t rgb, uint32_t a);
+        style_color_fn set_color = (style_color_fn)(uintptr_t)FW_LVX_OBJ_STYLE_COLOR;
+        if (set_color != 0) {
+            (void)set_color(obj, UINT32_C(0x1D4ED8), 0u);
+        }
+    }
+#endif
 }
 
 void tt_ui_course_detail_open(const tt_course *cr, const tt_course_table *tbl)
