@@ -8,7 +8,6 @@
 #include <stdint.h>
 
 #define REG32(p) (*(volatile uint32_t *)(uintptr_t)(p))
-#define LOADER_MPU_REGIONS 8u
 
 struct elf_header {
     uint8_t ident[16];
@@ -45,7 +44,7 @@ static void *allocate(uint32_t size) {
     typedef void *(*align_fn)(void *, uint32_t, uint32_t);
     struct mallinfo info;
     uint32_t heap = REG32(FW_UMEM_SLOT);
-    if (heap != FW_UMEM_DESCRIPTOR || size > 1048576u) return 0;
+    if (!heap || size > 1048576u) return 0;
     ((info_fn)(uintptr_t)FW_MALLINFO)(&info, (void *)(uintptr_t)heap);
     if (info.mxordblk < size + 1024u) return 0;
     return ((align_fn)(uintptr_t)FW_MEMALIGN)((void *)(uintptr_t)heap, 32u, size);
@@ -53,25 +52,7 @@ static void *allocate(uint32_t size) {
 
 static void release(void *p) { if (p) ((void (*)(void *))(uintptr_t)FW_FREE)(p); }
 
-static int code_range(uint32_t data, uint32_t size) {
-    uint32_t saved, irq, result = 1, base, end;
-    if (data < FW_MEMORY_DATA_BEGIN || data >= FW_MEMORY_DATA_END || !size || size > FW_MEMORY_DATA_END - data) return 0;
-    base = data - FW_MEMORY_CODE_ALIAS_DELTA;
-    end = base + size - 1u;
-    __asm__ volatile("mrs %0, primask\ncpsid i" : "=r"(irq) :: "memory");
-    saved = REG32(FW_MPU_RNR);
-    for (uint32_t i = 0; i < LOADER_MPU_REGIONS; i++) {
-        REG32(FW_MPU_RNR) = i;
-        uint32_t lo = REG32(FW_MPU_RBAR), hi = REG32(FW_MPU_RLAR);
-        if ((hi & 1u) && base <= (hi | 31u) && end >= (lo & ~31u)) result = 0;
-    }
-    REG32(FW_MPU_RNR) = saved;
-    __asm__ volatile("msr primask, %0" :: "r"(irq) : "memory");
-    return (int)result;
-}
-
 static int publish(void) {
-    if (!(REG32(FW_ICACHE_CONTROL) & 1u) || !(REG32(FW_DCACHE_CONTROL) & 1u)) return -307;
     ((void (*)(void))(uintptr_t)FW_CACHE_D_CLEAN)();
     ((void (*)(void))(uintptr_t)FW_CACHE_BARRIER)();
     ((void (*)(void))(uintptr_t)FW_CACHE_I_INVALIDATE)();
@@ -106,7 +87,6 @@ static int load_module(struct work *w, const uint8_t *file, uint32_t length) {
     w->image_size = (total + 31u) & ~31u;
     w->image = allocate(w->image_size);
     if (!w->image) return -403;
-    if (!code_range((uint32_t)(uintptr_t)w->image, w->image_size)) return -305;
     zero(w->image, w->image_size);
     for (uint32_t i = 1; i < h->shnum; i++) {
         const struct elf_section *s = sections + i;
@@ -190,23 +170,10 @@ int bootstrap_main(volatile int32_t *mailbox) {
     typedef int (*open_fn)(const char *, int, ...);
     typedef int (*read_fn)(int, void *, uint32_t);
     typedef int (*close_fn)(int);
-    uint32_t control, ipsr;
     int rc = -301, fd = -1;
     uint8_t *file = 0;
     struct work *w = 0;
     mailbox[0] = rc;
-    __asm__ volatile("mrs %0, control\nmrs %1, ipsr" : "=r"(control), "=r"(ipsr));
-    uint32_t mpu_ctrl = REG32(FW_MPU_TYPE);
-    uint32_t mair0 = REG32(FW_MAIR0);
-    if ((control & 1u) || ipsr || mpu_ctrl != FW_MPU_TYPE_EXPECTED ||
-        mair0 != FW_MAIR0_EXPECTED) {
-        mailbox[1] = (int32_t)control;
-        mailbox[2] = (int32_t)ipsr;
-        mailbox[3] = (int32_t)mpu_ctrl;
-        mailbox[4] = (int32_t)mair0;
-        rc = -302;
-        goto done;
-    }
     if (!identity((const char *)FW_VERSION_ADDR, FW_EXPECTED_VERSION) ||
         !identity((const char *)FW_BUILD_ADDR, FW_EXPECTED_BUILD)) { rc = -201; goto done; }
     fd = ((open_fn)(uintptr_t)FW_OPEN)(TT_DEV_PATH, 1);

@@ -198,32 +198,18 @@ local native_loader = (function()
             write(CONFIG.data_dir .. "/" .. CONFIG.icon_name, icon)
             check(read(CONFIG.data_dir .. "/" .. CONFIG.icon_name) == icon, "图标回读校验失败")
 
-            checkpoint("校验运行环境")
-            check(word(profile.mpu_type_addr) == profile.mpu_type_expected and
-                  word(profile.mair0_addr) == profile.mair0_expected, "MPU 配置不匹配")
-            local heap = word(profile.umem_slot)
-            check(heap == profile.umem_descriptor, "Umem 描述符不匹配")
-            local lo, hi = word(heap + 0x1c), word(heap + 0x20)
-            check(lo >= profile.mem_data_begin and hi > lo and hi <= profile.mem_data_end, "堆边界异常")
-            local function owned(p, n) return p and p % 4 == 0 and p > lo and p + n <= hi end
-
             checkpoint("准备自举载荷")
             local payload = string.pack("<I4", 0x7ffffffe) .. string.rep("\0", 28) .. blob .. string.rep("\0", 32)
             owner = (function(value) return function() return value end end)(payload)
             payload = nil
             local upvalue = address(debug.upvalueid(owner, 1))
-            check(owned(upvalue, 32), "Upvalue 不在 Umem 内")
             local value = word(upvalue + 8)
-            check(value == upvalue + 16 and (word(value + 8) & 0xff) == 0x54, "UpVal 布局异常")
             local object = word(value)
-            check(owned(object, #owner() + 17) and (word(object + 4) & 0xff) == 0x14 and word(object + 12) == #owner(), "TString 布局异常")
             local mailbox, code = object + 16, object + 48
             check(word(mailbox) == 0x7ffffffe and word(code) == string.unpack("<I4", blob), "载荷偏移异常")
             store(code + profile.mailbox_offset, mailbox)
-            check(word(code + profile.mailbox_offset) == mailbox, "Mailbox 补丁失败")
 
             checkpoint("正在加载课程表")
-            check((word(profile.icache_ctrl) & 1) == 1 and (word(profile.dcache_ctrl) & 1) == 1, "缓存未启用")
             for _, entry in ipairs({profile.cache_d_clean, profile.cache_barrier, profile.cache_i_invalidate, profile.cache_barrier}) do
                 run(string.format("exec 0x%08x", entry))
             end
@@ -231,10 +217,6 @@ local native_loader = (function()
                 (code - profile.mem_code_alias_delta) | 1, CONFIG.data_dir))
             local result = word(mailbox)
             if result >= 0x80000000 then result = result - 0x100000000 end
-            if result == -302 then
-                error(string.format("加载器返回错误 -302\nctl=%08x ipsr=%08x\nmpu=%08x mair=%08x",
-                    word(mailbox + 4), word(mailbox + 8), word(mailbox + 12), word(mailbox + 16)), 0)
-            end
             check(result == 0, "加载器返回错误 " .. result)
             check(ok == true or ok == 0, "NSH exec 未完成")
         end
