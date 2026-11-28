@@ -43,11 +43,20 @@ uint32_t tt_ui_event_code(uint32_t event)
 #endif
 }
 
+uint32_t tt_ui_event_user_data(uint32_t event)
+{
+    if (event == 0u) return 0u;
+#if FW_LV_EVENT_GET_USER_DATA != 0
+    return ((event_get_fn)(uintptr_t)FW_LV_EVENT_GET_USER_DATA)(event);
+#else
+    return *(const uint32_t *)((const uint8_t *)(uintptr_t)event + 0x0Cu);
+#endif
+}
+
 static uint32_t on_row_event(uint32_t event)
 {
-    const event_get_fn get_user_data = (event_get_fn)(uintptr_t)FW_LV_EVENT_GET_USER_DATA;
     uint32_t code = tt_ui_event_code(event);
-    uint32_t udata = get_user_data(event);
+    uint32_t udata = tt_ui_event_user_data(event);
 
     if (code == FW_EVENT_LONG_PRESSED) {
         if (s_long_handler != 0) {

@@ -39,6 +39,7 @@ void tt_ui_set_long_handler(tt_row_handler handler);
 void *tt_ui_row(void *parent, const char *title, const char *value, uint32_t index);
 void *tt_ui_content_create(void *root);
 uint32_t tt_ui_event_code(uint32_t event);
+uint32_t tt_ui_event_user_data(uint32_t event);
 void *tt_ui_label(void *parent, const char *text);
 void *tt_ui_label_cn(void *parent, const char *text, int px);
 void tt_ui_apply_font(void *obj, int want_px);

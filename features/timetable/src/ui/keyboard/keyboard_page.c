@@ -660,11 +660,10 @@ static void kbd_timer_cb(void *timer)
 
 static uint32_t on_key_event(uint32_t event)
 {
-    const event_get_fn get_user_data = (event_get_fn)(uintptr_t)FW_LV_EVENT_GET_USER_DATA;
     uint32_t code;
 
     if (event == 0u || s_root == 0 || tt_ui_event_code(event) != FW_EVENT_CLICKED) return 0u;
-    code = get_user_data(event);
+    code = tt_ui_event_user_data(event);
 
     switch (code) {
     case KEY_SYMBOLS:
