@@ -1,0 +1,35 @@
+# Research（原始研究资料，不提交）
+Research/
+REFERENCES.md
+REFERENCES.MD
+
+# 构建产物
+/target/
+build/*
+!build/.gitkeep
+dist/*
+!dist/.gitkeep
+
+# 逆向工程数据库
+*.idb
+*.i64
+*.id0
+*.id1
+*.id2
+*.nam
+*.til
+
+# Python
+__pycache__/
+*.pyc
+
+# 系统
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+
+# Agent
+.workbuddy/
