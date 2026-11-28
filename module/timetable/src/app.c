@@ -14,21 +14,48 @@
 #include <stdint.h>
 
 #include "firmware.h"
-#include "home_page.h"
 #include "timetable.h"
+#include "ui.h"
 
 typedef void *(*fw_lookup_fn)(uint32_t app_id);
 typedef int32_t (*fw_install_fn)(const void *meta, const uint32_t *pages, uint32_t count);
 typedef void *(*fw_launcher_add_fn)(uint32_t app_id);
 
 /* 描述符必须常驻：固件在页面生命周期里反复回传同一个页面描述符指针。 */
-static uint8_t s_page[FW_PAGE_SIZE] __attribute__((aligned(4)));
+static uint8_t s_pages[TT_PAGE_COUNT][FW_PAGE_SIZE] __attribute__((aligned(4)));
 static uint8_t s_meta[FW_APP_META_SIZE] __attribute__((aligned(4)));
 static uint32_t s_app_id;
 
 static const char s_pkg_name[] = TT_PKG_NAME;
 static const char s_icon_path[] = TT_ICON_PATH;
-static const char s_page_name[] = "timetable_home";
+
+/* 页面表：索引必须与 ui.h 的 TT_PAGE_* 一致 */
+static const char *const s_page_names[TT_PAGE_COUNT] = {
+    "timetable_home",
+    "timetable_test",
+    "timetable_form",
+    "timetable_keyboard",
+};
+
+typedef struct {
+    void *on_signal;
+    void *on_create;
+    void *on_resume;
+    void *on_pause;
+    void *on_destroy;
+    void *on_ui_destroy;
+} page_cbs;
+
+static const page_cbs s_page_cbs[TT_PAGE_COUNT] = {
+    { (void *)tt_home_on_signal, (void *)tt_home_on_create, (void *)tt_home_on_resume,
+      (void *)tt_home_on_pause, (void *)tt_home_on_destroy, (void *)tt_home_on_ui_destroy },
+    { (void *)tt_test_on_signal, (void *)tt_test_on_create, (void *)tt_test_on_resume,
+      (void *)tt_test_on_pause, (void *)tt_test_on_destroy, (void *)tt_test_on_ui_destroy },
+    { (void *)tt_form_on_signal, (void *)tt_form_on_create, (void *)tt_form_on_resume,
+      (void *)tt_form_on_pause, (void *)tt_form_on_destroy, (void *)tt_form_on_ui_destroy },
+    { (void *)tt_kbd_on_signal, (void *)tt_kbd_on_create, (void *)tt_kbd_on_resume,
+      (void *)tt_kbd_on_pause, (void *)tt_kbd_on_destroy, (void *)tt_kbd_on_ui_destroy },
+};
 
 /* 候选 app_id：逐个用 app_lookup 探空，第一个空的就用。
  * 0xC8 已被 Chaos 占用，从 0xC9 起找。 */
@@ -57,18 +84,25 @@ static void zero(void *base, uint32_t size)
     }
 }
 
-static void build_page(uint32_t app_id)
+static void build_pages(uint32_t app_id)
 {
-    zero(s_page, FW_PAGE_SIZE);
-    fw_put32(s_page, FW_PAGE_OFF_NAME, (uint32_t)(uintptr_t)s_page_name);
-    /* +0x14 = app_id << 16 | page_index */
-    fw_put32(s_page, FW_PAGE_OFF_ID, (app_id << 16) | 0u);
-    fw_put32(s_page, FW_PAGE_OFF_ON_SIGNAL, (uint32_t)(uintptr_t)tt_home_on_signal);
-    fw_put32(s_page, FW_PAGE_OFF_ON_CREATE, (uint32_t)(uintptr_t)tt_home_on_create);
-    fw_put32(s_page, FW_PAGE_OFF_ON_RESUME, (uint32_t)(uintptr_t)tt_home_on_resume);
-    fw_put32(s_page, FW_PAGE_OFF_ON_PAUSE, (uint32_t)(uintptr_t)tt_home_on_pause);
-    fw_put32(s_page, FW_PAGE_OFF_ON_DESTROY, (uint32_t)(uintptr_t)tt_home_on_destroy);
-    fw_put32(s_page, FW_PAGE_OFF_ON_UI_DESTROY, (uint32_t)(uintptr_t)tt_home_on_ui_destroy);
+    uint32_t i;
+
+    for (i = 0; i < TT_PAGE_COUNT; i++) {
+        uint8_t *page = s_pages[i];
+        const page_cbs *cbs = &s_page_cbs[i];
+
+        zero(page, FW_PAGE_SIZE);
+        fw_put32(page, FW_PAGE_OFF_NAME, (uint32_t)(uintptr_t)s_page_names[i]);
+        /* +0x14 = app_id << 16 | page_index */
+        fw_put32(page, FW_PAGE_OFF_ID, (app_id << 16) | i);
+        fw_put32(page, FW_PAGE_OFF_ON_SIGNAL, (uint32_t)(uintptr_t)cbs->on_signal);
+        fw_put32(page, FW_PAGE_OFF_ON_CREATE, (uint32_t)(uintptr_t)cbs->on_create);
+        fw_put32(page, FW_PAGE_OFF_ON_RESUME, (uint32_t)(uintptr_t)cbs->on_resume);
+        fw_put32(page, FW_PAGE_OFF_ON_PAUSE, (uint32_t)(uintptr_t)cbs->on_pause);
+        fw_put32(page, FW_PAGE_OFF_ON_DESTROY, (uint32_t)(uintptr_t)cbs->on_destroy);
+        fw_put32(page, FW_PAGE_OFF_ON_UI_DESTROY, (uint32_t)(uintptr_t)cbs->on_ui_destroy);
+    }
 }
 
 static void build_meta(uint32_t app_id)
@@ -97,8 +131,9 @@ int32_t tt_register_app(void)
     fw_lookup_fn lookup = (fw_lookup_fn)(uintptr_t)FW_APP_LOOKUP;
     fw_install_fn install = (fw_install_fn)(uintptr_t)FW_APP_INSTALL;
     fw_launcher_add_fn launcher_add = (fw_launcher_add_fn)(uintptr_t)FW_APP_LAUNCHER_ADD;
-    uint32_t pages[1];
+    uint32_t pages[TT_PAGE_COUNT];
     uint32_t app_id;
+    uint32_t i;
 
     if (s_app_id != 0u) {
         /* 已注册：重复写命令时只刷新桌面图标，避免重复登记 */
@@ -115,13 +150,15 @@ int32_t tt_register_app(void)
         return -2;
     }
 
-    build_page(app_id);
+    build_pages(app_id);
     build_meta(app_id);
 
-    pages[0] = (uint32_t)(uintptr_t)s_page;
+    for (i = 0; i < TT_PAGE_COUNT; i++) {
+        pages[i] = (uint32_t)(uintptr_t)s_pages[i];
+    }
 
     tt_status_set(2, 12u);
-    (void)install(s_meta, pages, 1u);
+    (void)install(s_meta, pages, TT_PAGE_COUNT);
 
     /* 用 lookup 验证是否真的进了注册表，而不是相信 install 的返回值 */
     if (lookup(app_id) == 0) {

@@ -24,16 +24,23 @@ sources = [
   "src/entry.c",     # 构造器：注册 /dev/timetable
   "src/device.c",    # fops + 命令处理
   "src/app.c",       # 页面描述符 + 应用描述符 + app_install + 桌面图标
+  "../../platform/abi/aeabi_mem.c",   # 模块自带 __aeabi_mem*，modlib 不解析符号
 ]
 
 # 页面实现属于 presentation 层，按功能目录放置，由模块统一编译。
 extra_sources = [
+  "features/timetable/src/ui/ui.c",
   "features/timetable/src/ui/home/home_page.c",
+  "features/timetable/src/ui/test/test_page.c",
+  "features/timetable/src/ui/test/form_page.c",
+  "features/timetable/src/ui/keyboard/keyboard_page.c",
+  "services/storage/schedule_store.c",
 ]
 
 include_dirs = [
-  "include",
-  "features/timetable/src/ui/home",   # home_page.h
+  "include",                          # timetable.h
+  "features/timetable/src/ui",        # ui.h
   "presentation/devices/10pro",       # layout.h
   "platform/abi",                     # firmware.h
+  "services/storage",                 # schedule_store.h
 ]

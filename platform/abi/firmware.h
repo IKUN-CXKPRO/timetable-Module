@@ -43,6 +43,24 @@
 #define FW_LV_OBJ_ALIGN_TO UINT32_C(0x0C588EF1)
 #define FW_PAGE_GOTO UINT32_C(0x0CA6C359)
 #define FW_PAGE_FINISH UINT32_C(0x0CA6B9E9)
+#define FW_PAGE_BACK UINT32_C(0x0CA76FB5)
+
+/* ---- 通用 LVGL 原语（第二颗 die 的 LVGL 宿主，Chaos 已在真机使用） ---- */
+#define FW_LV_OBJ_CREATE UINT32_C(0x1C028BB5)
+#define FW_LV_OBJ_ADD_FLAG UINT32_C(0x1C028BD9)
+#define FW_LV_OBJ_CLEAR_FLAG UINT32_C(0x1C028C85)
+#define FW_LV_OBJ_ADD_EVENT_CB UINT32_C(0x0C5883F1)
+#define FW_LV_EVENT_GET_CODE UINT32_C(0x0C588211)
+#define FW_LV_EVENT_GET_USER_DATA UINT32_C(0x0C588311)
+
+/* LVGL 标志位与事件码 */
+#define FW_OBJ_FLAG_CLICKABLE UINT32_C(0x0002)
+#define FW_OBJ_FLAG_SCROLLABLE UINT32_C(0x0010)
+#define FW_EVENT_CLICKED UINT32_C(0x0007)
+
+/* ---- 时间 ---- */
+#define FW_CLOCK_GETTIME UINT32_C(0x0C201FE1)   /* int(clockid, {i64 sec, i32 nsec}) */
+#define FW_LOCALTIME_R UINT32_C(0x0C1F49AD)     /* tm*(const time_t*, i32 tm[11]) */
 
 /* ---- 文件 IO（脚本侧装载用） ---- */
 #define FW_OPEN UINT32_C(0x0C1D0A29)
