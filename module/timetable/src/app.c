@@ -35,6 +35,9 @@ static const char *const s_page_names[TT_PAGE_COUNT] = {
     "timetable_test",
     "timetable_form",
     "timetable_keyboard",
+    "timetable_datetime",
+    "timetable_repeat",
+    "timetable_remind",
 };
 
 typedef struct {
@@ -55,6 +58,12 @@ static const page_cbs s_page_cbs[TT_PAGE_COUNT] = {
       (void *)tt_form_on_pause, (void *)tt_form_on_destroy, (void *)tt_form_on_ui_destroy },
     { (void *)tt_kbd_on_signal, (void *)tt_kbd_on_create, (void *)tt_kbd_on_resume,
       (void *)tt_kbd_on_pause, (void *)tt_kbd_on_destroy, (void *)tt_kbd_on_ui_destroy },
+    { (void *)tt_dt_on_signal, (void *)tt_dt_on_create, (void *)tt_dt_on_resume,
+      (void *)tt_dt_on_pause, (void *)tt_dt_on_destroy, (void *)tt_dt_on_ui_destroy },
+    { (void *)tt_rpt_on_signal, (void *)tt_rpt_on_create, (void *)tt_rpt_on_resume,
+      (void *)tt_rpt_on_pause, (void *)tt_rpt_on_destroy, (void *)tt_rpt_on_ui_destroy },
+    { (void *)tt_rmd_on_signal, (void *)tt_rmd_on_create, (void *)tt_rmd_on_resume,
+      (void *)tt_rmd_on_pause, (void *)tt_rmd_on_destroy, (void *)tt_rmd_on_ui_destroy },
 };
 
 /* 候选 app_id：逐个用 app_lookup 探空，第一个空的就用。

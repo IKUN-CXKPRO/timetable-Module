@@ -469,3 +469,80 @@ int cal_append(const cal_item *item)
     }
     return rc;
 }
+
+static int str_eq(const char *a, const char *b)
+{
+    uint32_t i = 0;
+    while (a[i] != '\0' && a[i] == b[i]) i++;
+    return a[i] == b[i];
+}
+
+int cal_replace(const char *old_title, uint32_t old_start, const cal_item *new_item)
+{
+    unqlite *db = 0;
+    int count = 0;
+    int i;
+    int found = -1;
+    pb_writer w;
+    int rc = -1;
+
+    ensure_cal_dir();
+    if (unqlite_open(&db, CAL_DB_PATH, UNQLITE_OPEN_CREATE) != UNQLITE_OK) {
+        s_last_error = -20;
+        return -1;
+    }
+    if (load_db(db, &count) != 0) {
+        unqlite_close(db);
+        s_last_error = -21;
+        return -2;
+    }
+
+    for (i = 0; i < count; i++) {
+        if (s_items[i].start == old_start && str_eq(s_items[i].title, old_title)) {
+            found = i;
+            break;
+        }
+    }
+
+    if (new_item == 0) {
+        if (found < 0) {
+            unqlite_close(db);
+            return 0;
+        }
+        for (i = found; i + 1 < count; i++) s_items[i] = s_items[i + 1];
+        count--;
+    } else if (found >= 0) {
+        s_items[found] = *new_item;
+    } else {
+        if (count >= CAL_MAX_ITEMS_IN_DB) {
+            unqlite_close(db);
+            return -3;
+        }
+        s_items[count++] = *new_item;
+    }
+
+    w.p = s_buf;
+    w.cap = CAL_BUF_SIZE;
+    w.len = 0;
+    w.overflow = 0;
+    for (i = 0; i < count; i++) write_item(&w, &s_items[i]);
+
+    if (w.overflow) {
+        unqlite_close(db);
+        return -4;
+    }
+
+    if (unqlite_kv_store(db, CAL_KEY, -1, s_buf, (unqlite_int64)w.len) == UNQLITE_OK
+        && unqlite_commit(db) == UNQLITE_OK) {
+        rc = 0;
+        s_last_error = 0;
+    } else {
+        s_last_error = -30;
+    }
+    unqlite_close(db);
+    if (rc == 0) {
+        typedef void (*cal_reload_fn)(void);
+        ((cal_reload_fn)(uintptr_t)FW_CALENDAR_RELOAD)();
+    }
+    return rc;
+}

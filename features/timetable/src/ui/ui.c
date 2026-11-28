@@ -15,7 +15,15 @@ typedef uint32_t (*add_event_fn)(void *obj, void *cb, uint32_t code, uint32_t us
 typedef uint32_t (*event_get_fn)(uint32_t event);
 
 static tt_row_handler s_handler;
+static tt_row_handler s_long_handler;
+static uint8_t s_long_fired;
+
 static tt_schedule s_draft;
+static int s_edit_index = -1;
+static char s_orig_title[TT_NAME_MAX];
+static uint32_t s_orig_start;
+static int s_dt_is_end;
+
 static char *s_kbd_buffer;
 static uint32_t s_kbd_capacity;
 
@@ -23,11 +31,24 @@ static uint32_t on_row_event(uint32_t event)
 {
     const event_get_fn get_code = (event_get_fn)(uintptr_t)FW_LV_EVENT_GET_CODE;
     const event_get_fn get_user_data = (event_get_fn)(uintptr_t)FW_LV_EVENT_GET_USER_DATA;
-    if (get_code(event) != FW_EVENT_CLICKED) {
+    uint32_t code = get_code(event);
+    uint32_t udata = get_user_data(event);
+
+    if (code == FW_EVENT_LONG_PRESSED) {
+        if (s_long_handler != 0) {
+            s_long_fired = 1u;
+            s_long_handler(udata);
+        }
         return 0;
     }
-    if (s_handler != 0) {
-        s_handler(get_user_data(event));
+    if (code == FW_EVENT_CLICKED) {
+        if (s_long_fired != 0u) {
+            s_long_fired = 0u;
+            return 0;
+        }
+        if (s_handler != 0) {
+            s_handler(udata);
+        }
     }
     return 0;
 }
@@ -43,6 +64,14 @@ void tt_ui_goto(uint32_t page_index)
 void tt_ui_set_handler(tt_row_handler handler)
 {
     s_handler = handler;
+    s_long_handler = 0;
+    s_long_fired = 0u;
+}
+
+void tt_ui_set_long_handler(tt_row_handler handler)
+{
+    s_long_handler = handler;
+    s_long_fired = 0u;
 }
 
 void *tt_ui_row(void *parent, const char *title, const char *value, uint32_t index)
@@ -55,17 +84,12 @@ void *tt_ui_row(void *parent, const char *title, const char *value, uint32_t ind
     row = row_create(parent, title, value, 0u);
     if (row != 0 && add_event != 0) {
         (void)add_event(row, (void *)on_row_event, FW_EVENT_CLICKED, index);
+        (void)add_event(row, (void *)on_row_event, FW_EVENT_LONG_PRESSED, index);
     }
     return row;
 }
 
-/* 从系统样式表里按行高挑一个中文字体。
- *
- * 固件的中文字体是 freetype 在开机时按字号建好、挂在 lv_style_t 上的，
- * 没有静态 lv_font_t 可直接用。这里遍历 0x2010CD00 起、步长 0x0C 的样式数组
- * （Chaos 在同一固件上确认过这是可读样式区），用 style_get_text_font 取 face，
- * 再按 lv_font_t.line_height 挑最接近目标字号的一个。
- */
+/* 从系统样式表里按行高挑一个中文字体 */
 typedef void *(*style_get_font_fn)(uint32_t style);
 typedef void *(*set_text_font_fn)(void *obj, void *face, uint32_t sel);
 
@@ -73,15 +97,15 @@ typedef void *(*set_text_font_fn)(void *obj, void *face, uint32_t sel);
 #define CN_STYLE_STEP UINT32_C(0x0C)
 #define CN_STYLE_COUNT 130u
 
-static void *s_font_cache[4];   /* 0: 小 1: 中 2: 大 3: 已探测标记 */
+static void *s_font_cache[4];
 static int s_font_probed;
 
 static int face_line_height(void *face)
 {
     const uint8_t *p = (const uint8_t *)face;
-    int lh = *(const int16_t *)(const void *)(p + 12);   /* LVGL v9: dsc 之后 */
+    int lh = *(const int16_t *)(const void *)(p + 12);
     if (lh < 6 || lh > 200) {
-        lh = *(const int16_t *)(const void *)(p + 8);    /* v8 布局兜底 */
+        lh = *(const int16_t *)(const void *)(p + 8);
     }
     if (lh < 6 || lh > 200) return 0;
     return lh;
@@ -95,8 +119,6 @@ void *tt_ui_font_for(int want_px)
     uint32_t i;
 
     if (want_px <= 0) return 0;
-    /* 先读一个 Chaos 在 043 真机上验证过的样式。取不到说明固件不匹配，
-     * 这时直接放弃，绝不盲遍历 130 条样式（踩到野指针就是崩）。 */
     if (get_font(FW_STYLE_CLOCK_FACE) == 0) return 0;
     for (i = 0; i < CN_STYLE_COUNT; i++) {
         void *face = get_font(CN_STYLE_BASE + i * CN_STYLE_STEP);
@@ -114,7 +136,6 @@ void *tt_ui_font_for(int want_px)
     return best;
 }
 
-/* 给对象套上中文（含字形）的字体；拿不到就保持原样，不写野指针 */
 void tt_ui_apply_font(void *obj, int want_px)
 {
     const set_text_font_fn set_font = (set_text_font_fn)(uintptr_t)FW_OBJ_SET_STYLE_TEXT_FONT;
@@ -152,15 +173,12 @@ void *tt_ui_label(void *parent, const char *text)
     if (label != 0 && label_set != 0) {
         label_set(label, text);
     }
-    /* 固件默认字体只有 ASCII（MONTSERRAT_14），中文必须换成系统样式里的字体，
-     * 否则整串变成方框。 */
     if (label != 0 && text != 0 && label_has_cjk(text)) {
         tt_ui_apply_font(label, 20);
     }
     return label;
 }
 
-/* 建一个带中文字形的标签 */
 void *tt_ui_label_cn(void *parent, const char *text, int px)
 {
     void *label = tt_ui_label(parent, text);
@@ -181,6 +199,36 @@ tt_schedule *tt_ui_draft(void)
     return &s_draft;
 }
 
+void tt_ui_edit_new(void)
+{
+    s_edit_index = -1;
+    s_orig_title[0] = '\0';
+    s_orig_start = 0u;
+    tt_schedule_preset(&s_draft);
+}
+
+void tt_ui_edit_open(int index, const tt_schedule *item, uint32_t orig_cal_start)
+{
+    uint32_t i = 0;
+    s_edit_index = index;
+    if (item != 0) {
+        s_draft = *item;
+        while (i + 1u < TT_NAME_MAX && item->name[i] != '\0') {
+            s_orig_title[i] = item->name[i];
+            i++;
+        }
+    }
+    s_orig_title[i] = '\0';
+    s_orig_start = orig_cal_start;
+}
+
+int tt_ui_edit_index(void) { return s_edit_index; }
+const char *tt_ui_orig_title(void) { return s_orig_title; }
+uint32_t tt_ui_orig_start(void) { return s_orig_start; }
+
+void tt_ui_datetime_open(int is_end) { s_dt_is_end = is_end; }
+int tt_ui_datetime_is_end(void) { return s_dt_is_end; }
+
 void tt_ui_time_text(char *buf, uint32_t hour, uint32_t minute)
 {
     buf[0] = (char)('0' + ((hour / 10u) % 10u));
@@ -191,23 +239,110 @@ void tt_ui_time_text(char *buf, uint32_t hour, uint32_t minute)
     buf[5] = '\0';
 }
 
-const char *tt_ui_remind_text(uint8_t remind)
+static int append_u(char *buf, int at, uint32_t v, int min_digits)
 {
-    if (remind == 5u) return "提前5分";
-    if (remind == 10u) return "提前10分";
-    return "开始时";
+    char tmp[8];
+    int k = 0;
+    if (v == 0u) tmp[k++] = '0';
+    while (v > 0u && k < 7) { tmp[k++] = (char)('0' + v % 10u); v /= 10u; }
+    while (k < min_digits && k < 7) tmp[k++] = '0';
+    while (k > 0) buf[at++] = tmp[--k];
+    return at;
 }
 
-const char *tt_ui_repeat_text(uint8_t repeat)
+static int append_s(char *buf, int at, const char *s)
 {
-    if (repeat == 1u) return "每天";
-    if (repeat == 2u) return "工作日";
-    return "不重复";
+    while (*s != '\0' && at < 30) buf[at++] = *s++;
+    return at;
 }
 
-const char *tt_ui_alarm_text(uint8_t alarm)
+const char *tt_ui_date_text(uint32_t year, uint32_t month, uint32_t day)
 {
-    return alarm != 0u ? "开" : "关";
+    static char s_buf[14];
+    int at = 0;
+    at = append_u(s_buf, at, year, 4);
+    s_buf[at++] = '/';
+    at = append_u(s_buf, at, month, 2);
+    s_buf[at++] = '/';
+    at = append_u(s_buf, at, day, 2);
+    s_buf[at] = '\0';
+    return s_buf;
+}
+
+const char *tt_ui_datetime_text(uint16_t y, uint8_t m, uint8_t d,
+                                uint8_t hh, uint8_t mm, uint8_t all_day)
+{
+    static char s_buf[24];
+    int at = 0;
+    at = append_s(s_buf, at, tt_ui_date_text(y, m, d));
+    if (all_day == 0u) {
+        char hm[8];
+        s_buf[at++] = ' ';
+        tt_ui_time_text(hm, hh, mm);
+        at = append_s(s_buf, at, hm);
+    }
+    s_buf[at] = '\0';
+    return s_buf;
+}
+
+const char *tt_ui_event_type_text(uint8_t event_type)
+{
+    switch (event_type) {
+    case TT_EVT_BIRTHDAY: return "生日";
+    case TT_EVT_ANNIVERSARY: return "纪念日";
+    case TT_EVT_COUNTDOWN: return "倒数日";
+    default: return "日程";
+    }
+}
+
+const char *tt_ui_repeat_summary(const tt_schedule *d)
+{
+    static char s_buf[24];
+    static const char *const units[4] = { "天", "周", "月", "年" };
+    int at = 0;
+    if (d == 0) return "永不";
+    switch (d->repeat_type) {
+    case TT_RPT_DAILY: return "每天";
+    case TT_RPT_WEEKLY: return "每周";
+    case TT_RPT_MONTHLY: return "每月";
+    case TT_RPT_YEARLY: return "每年";
+    case TT_RPT_CUSTOM:
+        at = append_s(s_buf, at, "每");
+        at = append_u(s_buf, at, d->repeat_interval ? d->repeat_interval : 1u, 1);
+        at = append_s(s_buf, at, units[d->repeat_freq < 4u ? d->repeat_freq : 0u]);
+        s_buf[at] = '\0';
+        return s_buf;
+    default:
+        return "永不";
+    }
+}
+
+const char *tt_ui_remind_summary(const tt_schedule *d)
+{
+    static char s_buf[24];
+    int at = 0;
+    uint32_t m;
+    if (d == 0 || d->remind_enabled == 0u) return "关闭";
+    m = d->remind_min;
+    if (m == 0u) return "开始时";
+    if (m == 10080u) return "1周前";
+    if (m >= 1440u && (m % 1440u) == 0u) {
+        at = append_u(s_buf, at, m / 1440u, 1);
+        at = append_s(s_buf, at, "天前");
+    } else if (m >= 60u && (m % 60u) == 0u) {
+        at = append_u(s_buf, at, m / 60u, 1);
+        at = append_s(s_buf, at, "小时前");
+    } else {
+        at = append_u(s_buf, at, m, 1);
+        at = append_s(s_buf, at, "分钟前");
+    }
+    s_buf[at] = '\0';
+    return s_buf;
+}
+
+const char *tt_ui_switch_text(uint8_t on)
+{
+    return on != 0u ? "开" : "关";
 }
 
 void tt_ui_keyboard_open(char *buffer, uint32_t capacity)
@@ -216,34 +351,5 @@ void tt_ui_keyboard_open(char *buffer, uint32_t capacity)
     s_kbd_capacity = capacity;
 }
 
-char *tt_ui_keyboard_buffer(void)
-{
-    return s_kbd_buffer;
-}
-
-uint32_t tt_ui_keyboard_capacity(void)
-{
-    return s_kbd_capacity;
-}
-
-const char *tt_ui_date_text(uint32_t year, uint32_t month, uint32_t day)
-{
-    static char s_buf[12];
-    int at = 0;
-    uint32_t v[3];
-    int i;
-
-    v[0] = year; v[1] = month; v[2] = day;
-    for (i = 0; i < 3; i++) {
-        uint32_t n = v[i];
-        char tmp[6];
-        int k = 0;
-        if (n == 0) tmp[k++] = '0';
-        while (n > 0) { tmp[k++] = (char)('0' + n % 10u); n /= 10u; }
-        if (i > 0 && k < 2) tmp[k++] = '0';
-        while (k > 0) s_buf[at++] = tmp[--k];
-        if (i < 2) s_buf[at++] = '-';
-    }
-    s_buf[at] = '\0';
-    return s_buf;
-}
+char *tt_ui_keyboard_buffer(void) { return s_kbd_buffer; }
+uint32_t tt_ui_keyboard_capacity(void) { return s_kbd_capacity; }

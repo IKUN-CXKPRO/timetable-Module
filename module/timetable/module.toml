@@ -36,6 +36,7 @@ extra_sources = [
   "features/timetable/src/ui/home/home_page.c",
   "features/timetable/src/ui/test/test_page.c",
   "features/timetable/src/ui/test/form_page.c",
+  "features/timetable/src/ui/test/sub_pages.c",
   "features/timetable/src/ui/keyboard/keyboard_page.c",
   "features/timetable/src/ui/keyboard/pinyin_data.c",   # 由 gen_pinyin_data.py 生成
   "services/storage/schedule_store.c",

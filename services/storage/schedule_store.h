@@ -1,53 +1,84 @@
 /*
- * schedule_store.h — 课程表/日程条目的本地存储
- *
- * 目前写入本项目自己的存储（/data/timetable/schedules.txt），
- * 不写系统日程库：`/data/app/todolist/todolist.db` 是私有的二进制格式，
- * 写入需要 db_todolist_write 的结构体布局，尚未取证（见 documentation/research）。
- *
- * 文件格式：每行一条，字段用 '|' 分隔
- *   名称|地点|开始时|开始分|结束时|结束分|提醒(0/5/10)|重复(0/1/2)|闹钟(0/1)
+ * schedule_store.h — 日程本地存储接口
  */
 #ifndef TIMETABLE_SCHEDULE_STORE_H
 #define TIMETABLE_SCHEDULE_STORE_H
 
 #include <stdint.h>
 
+#define TT_NAME_MAX 32
+#define TT_PLACE_MAX 32
+#define TT_NOTE_MAX 64
 #define TT_MAX_SCHEDULES 16
-#define TT_NAME_MAX 24
-#define TT_PLACE_MAX 20
+
+enum {
+    TT_EVT_SCHEDULE = 0,
+    TT_EVT_BIRTHDAY = 1,
+    TT_EVT_ANNIVERSARY = 2,
+    TT_EVT_COUNTDOWN = 3,
+};
+
+enum {
+    TT_RPT_NEVER = 0,
+    TT_RPT_DAILY = 1,
+    TT_RPT_WEEKLY = 2,
+    TT_RPT_MONTHLY = 3,
+    TT_RPT_YEARLY = 4,
+    TT_RPT_CUSTOM = 5,
+};
+
+enum {
+    TT_FREQ_DAY = 0,
+    TT_FREQ_WEEK = 1,
+    TT_FREQ_MONTH = 2,
+    TT_FREQ_YEAR = 3,
+};
 
 typedef struct {
     char name[TT_NAME_MAX];
     char place[TT_PLACE_MAX];
+    char note[TT_NOTE_MAX];
+    uint8_t event_type;
+    uint8_t all_day;
+    uint16_t start_year;
+    uint8_t start_month;
+    uint8_t start_day;
     uint8_t start_hour;
     uint8_t start_min;
+    uint16_t end_year;
+    uint8_t end_month;
+    uint8_t end_day;
     uint8_t end_hour;
     uint8_t end_min;
-    uint8_t remind;   /* 0 = 开始时, 5 / 10 = 提前分钟 */
-    uint8_t repeat;   /* 0 = 不重复, 1 = 每天, 2 = 工作日 */
-    uint8_t alarm;    /* 0 = 关, 1 = 开（闹钟提醒） */
-    uint16_t year;    /* 触发日期；为 0 表示老数据，按今天处理 */
-    uint8_t month;
-    uint8_t day;
+    uint8_t repeat_type;
+    uint8_t repeat_freq;
+    uint8_t repeat_interval;
+    uint8_t remind_enabled;
+    uint16_t remind_min;
+    uint8_t alarm;
+    uint8_t countdown;
 } tt_schedule;
 
-/* 读取全部条目，返回条数；文件不存在返回 0。 */
+/* 读取全部日程，返回读取条数（0..capacity）。 */
 int tt_store_load(tt_schedule *out, int capacity);
 
-/* 覆盖写入全部条目，返回 0 成功。 */
+/* 覆盖写入整份日程表；返回 0 成功，负值失败。 */
 int tt_store_save(const tt_schedule *items, int count);
 
-/* 追加一条，返回 0 成功。 */
+/* 追加一条日程（内部先读再写）；返回 0 成功，负值失败。 */
 int tt_store_append(const tt_schedule *item);
 
-/* 当前本地时间（时/分）。取不到时返回 0 并写 0。 */
+/* 更新第 index 条日程；返回 0 成功，负值失败。 */
+int tt_store_update(int index, const tt_schedule *item);
+
+/* 删除第 index 条日程；返回 0 成功，负值失败。 */
+int tt_store_delete(int index);
+
+/* 取当前本地时间（HH:MM）和日期（YYYY-MM-DD），供表单预设默认值。 */
 void tt_clock_now(uint8_t *hour, uint8_t *minute);
-/* 设备本地日期 */
 void tt_clock_today(uint16_t *year, uint8_t *month, uint8_t *day);
 
-/* 套用默认预设：名称 test，开始 = 现在 +1 分钟，结束 = 开始 +1 分钟，
- * 提醒 = 开始时，闹钟 = 关。 */
+/* 按当前时间填充一条默认日程（name="test"，开始=+1 分，结束=+2 分）。 */
 void tt_schedule_preset(tt_schedule *item);
 
 #endif /* TIMETABLE_SCHEDULE_STORE_H */

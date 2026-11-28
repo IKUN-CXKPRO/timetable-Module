@@ -43,6 +43,9 @@ int cal_load(cal_item *out, int max);
 /* 追加一条，成功返回 0 */
 int cal_append(const cal_item *item);
 
+/* 按 (old_title, old_start) 替换或删除（new_item == NULL 为删除），成功返回 0 */
+int cal_replace(const char *old_title, uint32_t old_start, const cal_item *new_item);
+
 /* 指定本地日期时间对应的 Unix 时间戳（用固件 localtime_r 反推今天零点，
  * 再按日差偏移，不依赖时区设置） */
 /* 最近一次 cal_append 的返回值（0 成功，负值是内部错误码），供测试页排错 */
