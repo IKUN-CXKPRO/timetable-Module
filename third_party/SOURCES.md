@@ -30,7 +30,9 @@
 
 ## Canopus（AGPL-3.0-only）
 
-仅作为**地址交叉核对**来源使用，仓库内已不再引入任何 Canopus 文件。
+通知组件直接参考并改编 Canopus `manager/target/canopus_manager_target.c`（commit `1c95d3c06b6bee38077a7de908e65da7334a1c9a`），落点为 `features/notification/`，沿用 AGPL-3.0-only。复用通知字段、字符串深拷贝及持久上下文的做法，增加工作线程队列与 UI 定时器投递；q66 4.100.188 的入口和 24 字节上下文按精确固件重新核验。证据放在各固件 `symbols/notification.json`。
+
+其余 UI 接口作为**地址交叉核对**来源使用。
 
 核对方式：`targets/xiaomi-band-10-pro-3.101.043/generated/canopus_veneer.h` 与 Chaos 符号包逐条比对，
 两者对 `lvx_page_title_create` / `lvx_page_content_create` / `lvx_list_row_create` / `lvx_label_create` /

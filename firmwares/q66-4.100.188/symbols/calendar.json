@@ -65,7 +65,8 @@
     "0xc52a300": "0x200c1f64",
     "0xc52a304": "0x20084ec4",
     "0xc52a308": "0x2cb6df9a",
-    "0xc52a30c": "0x2cb6dfac"
+    "0xc52a30c": "0x2cb6dfac",
+    "0xc52a2fc": "0x1b0001"
   },
   "witnesses": [
     {
@@ -180,7 +181,7 @@
       "address": "0xc52a0e4",
       "bytes": "c9f35afb",
       "instruction": "bl #0xc8f379c",
-      "meaning": "publish cal_calendar_data topic after replacing native list"
+      "meaning": "publish native calendar change event 0x001b0001, payload NULL, copy=1"
     },
     {
       "address": "0xc52a0e8",
