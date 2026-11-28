@@ -20,6 +20,7 @@ static void *s_root;
 static void *s_content;
 static void *s_timer;
 static uint32_t s_dirty;
+static uint32_t s_sync_pending;
 static int s_sync_result = -999;
 
 static int append_num(char *buf, int at, int v)
@@ -41,10 +42,7 @@ static int append_str(char *buf, int at, const char *s, int cap)
 static void on_settings_row(uint32_t index)
 {
     if (index == 0u) {
-        static tt_course_table tbl;
-        (void)tt_course_table_load(&tbl);
-        s_sync_result = tt_course_sync_to_calendar(&tbl);
-        s_dirty = 1u;
+        s_sync_pending = 1u;
     }
 }
 
@@ -115,6 +113,13 @@ static void settings_timer_cb(void *timer)
     set_size_fn ss = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
     (void)timer;
+    if (s_sync_pending) {
+        static tt_course_table tbl;
+        s_sync_pending = 0u;
+        (void)tt_course_table_load(&tbl);
+        s_sync_result = tt_course_sync_to_calendar(&tbl);
+        s_dirty = 1u;
+    }
     if (!s_dirty || s_root == 0) return;
     s_dirty = 0u;
     if (s_content != 0 && obj_del != 0) { obj_del(s_content); s_content = 0; }

@@ -18,7 +18,7 @@
 #define CAL_DB_PATH TT_CAL_DB_PATH
 #define CAL_KEY "c_data"
 #define CAL_BUF_SIZE 8192
-#define CAL_MAX_ITEMS_IN_DB 256
+#define CAL_MAX_ITEMS_IN_DB 64
 
 /* UnQLite 的 OPEN_CREATE 只建文件、不建目录。
  * 这台设备若从没同步过日程，/data/app/calendar 根本不存在，open 会直接失败，

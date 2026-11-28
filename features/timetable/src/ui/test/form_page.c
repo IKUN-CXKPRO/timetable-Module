@@ -40,6 +40,7 @@ static void *s_root;
 static void *s_content;
 static void *s_timer;
 static uint32_t s_dirty;
+static uint32_t s_pending_action; /* 1=save, 2=delete */
 
 static void build_cal_item(const tt_schedule *d, cal_item *it)
 {
@@ -151,12 +152,10 @@ static void on_form_row(uint32_t index)
         tt_ui_goto(TT_PAGE_KEYBOARD);
         return;
     case ROW_SAVE:
-        save_schedule(d);
-        ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+        s_pending_action = 1u;
         return;
     case ROW_DELETE:
-        delete_schedule();
-        ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+        s_pending_action = 2u;
         return;
     default:
         return;
@@ -243,6 +242,18 @@ static void rebuild_content(void)
 static void form_timer_cb(void *timer)
 {
     (void)timer;
+    if (s_pending_action == 1u) {
+        s_pending_action = 0u;
+        save_schedule(tt_ui_draft());
+        ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+        return;
+    }
+    if (s_pending_action == 2u) {
+        s_pending_action = 0u;
+        delete_schedule();
+        ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+        return;
+    }
     if (!s_dirty || s_root == 0) return;
     s_dirty = 0u;
     rebuild_content();
