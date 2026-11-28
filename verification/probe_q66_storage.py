@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""q66 .188 storage regression using production ARM objects and exact firmware.
+
+Requires a completed q66 build, Unicorn and pyelftools. Heap, clock, fd I/O,
+inode lookup and mount operations are explicit in-memory seams. Native rename
+and the complete production file engine / UnQLite / calendar code execute.
+This is not physical flash, Bluetooth or system calendar UI verification.
+"""
+from pathlib import Path
+import argparse
+import hashlib
+import shutil
+import struct
+import subprocess
+import tempfile
+
+from elftools.elf.elffile import ELFFile
+from unicorn import UC_HOOK_CODE
+from unicorn.arm_const import *
+from phone_sync.machine import Machine, RETURN
+from test_phone_sync import frame, path
+import zlib
+
+ROOT = Path(__file__).resolve().parents[1]
+EXPECTED = 'd8c517e3e9a7414876492e940e3e9d5b19de35619ceace1c079e3e097499e325'
+SEAMS = r'''
+#include "chaos_connect.h"
+unsigned probe_status, probe_op, probe_replies, probe_commits;
+uint32_t chaos_connect_android_policy(void){return 0;}
+uint32_t chaos_connect_plugin_policy(void){return 0;}
+uint32_t chaos_connect_android_mask(void){return 31;}
+uint32_t chaos_connect_plugin_mask(void){return 31;}
+uint32_t chaos_connect_now_ms(void){return 100;}
+uint32_t chaos_connect_policy(void){return 2;}
+uint32_t chaos_connect_take_decision(uint32_t token){(void)token;return 1;}
+void chaos_connect_state(uint32_t flags,uint32_t token){(void)flags;(void)token;}
+void chaos_connect_log(const char *s){(void)s;}
+uint32_t chaos_bridge_enabled(void){return 1;}
+void tt_sync_file_committed(const char *s){(void)s;probe_commits++;}
+int cc_reply(uint8_t flags,uint8_t op,uint8_t status,uint16_t req,const void *p,uint32_t n){
+ (void)req;(void)p;(void)n;
+ if(flags==CC_RESPONSE){probe_status=status;probe_op=op;probe_replies++;}
+ return 0;
+}
+int probe_dispatch(const uint8_t *p,unsigned n){
+ struct cc_frame f;int rc=cc_decode(p,n,&f);if(!rc)cc_files_dispatch(&f);return rc;
+}
+'''
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('image', type=Path)
+    args = parser.parse_args()
+    image = args.image.read_bytes()
+    assert hashlib.sha256(image).hexdigest() == EXPECTED, 'Wrong firmware image'
+    m = Machine(image, initialize_data=False)
+    objects = ROOT/'build/q66-4.100.188/module'
+    with tempfile.TemporaryDirectory(prefix='q66-storage-') as tmp:
+        tmp = Path(tmp)
+        source = tmp/'seams.c'
+        source.write_text(SEAMS)
+        subprocess.run(['clang', '--target=arm-none-eabi', '-mcpu=cortex-m33',
+            '-mthumb', '-mfloat-abi=soft', '-ffreestanding', '-fno-builtin',
+            '-ffunction-sections', '-fdata-sections', '-Os', '-Wall', '-Wextra', '-Werror',
+            '-I'+str(ROOT/'features/phone_sync/protocol'),
+            '-c', str(source), '-o', str(tmp/'seams.o')], check=True)
+        stems = ['aeabi_mem', 'softfp', 'unqlite_port', 'calendar_store',
+                 'chaos_connect', 'chaos_files', 'chaos_io']
+        selected = [str(next(objects.glob('*-'+s+'.o'))) for s in stems]
+        elf = tmp/'probe.elf'
+        subprocess.run([shutil.which('ld.lld') or '/opt/homebrew/bin/ld.lld',
+            '-Ttext=0x10000000', '--gc-sections', '--entry=cal_sync_batch',
+            '--undefined=cal_load', '--undefined=cal_append', '--undefined=cal_last_error',
+            '--undefined=probe_dispatch', '--undefined=cc_io_rename',
+            *selected, str(objects/'unqlite.trimmed.o'), str(tmp/'seams.o'),
+            '-o', str(elf)], check=True)
+        with elf.open('rb') as f:
+            e = ELFFile(f)
+            pages = set()
+            for s in e.iter_segments():
+                if s['p_type'] == 'PT_LOAD':
+                    pages.update(range(s['p_vaddr'] & ~4095,
+                        (s['p_vaddr']+s['p_memsz']+4095) & ~4095, 4096))
+            for page in pages:
+                m.u.mem_map(page, 4096)
+            for s in e.iter_segments():
+                if s['p_type'] == 'PT_LOAD' and s['p_filesz']:
+                    m.u.mem_write(s['p_vaddr'], s.data())
+            syms = {s.name: s['st_value'] for s in e.get_section_by_name('.symtab').iter_symbols() if s.name}
+
+    def word(p): return struct.unpack('<I', m.u.mem_read(p, 4))[0]
+    def reg(u, n): return u.reg_read((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)[n])
+    def cstr(p):
+        b = bytearray()
+        while m.u.mem_read(p, 1)[0]:
+            b.append(m.u.mem_read(p, 1)[0]); p += 1
+        return b.decode()
+    files, fds, offsets = {}, {}, {}
+    heap = 0x20080000
+    errno = 0x20070000
+    def err(n): m.put(errno, n); return 0xffffffff
+    def malloc(u):
+        nonlocal heap
+        n = reg(u, 0); p = heap; heap += (n+7) & ~7
+        assert heap < 0x201f0000, 'Probe heap exhausted'
+        m.u.mem_write(p, bytes(n)); return p
+    def openf(u):
+        p = cstr(reg(u, 0)); flags = reg(u, 1)
+        if p not in files:
+            if not flags & 4: return err(2)
+            files[p] = bytearray()
+        if flags & 32: files[p] = bytearray()
+        fd = max([2, *fds])+1; fds[fd] = p; offsets[fd] = 0; return fd
+    def readf(u):
+        fd, p, n = (reg(u, i) for i in range(3))
+        if fd not in fds: return err(9)
+        b = files[fds[fd]][offsets[fd]:offsets[fd]+n]; offsets[fd] += len(b)
+        if b: m.u.mem_write(p, bytes(b))
+        return len(b)
+    def writef(u):
+        fd, p, n = (reg(u, i) for i in range(3))
+        if fd not in fds: return err(9)
+        b = files[fds[fd]]; at = offsets[fd]
+        if len(b) < at+n: b.extend(bytes(at+n-len(b)))
+        b[at:at+n] = m.u.mem_read(p, n); offsets[fd] += n; return n
+    def seek(u):
+        fd = reg(u, 0); off = reg(u, 2) | (reg(u, 3) << 32)
+        if off >> 63: off -= 1 << 64
+        whence = word(u.reg_read(UC_ARM_REG_SP))
+        if fd not in fds: u.reg_write(UC_ARM_REG_R1, 0xffffffff); return err(9)
+        at = off+(len(files[fds[fd]]) if whence == 2 else offsets[fd] if whence == 1 else 0)
+        assert at >= 0; offsets[fd] = at; u.reg_write(UC_ARM_REG_R1, at >> 32); return at & 0xffffffff
+    def close(u):
+        fd = reg(u, 0); fds.pop(fd); offsets.pop(fd); return 0
+    def unlink(u):
+        p = cstr(reg(u, 0))
+        if p not in files: return err(2)
+        del files[p]; return 0
+    def stat(p, out, negative=False):
+        if p not in files: return 0xfffffffe if negative else err(2)
+        b = bytearray(104); struct.pack_into('<I', b, 8, 0x8000)
+        struct.pack_into('<q', b, 32, len(files[p])); m.u.mem_write(out, bytes(b)); return 0
+    def clock(u): m.u.mem_write(reg(u, 1), struct.pack('<qii', 1796083200, 0, 0)); return 0
+    # Exact q66 seams only: accidental p67 bindings execute garbage and fail.
+    for address, fn in [(0xc342c94, openf), (0xc33822c, close), (0xc33d7c4, readf),
+        (0xc33dc8e, writef), (0xc33d550, seek), (0xc33dca6, lambda u: 0),
+        (0xc33dc2c, unlink), (0xc349796, unlink), (0xc33d5a4, lambda u: 0),
+        (0xc3513e8, malloc), (0xc34cd2c, lambda u: 0),
+        (0xc349538, lambda u: errno), (0xc34d58c, clock),
+        (0xc33e96c, lambda u: stat(cstr(reg(u, 0)), reg(u, 1)))]:
+        m.hooks[address] = fn
+
+    # Leave native rename unhooked; emulate only inode/mount dependencies.
+    inode, ops = 0x20071000, 0x20071100
+    m.u.mem_write(inode+14, struct.pack('<H', 3)); m.put(inode+16, ops)
+    m.put(ops+0x64, 0x20017201, 0x20017211)
+    def find(u):
+        p = reg(u, 0); m.put(p+4, inode); m.put(p+16, word(p)); m.put(p+20, 0); return 0
+    renames = []
+    def rename(u):
+        assert reg(u, 0) == inode
+        a, b = cstr(reg(u, 1)), cstr(reg(u, 2)); renames.append((a, b))
+        if a not in files: return 0xfffffffe
+        files[b] = files.pop(a); return 0
+    m.hooks[0xc8ca364] = find
+    m.hooks[0xc338348] = lambda u: 0
+    m.hooks[0xc721290] = lambda u: (cstr(reg(u, 0)) > cstr(reg(u, 1))) - (cstr(reg(u, 0)) < cstr(reg(u, 1)))
+    m.hooks[0x20017200] = rename
+    m.hooks[0x20017210] = lambda u: stat(cstr(reg(u, 1)), reg(u, 2), True)
+    stacktop = 0x20060000; lowest = [stacktop]
+    def stack(u, a, n, d): lowest[0] = min(lowest[0], u.reg_read(UC_ARM_REG_SP))
+    m.u.hook_add(UC_HOOK_CODE, stack)
+    def call(name, *args):
+        address = syms[name] if isinstance(name, str) else name
+        for r, v in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3), (*args, 0, 0, 0, 0)):
+            m.u.reg_write(r, v)
+        m.u.reg_write(UC_ARM_REG_SP, stacktop); m.u.reg_write(UC_ARM_REG_LR, RETURN | 1)
+        m.u.emu_start(address | 1, RETURN, count=10000000)
+        assert m.u.reg_read(UC_ARM_REG_PC) == RETURN, f'{name}: instruction budget'
+        r = m.u.reg_read(UC_ARM_REG_R0); return r if r < 0x80000000 else r-(1 << 32)
+
+    # Old mislabeled symlink returns ENOSYS on a mounted filesystem.
+    a, b = 0x20064000, 0x20064100
+    m.u.mem_write(a, b'/data/old.part\0'); m.u.mem_write(b, b'/data/new\0')
+    files['/data/old.part'] = bytearray(b'keep contents')
+    assert call(0xc33dce1, a, b) == -1 and word(errno) == 38
+    assert not renames and '/data/old.part' in files
+    assert call('cc_io_rename', a, b) == 0
+    assert bytes(files['/data/new']) == b'keep contents' and '/data/old.part' not in files
+    print('PASS old symlink reproduces ENOSYS; production binding executes native mount rename')
+
+    def request(op, payload=b''):
+        wire = frame(op, payload=payload); p = 0x20066000; m.u.mem_write(p, wire)
+        before = word(syms['probe_replies'])
+        assert call('probe_dispatch', p, len(wire)) == 0
+        assert word(syms['probe_replies']) == before+1
+        assert word(syms['probe_op']) == op
+        assert word(syms['probe_status']) == 0, (hex(op), word(syms['probe_status']))
+    target = '/data/timetable/courses.json'
+    data = '{"name":"课程表","courses":[]}'.encode()
+    files[target] = bytearray(b'previous')
+    request(1)
+    request(0x20, path(target)+struct.pack('<IB', len(data), 1))
+    request(0x21, struct.pack('<I', 0)+data)
+    assert files[target] == b'previous', 'Upload published before COMMIT'
+    request(0x22, struct.pack('<I', zlib.crc32(data)))
+    assert files[target] == data and word(syms['probe_commits']) == 1
+    assert not any(p.endswith('.part') for p in files)
+    print('PASS production HELLO / OPEN_WRITE / WRITE / COMMIT preserves and replaces exact JSON bytes')
+
+    def item(title, start):
+        b = bytearray(168); title = title.encode(); b[:len(title)] = title
+        struct.pack_into('<II', b, 112, start, start+3600); return bytes(b)
+    entries = [item('First class', 1796083200), item('第二节课', 1796090400)]
+    p, out = 0x20068000, 0x20069000
+    m.u.mem_write(p, b''.join(entries))
+    assert call('cal_sync_batch', p, 2) == 0 and call('cal_last_error') == 0
+    assert call('cal_load', out, 4) == 2
+    assert bytes(m.u.mem_read(out, 336)) == b''.join(entries)
+    third = item('Append', 1796097600); m.u.mem_write(p, third)
+    assert call('cal_append', p) == 0
+    assert call('cal_load', out, 4) == 3
+    assert bytes(m.u.mem_read(out, 504)) == b''.join([*entries, third])
+    assert len(files['/data/app/calendar/calendar.db']) > 0 and not fds
+    print(f'PASS production UnQLite create / batch / append / reopen / readback; peak stack {stacktop-lowest[0]} bytes')
+
+
+if __name__ == '__main__':
+    main()

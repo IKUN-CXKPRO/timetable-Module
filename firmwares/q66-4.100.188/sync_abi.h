@@ -32,7 +32,7 @@
 #define FW_CLOSEDIR    ((uintptr_t)0x0c34cd41u)
 #define FW_REMOVE      ((uintptr_t)0x0c349797u)
 #define FW_MKDIR       ((uintptr_t)0x0c33d5a5u)
-#define FW_RENAME      ((uintptr_t)0x0c33dce1u)
+#define FW_RENAME      ((uintptr_t)0x0c33d7ddu)
 #define FW_STAT        ((uintptr_t)0x0c33e96du)
 #define FW_ERRNO       ((uintptr_t)0x0c349539u)
 #define FW_FSYNC       ((uintptr_t)0x0c33dca7u)

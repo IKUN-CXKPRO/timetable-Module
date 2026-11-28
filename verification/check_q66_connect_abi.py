@@ -20,6 +20,10 @@ def main():
     evidence = json.loads((profile/'symbols/connect.json').read_text())
     assert hashlib.sha256(image).hexdigest() == evidence['firmware_sha256'], 'Wrong firmware image'
     abi = {k:int(v,0) for k,v in re.findall(r'#define (\w+)\s+(?:\(\(uintptr_t\))?(0x[0-9a-fA-F]+|[0-9]+)u?', (profile/'sync_abi.h').read_text())}
+    # Both Connect and the database port must bind the real rename entry.
+    native = (profile/'firmware.h').read_text()
+    rename = re.search(r'#define FW_RENAME UINT32_C\((0x[0-9a-fA-F]+)\)', native)
+    assert int(rename[1], 0) == abi['FW_RENAME'] == 0x0c33d7dd
     for key,record in evidence['functions'].items():
         assert abi[key] == int(record['callable'],0), key
         offset = int(record['entry'],0)-BASE

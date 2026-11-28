@@ -105,9 +105,9 @@
       "entry_32_bytes": "2de9f04188b000af04460e460ff01cfa0023d0f85880381dc7e90233c7e90433"
     },
     "FW_RENAME": {
-      "callable": "0xc33dce1",
-      "entry": "0xc33dce0",
-      "entry_32_bytes": "f0b5002589b000af0c4606463d6000284ed0381dc7e90115c7e90355c7e90555"
+      "callable": "0xc33d7dd",
+      "entry": "0xc33d7dc",
+      "entry_32_bytes": "2de9f04fabb00e46804600af002800f05e810378002b00f05a81002900f05781"
     },
     "FW_STAT": {
       "callable": "0xc33e96d",
@@ -144,6 +144,42 @@
     "0xc7f82f4": "0x200da578"
   },
   "witnesses": [
+    {
+      "address": "0xc33d862",
+      "bytes": "536e",
+      "instruction": "ldr r3, [r2, #0x64]",
+      "meaning": "rename checks mount operations +0x64"
+    },
+    {
+      "address": "0xc33d934",
+      "bytes": "9b6e",
+      "instruction": "ldr r3, [r3, #0x68]",
+      "meaning": "rename reads mount stat method +0x68"
+    },
+    {
+      "address": "0xc33d954",
+      "bytes": "5b6e",
+      "instruction": "ldr r3, [r3, #0x64]",
+      "meaning": "rename selects mount rename method +0x64"
+    },
+    {
+      "address": "0xc33d956",
+      "bytes": "9847",
+      "instruction": "blx r3",
+      "meaning": "rename invokes mount method with old and new relative paths"
+    },
+    {
+      "address": "0xc33dd24",
+      "bytes": "2624",
+      "instruction": "movs r4, #0x26",
+      "meaning": "previous wrong symlink entry returns ENOSYS on mountpoints"
+    },
+    {
+      "address": "0xc33dd76",
+      "bytes": "43f00803",
+      "instruction": "orr r3, r3, #8",
+      "meaning": "symlink creates inode type 8, not a file rename"
+    },
     {
       "address": "0xc997c48",
       "bytes": "ab49",
