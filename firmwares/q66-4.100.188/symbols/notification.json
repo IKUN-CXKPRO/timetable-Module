@@ -1,0 +1,97 @@
+{
+  "target": "q66-4.100.188",
+  "firmware_sha256": "d8c517e3e9a7414876492e940e3e9d5b19de35619ceace1c079e3e097499e325",
+  "source": "Canopus manager/target/canopus_manager_target.c at 1c95d3c06b6bee38077a7de908e65da7334a1c9a; q66 .188 bindings recovered from exact AP, not .179 offsets",
+  "status": "STATIC_AND_ARM_PROBE_PASSED_PHYSICAL_NOT_PROBED",
+  "insert": {
+    "callable": "0xc8fac81",
+    "entry": "0xc8fac80",
+    "entry_32_bytes": "2de9f0438bb0044602af48b90320344b344a354955f6eef32437bd46bde8f083"
+  },
+  "abi": {
+    "NOTIFY_MESSAGE_SIZE": 96,
+    "NOTIFY_REMINDER_OFFSET": 88,
+    "NOTIFY_CONTEXT_OFFSET": 92,
+    "NOTIFY_CONTEXT_SIZE": 24
+  },
+  "witnesses": [
+    {
+      "address": "0xc8faca0",
+      "bytes": "b1f540ff",
+      "instruction": "bl #0xc6acb24",
+      "meaning": "normalize original notice into 96-byte temporary"
+    },
+    {
+      "address": "0xc8faca6",
+      "bytes": "aff5adfe",
+      "instruction": "bl #0xc6aaa04",
+      "meaning": "insert deep-copied notice into stock group list"
+    },
+    {
+      "address": "0xc8facb8",
+      "bytes": "94f85830",
+      "instruction": "ldrb.w r3, [r4, #0x58]",
+      "meaning": "start_reminder at +88"
+    },
+    {
+      "address": "0xc8fad54",
+      "bytes": "2220",
+      "instruction": "movs r0, #0x22",
+      "meaning": "native reminder event id 34"
+    },
+    {
+      "address": "0xc8fad58",
+      "bytes": "7c61",
+      "instruction": "str r4, [r7, #0x14]",
+      "meaning": "event payload list at +20"
+    },
+    {
+      "address": "0xc8fad5a",
+      "bytes": "f8f71ffd",
+      "instruction": "bl #0xc8f379c",
+      "meaning": "native event publish copies event payload"
+    },
+    {
+      "address": "0xc6acb2c",
+      "bytes": "6020",
+      "instruction": "movs r0, #0x60",
+      "meaning": "96-byte normalized message allocation"
+    },
+    {
+      "address": "0xc6acb52",
+      "bytes": "d4e90c32",
+      "instruction": "ldrd r3, r2, [r4, #0x30]",
+      "meaning": "64-bit timestamp at +48"
+    },
+    {
+      "address": "0xc6aa860",
+      "bytes": "c868",
+      "instruction": "ldr r0, [r1, #0xc]",
+      "meaning": "native clone reads title pointer at +12"
+    },
+    {
+      "address": "0xc6aa8cc",
+      "bytes": "eb6d",
+      "instruction": "ldr r3, [r5, #0x5c]",
+      "meaning": "native clone borrows context at +92"
+    },
+    {
+      "address": "0xc55d5ec",
+      "bytes": "d8f85c50",
+      "instruction": "ldr.w r5, [r8, #0x5c]",
+      "meaning": "reminder consumer loads context at +92"
+    },
+    {
+      "address": "0xc55d5fe",
+      "bytes": "6b7d",
+      "instruction": "ldrb r3, [r5, #0x15]",
+      "meaning": "reminder consumer unconditionally reads context +21"
+    },
+    {
+      "address": "0xc55d54c",
+      "bytes": "407d",
+      "instruction": "ldrb r0, [r0, #0x15]",
+      "meaning": "focus selector reads context +21"
+    }
+  ]
+}

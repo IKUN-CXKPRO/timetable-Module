@@ -25,7 +25,8 @@ ROOT = Path(__file__).resolve().parents[1]
 EXPECTED = 'd8c517e3e9a7414876492e940e3e9d5b19de35619ceace1c079e3e097499e325'
 SEAMS = r'''
 #include "chaos_connect.h"
-unsigned probe_status, probe_op, probe_replies, probe_commits;
+unsigned probe_status, probe_op, probe_replies, probe_commits, calendar_notices;
+void tt_notify_calendar_write_success(void){calendar_notices++;}
 uint32_t chaos_connect_android_policy(void){return 0;}
 uint32_t chaos_connect_plugin_policy(void){return 0;}
 uint32_t chaos_connect_android_mask(void){return 31;}
@@ -314,10 +315,12 @@ def main():
     assert notifications == ['model', 'topic', 'ui']*4
     assert call('cal_sync_batch', p, 0) == 0 and cache() == []
     assert notifications == ['model', 'topic', 'ui']*5
+    assert word(syms['calendar_notices']) == 5
     old_notify = list(notifications)
     fail_write[0] = True
     assert call('cal_sync_batch', p, 1) == -1
     assert cache() == [] and notifications == old_notify
+    assert word(syms['calendar_notices']) == 5
     fail_write[0] = False
     print('PASS native PB decode / cache replacement / reminder cancellation + registration / model, topic and UI refresh; failure preserves cache')
     print(f'PASS production UnQLite create / batch / append / reopen / readback; peak stack {stacktop-lowest[0]} bytes')

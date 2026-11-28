@@ -14,6 +14,7 @@
 #include <stdint.h>
 
 #include "firmware.h"
+#include "notification.h"
 #include "timetable.h"
 #include "ui.h"
 #include "sync.h"
@@ -165,6 +166,7 @@ int32_t tt_register_app(void)
         tt_status_mark_app(s_app_id);
         tt_status_set(0, 40u);
         (void)launcher_add(s_app_id);
+        (void)tt_notify_start();
         return 0;
     }
 
@@ -196,6 +198,7 @@ int32_t tt_register_app(void)
 
     tt_status_set(3, 14u);
     (void)launcher_add(app_id);
+    (void)tt_notify_start();
     tt_status_set(0, 15u);
     return 0;
 }

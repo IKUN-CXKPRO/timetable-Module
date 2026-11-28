@@ -49,3 +49,7 @@ void *cc_io_opendir(const char *name){char p[4096];return opendir(path(name,p));
 int32_t cc_io_readdir(void *d,struct cc_dirent *out){errno=0;struct dirent *e=readdir(d);if(!e)return errno?-errno:1;snprintf(out->name,sizeof(out->name),"%s",e->d_name);out->is_dir=e->d_type==DT_DIR;return 0;}
 int32_t cc_io_closedir(void *d){return closedir(d)?-errno:0;}
 
+
+static unsigned sync_notices;
+void tt_notify_plugin_sync_success(void){sync_notices++;}
+unsigned cc_test_sync_notices(void){return sync_notices;}

@@ -22,7 +22,7 @@ class ConnectTests(unittest.TestCase):
         cls.root=Path(cls.work.name);lib=cls.root/'connect.so'
         sources=['verification/phone_sync/host.c','features/phone_sync/protocol/chaos_connect.c',
                  'features/phone_sync/protocol/chaos_files.c','features/phone_sync/sync.c']
-        includes=['features/phone_sync','features/phone_sync/protocol','platform/abi','services/storage']
+        includes=['features/notification','features/phone_sync','features/phone_sync/protocol','platform/abi','services/storage']
         subprocess.run(['clang','-std=c11','-D_DEFAULT_SOURCE','-DTT_SYNC_AVAILABLE=1',
             '-shared','-fPIC','-O2','-Wall','-Wextra','-Werror',
             '-include',str(ROOT/'verification/phone_sync/host_firmware.h'),
@@ -143,6 +143,7 @@ class ConnectTests(unittest.TestCase):
         data='{"name":"新课表","courses":[]}'.encode()
         target=self.root/'data/timetable/courses.json';target.write_bytes(b'old')
         generation=self.c.tt_sync_revision()
+        notices=self.c.cc_test_sync_notices()
         def send():
             self.assertEqual(self.open_write('/data/timetable/courses.json',len(data))[0],0)
             self.assertEqual(self.request(0x21,struct.pack('<I',0)+data)[0],0)
@@ -150,10 +151,18 @@ class ConnectTests(unittest.TestCase):
         self.assertEqual(self.request(0x22,struct.pack('<I',zlib.crc32(data)))[0],9)
         self.assertEqual(target.read_bytes(),b'old')
         self.assertEqual(self.c.tt_sync_revision(),generation)
+        self.assertEqual(self.c.cc_test_sync_notices(),notices)
         self.c.cc_test_sync_error(0);send()
         self.assertEqual(self.request(0x22,struct.pack('<I',zlib.crc32(data)))[0],0)
         self.assertEqual(target.read_bytes(),data)
         self.assertEqual(self.c.tt_sync_revision(),generation+1)
+        self.assertEqual(self.c.cc_test_sync_notices(),notices+1)
+        self.assertNotEqual(self.request(0x22,struct.pack('<I',zlib.crc32(data)))[0],0)
+        self.assertEqual(self.c.cc_test_sync_notices(),notices+1)
+        self.assertEqual(self.open_write('/data/unrelated.json',3)[0],0)
+        self.request(0x21,struct.pack('<I',0)+b'new')
+        self.assertEqual(self.request(0x22,struct.pack('<I',zlib.crc32(b'new')))[0],0)
+        self.assertEqual(self.c.cc_test_sync_notices(),notices+1)
         self.assertEqual(self.open_write('/data/timetable/courses.json',8192)[0],13)
         self.assertEqual(self.open_write('/data/timetable/courses.json',0)[0],13)
 

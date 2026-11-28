@@ -14,6 +14,7 @@
 #include "firmware.h"
 #include "unqlite.h"
 #include "calendar_store.h"
+#include "notification.h"
 
 #define CAL_DB_PATH TT_CAL_DB_PATH
 #define CAL_KEY "c_data"
@@ -436,6 +437,7 @@ static int refresh_calendar(int rc, const uint8_t *data, uint32_t len)
     if (FW_CALENDAR_RELOAD != 0u)
         ((void (*)(void))(uintptr_t)FW_CALENDAR_RELOAD)();
 #endif
+    tt_notify_calendar_write_success();
     return 0;
 }
 

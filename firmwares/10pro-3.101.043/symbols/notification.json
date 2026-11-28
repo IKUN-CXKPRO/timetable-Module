@@ -1,0 +1,67 @@
+{
+  "target": "10pro-3.101.043",
+  "firmware_sha256": "519307675665e4866d722a8119a98589c397b614ac3294cb87bfc86de45756ec",
+  "source": "Canopus manager/target/canopus_manager_target.c at 1c95d3c06b6bee38077a7de908e65da7334a1c9a; q66 .188 bindings recovered from exact AP, not .179 offsets",
+  "status": "STATIC_AND_ARM_PROBE_PASSED_PHYSICAL_NOT_PROBED",
+  "insert": {
+    "callable": "0xca9a899",
+    "entry": "0xca9a898",
+    "entry_32_bytes": "2de9f04182b002af00286ad00646fff7effa0446fff7a4fe0546d8b1fff78efc"
+  },
+  "abi": {
+    "NOTIFY_MESSAGE_SIZE": 88,
+    "NOTIFY_REMINDER_OFFSET": 80,
+    "NOTIFY_CONTEXT_OFFSET": 84,
+    "NOTIFY_CONTEXT_SIZE": 16
+  },
+  "witnesses": [
+    {
+      "address": "0xca9a8a6",
+      "bytes": "fff7effa",
+      "instruction": "bl #0xca99e88",
+      "meaning": "normalize original notice"
+    },
+    {
+      "address": "0xca9a8ac",
+      "bytes": "fff7a4fe",
+      "instruction": "bl #0xca9a5f8",
+      "meaning": "deep-copy notice to stock list"
+    },
+    {
+      "address": "0xca9a8b8",
+      "bytes": "96f85030",
+      "instruction": "ldrb.w r3, [r6, #0x50]",
+      "meaning": "start_reminder at +80"
+    },
+    {
+      "address": "0xca9a946",
+      "bytes": "5821",
+      "instruction": "movs r1, #0x58",
+      "meaning": "88-byte event message size"
+    },
+    {
+      "address": "0xca9a96e",
+      "bytes": "2020",
+      "instruction": "movs r0, #0x20",
+      "meaning": "native event id 32"
+    },
+    {
+      "address": "0xca9a974",
+      "bytes": "a6f706fe",
+      "instruction": "bl #0xca41584",
+      "meaning": "native event publication"
+    },
+    {
+      "address": "0xca9a258",
+      "bytes": "ce68",
+      "instruction": "ldr r6, [r1, #0xc]",
+      "meaning": "clone title from +12"
+    },
+    {
+      "address": "0xca99ea8",
+      "bytes": "e16a",
+      "instruction": "ldr r1, [r4, #0x2c]",
+      "meaning": "32-bit timestamp at +44"
+    }
+  ]
+}

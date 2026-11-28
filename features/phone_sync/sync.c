@@ -1,6 +1,7 @@
 #include "sync.h"
 #include "firmware.h"
 #include "course_table.h"
+#include "notification.h"
 
 static volatile uint32_t revision;
 #if TT_SYNC_AVAILABLE
@@ -67,5 +68,5 @@ uint32_t tt_sync_revision(void){return revision;}
 void tt_sync_file_committed(const char *path){
     const char *expected=TT_COURSE_JSON_PATH;
     while(*path&&*path==*expected){path++;expected++;}
-    if(!*path&&!*expected)revision++;
+    if(!*path&&!*expected){revision++;tt_notify_plugin_sync_success();}
 }

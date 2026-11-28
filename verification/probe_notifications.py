@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Run production notification queue + native insert/clone on exact AP images.
+Heap, LV timers, event delivery and display are seams; p67's remote LVGL list
+primitives are modeled. q66 uses native list instructions and executes the
+reminder context consumer through its unconditional +21 read. No radio/display
+or physical notification claim.
+"""
+from pathlib import Path
+import argparse, hashlib, json, re, shutil, struct, subprocess, tempfile, tomllib
+from elftools.elf.elffile import ELFFile
+from unicorn import UC_HOOK_CODE
+from unicorn.arm_const import *
+from phone_sync.machine import Machine, RETURN
+ROOT=Path(__file__).resolve().parents[1]
+
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--target',required=True,choices=['q66-4.100.188','10pro-3.101.043'])
+    ap.add_argument('image',type=Path);args=ap.parse_args()
+    fw=ROOT/'firmwares'/args.target;q66=args.target.startswith('q66')
+    image=args.image.read_bytes();profile=tomllib.loads((fw/'profile.toml').read_text())
+    assert hashlib.sha256(image).hexdigest()==profile['firmware_sha256']
+    abi={k:int(v,0)for k,v in re.findall(r'#define (NOTIFY_\w+) (?:UINT32_C\()?((?:0x)?[0-9a-fA-F]+)',(fw/'notification_abi.h').read_text())}
+    evidence=json.loads((fw/'symbols/notification.json').read_text())
+    assert hashlib.sha256(image).hexdigest()==evidence['firmware_sha256']
+    assert abi['NOTIFY_INSERT']==int(evidence['insert']['callable'],0)
+    at=int(evidence['insert']['entry'],0)-0xc0c0000
+    assert image[at:at+32].hex()==evidence['insert']['entry_32_bytes']
+    assert {k:v for k,v in abi.items()if k!='NOTIFY_INSERT'}==evidence['abi']
+    for w in evidence['witnesses']:
+        off=int(w['address'],0)-0xc0c0000;expected=bytes.fromhex(w['bytes'])
+        assert image[off:off+len(expected)]==expected,w['meaning']
+    m=Machine(image,initialize_data=False)
+    with tempfile.TemporaryDirectory(prefix='tt-notify-')as tmp:
+        tmp=Path(tmp)
+        sources=['features/notification/notification.c','platform/abi/aeabi_mem.c'];objects=[]
+        for source in sources:
+            out=tmp/(Path(source).stem+'.o');objects.append(str(out))
+            subprocess.run(['clang','--target=arm-none-eabi','-mcpu=cortex-m33','-mthumb',
+                '-mfloat-abi=soft','-ffreestanding','-fno-builtin','-Os','-Wall','-Wextra','-Werror',
+                '-I'+str(fw),'-I'+str(ROOT/'platform/abi'),'-I'+str(ROOT/'features/notification'),
+                '-c',str(ROOT/source),'-o',str(out)],check=True)
+        elf=tmp/'probe.elf'
+        subprocess.run([shutil.which('ld.lld')or'/opt/homebrew/bin/ld.lld','-Ttext=0x10000000',
+            '--entry=tt_notify_start',*objects,'-o',str(elf)],check=True)
+        with elf.open('rb')as f:
+            e=ELFFile(f);pages=set()
+            for s in e.iter_segments():
+                if s['p_type']=='PT_LOAD':pages.update(range(s['p_vaddr']&~4095,(s['p_vaddr']+s['p_memsz']+4095)&~4095,4096))
+            for page in pages:m.u.mem_map(page,4096)
+            for s in e.iter_segments():
+                if s['p_type']=='PT_LOAD'and s['p_filesz']:m.u.mem_write(s['p_vaddr'],s.data())
+            syms={s.name:s['st_value']for s in e.get_section_by_name('.symtab').iter_symbols()if s.name}
+    def word(p):return struct.unpack('<I',m.u.mem_read(p,4))[0]
+    def r(u,i):return u.reg_read([UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R2][i])
+    def string(p):
+        b=bytearray()
+        while p and m.u.mem_read(p,1)[0]:b.append(m.u.mem_read(p,1)[0]);p+=1
+        return b.decode()
+    heap=0x20100000;allocations={};freed=set();fail=[False];timers=[];deleted=[];events=[];observed=[]
+    def allocate(n):
+        nonlocal heap
+        p=heap;heap+=(n+7)&~7;assert heap<0x201f0000
+        allocations[p]=n;m.u.mem_write(p,bytes(n));return p
+    def malloc(u):return allocate(r(u,0))
+    def free(u):
+        p=r(u,0)
+        if p:assert p in allocations and p not in freed,(hex(p),'invalid free');freed.add(p)
+        return 0
+    def memcpy(u):
+        p,q,n=[r(u,i)for i in range(3)]
+        if n:m.u.mem_write(p,bytes(m.u.mem_read(q,n)))
+        return p
+    def memset(u):
+        p,v,n=[r(u,i)for i in range(3)]
+        if n:m.u.mem_write(p,bytes([v&255])*n)
+        return p
+    def strcpy(u):
+        p,q=r(u,0),r(u,1);m.u.mem_write(p,string(q).encode()+b'\0');return p
+    def time(u):m.u.mem_write(r(u,0),struct.pack('<qq',1796083200,0));return 0
+    def create_timer(u):
+        if fail[0]:return 0
+        timers.append((r(u,0),r(u,1)));return 0x20075000
+    def delete_timer(u):deleted.append(r(u,0));return 0
+    def event(u):
+        assert r(u,0)==(34 if q66 else 32)and r(u,2)==1
+        payload=r(u,1);assert m.u.mem_read(payload,1)==b'\x07'
+        ll=word(payload+20);assert word(ll)==abi['NOTIFY_MESSAGE_SIZE']
+        first=word(ll+4)if q66 else lists[ll][0]
+        events.append((ll,first));return 0
+    def observe(u,a,n,d):
+        if a==abi['NOTIFY_INSERT']&~1:
+            p=r(u,0);observed.append(bytes(m.u.mem_read(p,abi['NOTIFY_MESSAGE_SIZE'])))
+    m.u.hook_add(UC_HOOK_CODE,observe)
+    hooks={}
+    if q66:
+        for a in [0xc351724,0xc3513e8,0xc3ac8b8]:hooks[a]=malloc
+        for a in [0xc34cd2c,0xc3ac8f0]:hooks[a]=free
+        hooks.update({0xc721100:memcpy,0xc9119a4:memcpy,0xc721458:memset,
+            0xc721130:lambda u:len(string(r(u,0)).encode()),0xc349316:strcpy,0xc34d5ac:time,0xc350474:lambda u:0,
+            0xc8f379c:event,0xc3f13fe:lambda u:0,0xc8f46dc:lambda u:0,
+            0xc3ac7b8:create_timer,0xc3ac908:delete_timer})
+        m.put(0x20087648,12,0,0)
+    else:
+        lists={}
+        def first(u):return next(iter(lists.get(r(u,0),[])),0)
+        def next_node(u):
+            nodes=lists.get(r(u,0),[]);p=r(u,1)
+            return nodes[nodes.index(p)+1]if p in nodes and nodes.index(p)+1<len(nodes)else 0
+        def insert(u):
+            ll=r(u,0);p=allocate(word(ll)+8);lists.setdefault(ll,[]).insert(0,p);return p
+        def move(u):
+            ll,p,before=r(u,0),r(u,1),r(u,2);nodes=lists.setdefault(ll,[])
+            if p in nodes:nodes.remove(p)
+            nodes.insert(nodes.index(before)if before in nodes else len(nodes),p);return 0
+        for a in [0xc1f903c,0xcac08e0]:hooks[a]=malloc
+        hooks.update({0xcac08d0:free,0xcac1220:memcpy,0xcac0c40:memset,
+            0xcac0600:strcpy,0xcac0c88:lambda u:len(string(r(u,0)).encode()),
+            0xc1f15c8:time,0xc1f0d20:lambda u:0,0xca41584:event,
+            0xc2dbd2c:lambda u:1,0xcac09a8:lambda u:m.put(r(u,0),r(u,1))or 0,
+            0xcac0c98:first,0xcac0fb8:next_node,0xcac0d48:insert,
+            0xcac0448:lambda u:len(lists.get(r(u,0),[])),0xcac09b0:move,
+            0xcac0d88:lambda u:lists[r(u,0)][-1],
+            0xc587ed0:create_timer,0xc588128:delete_timer})
+        m.put(0x200eb90c,12,0,0)
+    m.hooks.update(hooks)
+    def call(name,*args):
+        a=syms[name]if isinstance(name,str)else name
+        for reg,v in zip([UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R2,UC_ARM_REG_R3],(*args,0,0,0,0)):m.u.reg_write(reg,v)
+        m.u.reg_write(UC_ARM_REG_SP,0x20060000);m.u.reg_write(UC_ARM_REG_LR,RETURN|1)
+        try:m.u.emu_start(a|1,RETURN,count=4000000)
+        except Exception:
+            print('PC',hex(m.u.reg_read(UC_ARM_REG_PC)),'LR',hex(m.u.reg_read(UC_ARM_REG_LR)))
+            raise
+        assert m.u.reg_read(UC_ARM_REG_PC)==RETURN,hex(m.u.reg_read(UC_ARM_REG_PC))
+        return m.u.reg_read(UC_ARM_REG_R0)
+    call('tt_notify_plugin_sync_success');assert not observed
+    fail[0]=True;assert call('tt_notify_start')==0xffffffff
+    fail[0]=False;assert call('tt_notify_start')==0
+    assert len(timers)==1 and timers[0][1]==250
+    call('tt_notify_start');assert len(timers)==1
+    for _ in range(2):call('tt_notify_plugin_sync_success')
+    call('tt_notify_calendar_write_success');assert not observed,'worker performed native insertion'
+    call(timers[0][0],0)
+    assert len(observed)==len(events)==2
+    for kind,(ll,p)in enumerate(events):
+        raw=observed[kind];context=word(p+abi['NOTIFY_CONTEXT_OFFSET'])
+        assert context==struct.unpack_from('<I',raw,abi['NOTIFY_CONTEXT_OFFSET'])[0]
+        assert allocations[context-kind*abi['NOTIFY_CONTEXT_SIZE']]==2*abi['NOTIFY_CONTEXT_SIZE']
+        assert bytes(m.u.mem_read(context,abi['NOTIFY_CONTEXT_SIZE']))==bytes(abi['NOTIFY_CONTEXT_SIZE'])
+        assert string(word(p+12))==['插件同步成功','日程数据写入成功'][kind]
+        assert string(word(p+16))=='课程表'
+        assert '已' in string(word(p+20))
+        assert word(p+12)!=struct.unpack_from('<I',raw,12)[0],'native firmware did not clone title'
+        assert m.u.mem_read(p+abi['NOTIFY_REMINDER_OFFSET'],1)==b'\x01'
+        assert word(p+(80 if q66 else 72))==word(p+(84 if q66 else 76))==0
+        assert string(word(p+28))=='/data/timetable/timetable_icon.bin'
+        if q66:
+            # Run the actual reminder prologue, including the .188 +21 read.
+            m.u.reg_write(UC_ARM_REG_R0,ll);m.u.reg_write(UC_ARM_REG_SP,0x20060000)
+            m.u.emu_start(0xc55d5b5,0xc55d616,count=1000)
+            assert m.u.reg_read(UC_ARM_REG_PC)==0xc55d616
+    call(timers[0][0],0);assert len(events)==2,'idle timer duplicated notices'
+    call('tt_notify_plugin_sync_success');call(timers[0][0],0);assert len(events)==3
+    call('tt_notify_calendar_write_success');call('tt_notify_stop')
+    assert deleted==[0x20075000]
+    call(timers[0][0],0);assert len(events)==3,'stopped timer delivered notice'
+    assert all(word(p+abi['NOTIFY_CONTEXT_OFFSET'])not in freed for _,p in events)
+    print(f'PASS {args.target}: native insert + deep clone, two success messages, worker queue/UI delivery, coalescing, no idle duplicates, stop/unload and borrowed context lifetime')
+
+if __name__=='__main__':main()
