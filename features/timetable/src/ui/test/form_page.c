@@ -1,8 +1,9 @@
 /*
- * form_page.c — 创建 / 编辑日程页面（对齐截图设置项与逻辑）
+ * form_page.c — 创建 / 编辑日程页面
  *
- * 设置项：类型 / 标题 / 全天事件 / 开始 / 结束 / 重复 / 提醒 / 闹钟提醒 /
- *         倒计时提醒 / 地点 / 备注 / 保存 / 删除（编辑态）
+ * - 去掉「类型」，固定为日程
+ * - 每项卡片副标题实时显示当前设置值（切换开关或子页返回后自动刷新）
+ * - 创建时若未初始化则先读取系统时间作为基准
  */
 #include <stdint.h>
 
@@ -12,29 +13,34 @@
 #include "schedule_store.h"
 #include "ui.h"
 
-#define ROW_TYPE      0u
-#define ROW_NAME      1u
-#define ROW_ALLDAY    2u
-#define ROW_START     3u
-#define ROW_END       4u
-#define ROW_REPEAT    5u
-#define ROW_REMIND    6u
-#define ROW_ALARM     7u
-#define ROW_COUNTDOWN 8u
-#define ROW_PLACE     9u
-#define ROW_NOTE      10u
-#define ROW_SAVE      11u
-#define ROW_DELETE    12u
+#define ROW_NAME       0u
+#define ROW_ALLDAY     1u
+#define ROW_START_DATE 2u
+#define ROW_START_TIME 3u
+#define ROW_END_DATE   4u
+#define ROW_END_TIME   5u
+#define ROW_REPEAT     6u
+#define ROW_REMIND     7u
+#define ROW_ALARM      8u
+#define ROW_COUNTDOWN  9u
+#define ROW_PLACE      10u
+#define ROW_NOTE       11u
+#define ROW_SAVE       12u
+#define ROW_DELETE     13u
+
+typedef void *(*title_create_fn)(void *root, const char *text, uint32_t flags, void *cb, void *user);
+typedef void *(*content_create_fn)(void *root);
+typedef void (*obj_delete_fn)(void *obj);
+typedef void (*set_size_fn)(void *obj, int32_t w, int32_t h);
+typedef void (*align_fn)(void *obj, uint32_t align, int32_t x, int32_t y);
+typedef void (*align_to_fn)(void *obj, void *base, uint32_t align, int32_t x, int32_t y);
+typedef void *(*timer_create_fn)(void *cb, uint32_t period_ms, uint32_t user_data);
+typedef int32_t (*page_back_fn)(void);
 
 static void *s_root;
-static void *s_detail;
-
-static void append_text(char *buf, int *at, const char *text)
-{
-    while (*text != '\0' && *at < 180) {
-        buf[(*at)++] = *text++;
-    }
-}
+static void *s_content;
+static void *s_timer;
+static uint32_t s_dirty;
 
 static void build_cal_item(const tt_schedule *d, cal_item *it)
 {
@@ -90,68 +96,38 @@ static void delete_schedule(void)
     (void)tt_store_delete(idx);
 }
 
-static void refresh_detail(void)
-{
-    tt_schedule *d = tt_ui_draft();
-    char buf[192];
-    int at = 0;
-
-    if (s_detail == 0) return;
-    append_text(buf, &at, "[");
-    append_text(buf, &at, tt_ui_event_type_text(d->event_type));
-    append_text(buf, &at, "] ");
-    append_text(buf, &at, d->name[0] ? d->name : "(未命名)");
-    append_text(buf, &at, "\n全天: ");
-    append_text(buf, &at, tt_ui_switch_text(d->all_day));
-    append_text(buf, &at, "\n开始: ");
-    append_text(buf, &at, tt_ui_datetime_text(d->start_year, d->start_month, d->start_day,
-                                              d->start_hour, d->start_min, d->all_day));
-    append_text(buf, &at, "\n结束: ");
-    append_text(buf, &at, tt_ui_datetime_text(d->end_year, d->end_month, d->end_day,
-                                              d->end_hour, d->end_min, d->all_day));
-    append_text(buf, &at, "\n重复: ");
-    append_text(buf, &at, tt_ui_repeat_summary(d));
-    append_text(buf, &at, "  提醒: ");
-    append_text(buf, &at, tt_ui_remind_summary(d));
-    append_text(buf, &at, "\n闹钟: ");
-    append_text(buf, &at, tt_ui_switch_text(d->alarm));
-    append_text(buf, &at, "  倒计时: ");
-    append_text(buf, &at, tt_ui_switch_text(d->countdown));
-    if (d->place[0] != '\0') {
-        append_text(buf, &at, "\n地点: ");
-        append_text(buf, &at, d->place);
-    }
-    if (d->note[0] != '\0') {
-        append_text(buf, &at, "\n备注: ");
-        append_text(buf, &at, d->note);
-    }
-    buf[at] = '\0';
-    tt_ui_label_set(s_detail, buf);
-}
-
 static void on_form_row(uint32_t index)
 {
-    typedef int32_t (*page_back_fn)(void);
     tt_schedule *d = tt_ui_draft();
 
     switch (index) {
-    case ROW_TYPE:
-        d->event_type = (uint8_t)((d->event_type + 1u) % 4u);
-        break;
     case ROW_NAME:
         tt_ui_keyboard_open(d->name, TT_NAME_MAX);
         tt_ui_goto(TT_PAGE_KEYBOARD);
         return;
     case ROW_ALLDAY:
         d->all_day = d->all_day ? 0u : 1u;
-        break;
-    case ROW_START:
-        tt_ui_datetime_open(0);
-        tt_ui_goto(TT_PAGE_DATETIME);
+        s_dirty = 1u;
         return;
-    case ROW_END:
+    case ROW_START_DATE:
+        tt_ui_datetime_open(0);
+        tt_ui_goto(TT_PAGE_DATE);
+        return;
+    case ROW_START_TIME:
+        if (!d->all_day) {
+            tt_ui_datetime_open(0);
+            tt_ui_goto(TT_PAGE_DATETIME);
+        }
+        return;
+    case ROW_END_DATE:
         tt_ui_datetime_open(1);
-        tt_ui_goto(TT_PAGE_DATETIME);
+        tt_ui_goto(TT_PAGE_DATE);
+        return;
+    case ROW_END_TIME:
+        if (!d->all_day) {
+            tt_ui_datetime_open(1);
+            tt_ui_goto(TT_PAGE_DATETIME);
+        }
         return;
     case ROW_REPEAT:
         tt_ui_goto(TT_PAGE_REPEAT);
@@ -161,10 +137,12 @@ static void on_form_row(uint32_t index)
         return;
     case ROW_ALARM:
         d->alarm = d->alarm ? 0u : 1u;
-        break;
+        s_dirty = 1u;
+        return;
     case ROW_COUNTDOWN:
         d->countdown = d->countdown ? 0u : 1u;
-        break;
+        s_dirty = 1u;
+        return;
     case ROW_PLACE:
         tt_ui_keyboard_open(d->place, TT_PLACE_MAX);
         tt_ui_goto(TT_PAGE_KEYBOARD);
@@ -184,59 +162,50 @@ static void on_form_row(uint32_t index)
     default:
         return;
     }
-    refresh_detail();
 }
 
-int32_t tt_form_on_signal(uint32_t page, uint32_t event, uint32_t payload)
+static void build_form_content(void *content)
 {
-    (void)page; (void)event; (void)payload;
-    return 0;
-}
-
-int32_t tt_form_on_create(uint32_t page, uint32_t root, uint32_t start_data)
-{
-    typedef void *(*title_create_fn)(void *root, const char *text, uint32_t flags, void *cb, void *user);
-    typedef void *(*content_create_fn)(void *root);
-    typedef void (*set_size_fn)(void *obj, int32_t w, int32_t h);
-    typedef void (*align_fn)(void *obj, uint32_t align, int32_t x, int32_t y);
-    typedef void (*align_to_fn)(void *obj, void *base, uint32_t align, int32_t x, int32_t y);
-
-    title_create_fn title_create = (title_create_fn)(uintptr_t)FW_LVX_PAGE_TITLE_CREATE;
-    content_create_fn content_create = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
-    set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
     align_to_fn align_to = (align_to_fn)(uintptr_t)FW_LV_OBJ_ALIGN_TO;
-    void *content;
+    tt_schedule *d = tt_ui_draft();
     void *prev = 0;
     void *row;
-    uint32_t i;
+    char stime[8];
+    char etime[8];
+    const char *sub;
     int is_edit = (tt_ui_edit_index() >= 0);
+    uint32_t i;
 
     static const char *const titles[ROW_SAVE] = {
-        "类型", "标题", "全天事件", "开始", "结束",
+        "标题", "全天事件", "开始日期", "开始时间", "结束日期", "结束时间",
         "重复", "提醒", "闹钟提醒", "倒计时提醒", "地点", "备注"
     };
-    static const char *const values[ROW_SAVE] = {
-        "日程/生日/纪念/倒数", "点击输入", "切换开/关", "设置开始日期时间", "设置结束日期时间",
-        "设置重复规则", "设置提前提醒", "切换开/关", "切换开/关", "点击输入", "点击输入"
-    };
 
-    (void)page; (void)start_data;
-    s_root = (void *)(uintptr_t)root;
-    if (root == 0u) return -1;
-
-    (void)title_create(s_root, is_edit ? "编辑日程" : "创建日程", 0u, 0, 0);
-    content = content_create(s_root);
-    if (content == 0) return -1;
-    set_size(content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
-    align(content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);
+    tt_ui_time_text(stime, d->start_hour, d->start_min);
+    tt_ui_time_text(etime, d->end_hour, d->end_min);
 
     tt_ui_set_handler(on_form_row);
     for (i = 0; i < ROW_SAVE; i++) {
-        row = tt_ui_row(content, titles[i], values[i], i);
+        switch (i) {
+        case ROW_NAME:       sub = d->name[0] ? d->name : "点击输入"; break;
+        case ROW_ALLDAY:     sub = tt_ui_switch_text(d->all_day); break;
+        case ROW_START_DATE: sub = tt_ui_date_text(d->start_year, d->start_month, d->start_day); break;
+        case ROW_START_TIME: sub = d->all_day ? "全天" : stime; break;
+        case ROW_END_DATE:   sub = tt_ui_date_text(d->end_year, d->end_month, d->end_day); break;
+        case ROW_END_TIME:   sub = d->all_day ? "全天" : etime; break;
+        case ROW_REPEAT:     sub = tt_ui_repeat_summary(d); break;
+        case ROW_REMIND:     sub = tt_ui_remind_summary(d); break;
+        case ROW_ALARM:      sub = tt_ui_switch_text(d->alarm); break;
+        case ROW_COUNTDOWN:  sub = tt_ui_switch_text(d->countdown); break;
+        case ROW_PLACE:      sub = d->place[0] ? d->place : "点击输入"; break;
+        case ROW_NOTE:       sub = d->note[0] ? d->note : "点击输入"; break;
+        default:             sub = ""; break;
+        }
+        row = tt_ui_row(content, titles[i], sub, i);
         if (row == 0) continue;
         if (prev != 0) align_to(row, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_ROW_GAP);
-        else align_to(row, content, TT_ALIGN_TOP_MID, 0, TT_CARD_TOP);
+        else align(row, TT_ALIGN_TOP_MID, 0, TT_CARD_TOP);
         prev = row;
     }
 
@@ -248,28 +217,80 @@ int32_t tt_form_on_create(uint32_t page, uint32_t root, uint32_t start_data)
 
     if (is_edit) {
         row = tt_ui_row(content, "删除", "从本地与系统日历移除", ROW_DELETE);
-        if (row != 0) {
-            if (prev != 0) align_to(row, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_ROW_GAP);
-            prev = row;
+        if (row != 0 && prev != 0) {
+            align_to(row, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_ROW_GAP);
         }
     }
+}
 
-    s_detail = tt_ui_label_cn(content, " ", 20);
-    if (s_detail != 0) {
-        set_size(s_detail, TT_CONTENT_WIDTH - 24, 180);
-        if (prev != 0) {
-            align_to(s_detail, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_LABEL_GAP + 6);
-        }
+static void rebuild_content(void)
+{
+    obj_delete_fn obj_del = (obj_delete_fn)(uintptr_t)FW_LVX_OBJECT_DELETE;
+    content_create_fn content_create = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
+    set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
+    align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
+
+    if (s_root == 0) return;
+    if (s_content != 0 && obj_del != 0) {
+        obj_del(s_content);
+        s_content = 0;
     }
-    refresh_detail();
+    s_content = content_create(s_root);
+    if (s_content == 0) return;
+    set_size(s_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
+    align(s_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);
+    build_form_content(s_content);
+}
+
+static void form_timer_cb(void *timer)
+{
+    (void)timer;
+    if (!s_dirty || s_root == 0) return;
+    s_dirty = 0u;
+    rebuild_content();
+}
+
+int32_t tt_form_on_signal(uint32_t page, uint32_t event, uint32_t payload)
+{
+    (void)page; (void)event; (void)payload;
+    return 0;
+}
+
+int32_t tt_form_on_create(uint32_t page, uint32_t root, uint32_t start_data)
+{
+    title_create_fn title_create = (title_create_fn)(uintptr_t)FW_LVX_PAGE_TITLE_CREATE;
+    content_create_fn content_create = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
+    set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
+    align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
+    timer_create_fn timer_create = (timer_create_fn)(uintptr_t)FW_LV_TIMER_CREATE;
+    tt_schedule *d = tt_ui_draft();
+    int is_edit = (tt_ui_edit_index() >= 0);
+
+    (void)page; (void)start_data;
+    s_root = (void *)(uintptr_t)root;
+    if (root == 0u) return -1;
+
+    /* 兜底：若草稿日期为 0，读取系统当前时间初始化 */
+    if (d->start_year == 0u) tt_schedule_preset(d);
+
+    s_dirty = 0u;
+    (void)title_create(s_root, is_edit ? "编辑日程" : "创建日程", 0u, 0, 0);
+    s_content = content_create(s_root);
+    if (s_content == 0) return -1;
+    set_size(s_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
+    align(s_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);
+    build_form_content(s_content);
+
+    if (s_timer == 0 && timer_create != 0) {
+        s_timer = timer_create((void *)form_timer_cb, 20u, 0u);
+    }
     return 0;
 }
 
 int32_t tt_form_on_resume(uint32_t page)
 {
     (void)page;
-    tt_ui_set_handler(on_form_row);
-    refresh_detail();
+    rebuild_content();
     return 0;
 }
 
@@ -280,6 +301,7 @@ int32_t tt_form_on_ui_destroy(uint32_t page)
 {
     (void)page;
     s_root = 0;
-    s_detail = 0;
+    s_content = 0;
+    s_dirty = 0u;
     return 0;
 }

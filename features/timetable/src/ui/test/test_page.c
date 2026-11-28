@@ -69,6 +69,12 @@ static void open_edit_for(uint32_t row_idx)
     int idx = (int)row_idx - 1;
     uint32_t orig_start;
     if (idx < 0 || idx >= s_item_count) return;
+    if (s_items[idx].start_year == 0u) {
+        tt_clock_today(&s_items[idx].start_year, &s_items[idx].start_month, &s_items[idx].start_day);
+        s_items[idx].end_year = s_items[idx].start_year;
+        s_items[idx].end_month = s_items[idx].start_month;
+        s_items[idx].end_day = s_items[idx].start_day;
+    }
     if (s_items[idx].all_day) {
         orig_start = cal_at(s_items[idx].start_year, s_items[idx].start_month,
                             s_items[idx].start_day, 0u, 0u);

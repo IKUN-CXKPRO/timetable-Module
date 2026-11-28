@@ -17,7 +17,8 @@
 #define TT_PAGE_DATETIME 4u
 #define TT_PAGE_REPEAT 5u
 #define TT_PAGE_REMIND 6u
-#define TT_PAGE_COUNT 7u
+#define TT_PAGE_DATE 7u
+#define TT_PAGE_COUNT 8u
 
 /* LVGL v8/v9 对齐枚举（已按固件取值换算） */
 #define TT_ALIGN_TOP_LEFT 1u
@@ -113,5 +114,12 @@ int32_t tt_rmd_on_pause(uint32_t page);
 int32_t tt_rmd_on_destroy(uint32_t page);
 int32_t tt_rmd_on_ui_destroy(uint32_t page);
 int32_t tt_rmd_on_signal(uint32_t page, uint32_t event, uint32_t payload);
+
+int32_t tt_date_on_create(uint32_t page, uint32_t root, uint32_t start_data);
+int32_t tt_date_on_resume(uint32_t page);
+int32_t tt_date_on_pause(uint32_t page);
+int32_t tt_date_on_destroy(uint32_t page);
+int32_t tt_date_on_ui_destroy(uint32_t page);
+int32_t tt_date_on_signal(uint32_t page, uint32_t event, uint32_t payload);
 
 #endif /* TIMETABLE_UI_H */
