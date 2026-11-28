@@ -1,0 +1,209 @@
+{
+  "target": "q66-4.100.188",
+  "firmware_sha256": "d8c517e3e9a7414876492e940e3e9d5b19de35619ceace1c079e3e097499e325",
+  "status": "STATIC_AND_ARM_PROBE_PASSED_PHYSICAL_NOT_PROBED",
+  "functions": {
+    "CAL_PB_STREAM": {
+      "callable": "0xc98f22d",
+      "entry": "0xc98f22c",
+      "entry_32_bytes": "30b40025034cc560c0e9004130bc8260704700bf01e9980c2de9f04100260546"
+    },
+    "CAL_PB_DECODE": {
+      "callable": "0xc98ff91",
+      "entry": "0xc98ff90",
+      "entry_32_bytes": "2de9f0438db0804668460f461646fef7d3fb00284cd0002518e03f2b54d803f0"
+    },
+    "CAL_PB_RELEASE": {
+      "callable": "0xc9900f9",
+      "entry": "0xc9900f8",
+      "entry_32_bytes": "0a4689b100b587b001466846fef720fb38b16846fef7c0fc6846fef72bfb0028"
+    },
+    "CAL_LIST_APPEND": {
+      "callable": "0xc3a538b",
+      "entry": "0xc3a538a",
+      "entry_32_bytes": "b0b50546006800af083007f090fa044688b1014600222846fbf785ff2146aa68"
+    },
+    "CAL_CLEAR": {
+      "callable": "0xc529fbd",
+      "entry": "0xc529fbc",
+      "entry_32_bytes": "2de9f0410026124d00af6c680cb9bde8f0812b6820462344d3f80480fff7b8ff"
+    },
+    "CAL_REGISTER": {
+      "callable": "0xc529e45",
+      "entry": "0xc529e44",
+      "entry_32_bytes": "f0b59db0044608af50b9374b03200093364a374b374926f60bfb4ff0ff302be0"
+    },
+    "CAL_FREE": {
+      "callable": "0xc3ac8f1",
+      "entry": "0xc3ac8f0",
+      "entry_32_bytes": "80b5044a00af904202d008b1a0f716fa80bd00bf44d30b20b0b5064d04460146"
+    },
+    "CAL_TOPIC_NOTIFY": {
+      "callable": "0xc8f379d",
+      "entry": "0xc8f379c",
+      "entry_32_bytes": "2de9f041804600af0c200e4615465df6bbf70446e8b10023c0e900868360d5b9"
+    },
+    "CAL_UI_REFRESH": {
+      "callable": "0xc535741",
+      "entry": "0xc535740",
+      "entry_32_bytes": "2de9f0418cb0884c02af23681bb930207cf68af8206023685bb9844b00930320"
+    }
+  },
+  "globals": {
+    "CAL_PB_FIELDS": "0x2cc4addc",
+    "CAL_LIST": "0x20085330",
+    "CAL_LOADED": "0x200c3d6d",
+    "CAL_APP_CONTEXT": "0x20084ec4",
+    "CAL_APP_NAME": "0x2cb6dfac",
+    "CAL_TOPIC_NAME": "0x2cb6df9a"
+  },
+  "literals": {
+    "0xc50e99c": "0x2cc4addc",
+    "0xc50e9b4": "0x20085330",
+    "0xc50e42c": "0x200c3d6d",
+    "0xc52a300": "0x200c1f64",
+    "0xc52a304": "0x20084ec4",
+    "0xc52a308": "0x2cb6df9a",
+    "0xc52a30c": "0x2cb6dfac"
+  },
+  "witnesses": [
+    {
+      "address": "0xc50e826",
+      "bytes": "80f001f5",
+      "instruction": "bl #0xc98f22c",
+      "meaning": "boot calendar read creates native 16-byte PB stream"
+    },
+    {
+      "address": "0xc50e82a",
+      "bytes": "5c49",
+      "instruction": "ldr r1, [pc, #0x170]",
+      "meaning": "boot read selects calendar repeated-item PB descriptor"
+    },
+    {
+      "address": "0xc50e834",
+      "bytes": "81f0acf3",
+      "instruction": "bl #0xc98ff90",
+      "meaning": "boot read decodes repeated calendar message"
+    },
+    {
+      "address": "0xc50e854",
+      "bytes": "2422",
+      "instruction": "movs r2, #0x24",
+      "meaning": "PB calendar element stride is 36 bytes"
+    },
+    {
+      "address": "0xc50e856",
+      "bytes": "c0e90aab",
+      "instruction": "strd sl, fp, [r0, #0x28]",
+      "meaning": "alarm id at node +40, initialized to 5"
+    },
+    {
+      "address": "0xc50e85a",
+      "bytes": "80f83090",
+      "instruction": "strb.w sb, [r0, #0x30]",
+      "meaning": "alarm enabled flag at node +48"
+    },
+    {
+      "address": "0xc50e864",
+      "bytes": "bce80f00",
+      "instruction": "ldm.w ip!, {r0, r1, r2, r3}",
+      "meaning": "native startup transfers decoded item payload into stock node"
+    },
+    {
+      "address": "0xc50e890",
+      "bytes": "000b",
+      "instruction": "lsrs r0, r0, #0xc",
+      "meaning": "native calendar list pointer reader"
+    },
+    {
+      "address": "0xc50e8a4",
+      "bytes": "1bf0cefa",
+      "instruction": "bl #0xc529e44",
+      "meaning": "native startup registers reminders for loaded nodes"
+    },
+    {
+      "address": "0xc529fc6",
+      "bytes": "6c68",
+      "instruction": "ldr r4, [r5, #4]",
+      "meaning": "clear iterates first node at list +4"
+    },
+    {
+      "address": "0xc529fd4",
+      "bytes": "d3f80480",
+      "instruction": "ldr.w r8, [r3, #4]",
+      "meaning": "forward link follows payload at list.offset +4"
+    },
+    {
+      "address": "0xc529fd8",
+      "bytes": "fff7b8ff",
+      "instruction": "bl #0xc529f4c",
+      "meaning": "clear unregisters old reminder"
+    },
+    {
+      "address": "0xc529fdc",
+      "bytes": "2068",
+      "instruction": "ldr r0, [r4]",
+      "meaning": "clear owns title pointer at +0"
+    },
+    {
+      "address": "0xc529fe6",
+      "bytes": "6068",
+      "instruction": "ldr r0, [r4, #4]",
+      "meaning": "clear owns description pointer at +4"
+    },
+    {
+      "address": "0xc529ff0",
+      "bytes": "a068",
+      "instruction": "ldr r0, [r4, #8]",
+      "meaning": "clear owns location pointer at +8"
+    },
+    {
+      "address": "0xc52a0cc",
+      "bytes": "8d4b",
+      "instruction": "ldr r3, [pc, #0x234]",
+      "meaning": "calendar model-change function table context"
+    },
+    {
+      "address": "0xc52a0d4",
+      "bytes": "d3f8bc30",
+      "instruction": "ldr.w r3, [r3, #0xbc]",
+      "meaning": "calendar model-change virtual function at +0xbc"
+    },
+    {
+      "address": "0xc52a0d8",
+      "bytes": "9847",
+      "instruction": "blx r3",
+      "meaning": "publish native calendar model change"
+    },
+    {
+      "address": "0xc52a0e4",
+      "bytes": "c9f35afb",
+      "instruction": "bl #0xc8f379c",
+      "meaning": "publish cal_calendar_data topic after replacing native list"
+    },
+    {
+      "address": "0xc52a0e8",
+      "bytes": "0bf02afb",
+      "instruction": "bl #0xc535740",
+      "meaning": "refresh current calendar page after replacing native list"
+    },
+    {
+      "address": "0xc98f234",
+      "bytes": "c0e90041",
+      "instruction": "strd r4, r1, [r0]",
+      "meaning": "istream layout: callback and buffer pointer at +0,+4"
+    },
+    {
+      "address": "0xc98f23a",
+      "bytes": "8260",
+      "instruction": "str r2, [r0, #8]",
+      "meaning": "istream length at +8"
+    },
+    {
+      "address": "0xc99010c",
+      "bytes": "fef7c0fc",
+      "instruction": "bl #0xc98ea90",
+      "meaning": "pb_release uses native field ownership walker"
+    }
+  ]
+}

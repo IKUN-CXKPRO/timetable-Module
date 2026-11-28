@@ -17,6 +17,7 @@ module_loader = "band11-bootstrap-elf32-rel"
 
 phone_sync = true
 extra_sources = [
+  "platform/backends/q66/calendar_reload.c",
   "features/phone_sync/protocol/chaos_connect.c",
   "features/phone_sync/protocol/chaos_files.c",
   "platform/backends/chaos_connect/chaos_io.c",

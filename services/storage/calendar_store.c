@@ -420,6 +420,25 @@ int cal_load(cal_item *out, int max)
     return count;
 }
 
+/* Refresh only after commit and close: the stock model must see durable data. */
+static int refresh_calendar(int rc, const uint8_t *data, uint32_t len)
+{
+    if (rc != 0) return rc;
+#ifdef FW_CALENDAR_RELOAD_BUFFERED
+    extern int tt_platform_calendar_reload(const uint8_t *, uint32_t);
+    if (tt_platform_calendar_reload(data, len) != 0) {
+        s_last_error = -31; /* DB saved; native model refresh failed. */
+        return -5;
+    }
+#else
+    (void)data;
+    (void)len;
+    if (FW_CALENDAR_RELOAD != 0u)
+        ((void (*)(void))(uintptr_t)FW_CALENDAR_RELOAD)();
+#endif
+    return 0;
+}
+
 int cal_append(const cal_item *item)
 {
     unqlite *db = 0;
@@ -466,12 +485,7 @@ int cal_append(const cal_item *item)
         s_last_error = -30;   /* kv_store / commit 失败 */
     }
     unqlite_close(db);
-    if (rc == 0 && FW_CALENDAR_RELOAD != 0u) {
-        /* 通知系统日历重读 /data/app/calendar/calendar.db 到内存链表并刷新提醒 */
-        typedef void (*cal_reload_fn)(void);
-        ((cal_reload_fn)(uintptr_t)FW_CALENDAR_RELOAD)();
-    }
-    return rc;
+    return refresh_calendar(rc, s_buf, w.len);
 }
 
 static int str_eq(const char *a, const char *b)
@@ -544,11 +558,7 @@ int cal_replace(const char *old_title, uint32_t old_start, const cal_item *new_i
         s_last_error = -30;
     }
     unqlite_close(db);
-    if (rc == 0 && FW_CALENDAR_RELOAD != 0u) {
-        typedef void (*cal_reload_fn)(void);
-        ((cal_reload_fn)(uintptr_t)FW_CALENDAR_RELOAD)();
-    }
-    return rc;
+    return refresh_calendar(rc, s_buf, w.len);
 }
 
 int cal_sync_batch(const cal_item *items, int count)
@@ -586,9 +596,5 @@ int cal_sync_batch(const cal_item *items, int count)
         s_last_error = -30;
     }
     unqlite_close(db);
-    if (rc == 0 && FW_CALENDAR_RELOAD != 0u) {
-        typedef void (*cal_reload_fn)(void);
-        ((cal_reload_fn)(uintptr_t)FW_CALENDAR_RELOAD)();
-    }
-    return rc;
+    return refresh_calendar(rc, s_buf, w.len);
 }

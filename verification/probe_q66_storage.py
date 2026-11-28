@@ -66,13 +66,14 @@ def main():
             '-I'+str(ROOT/'features/phone_sync/protocol'),
             '-c', str(source), '-o', str(tmp/'seams.o')], check=True)
         stems = ['aeabi_mem', 'softfp', 'unqlite_port', 'calendar_store',
-                 'chaos_connect', 'chaos_files', 'chaos_io']
+                 'chaos_connect', 'chaos_files', 'chaos_io', 'calendar_reload']
         selected = [str(next(objects.glob('*-'+s+'.o'))) for s in stems]
         elf = tmp/'probe.elf'
         subprocess.run([shutil.which('ld.lld') or '/opt/homebrew/bin/ld.lld',
             '-Ttext=0x10000000', '--gc-sections', '--entry=cal_sync_batch',
             '--undefined=cal_load', '--undefined=cal_append', '--undefined=cal_last_error',
             '--undefined=probe_dispatch', '--undefined=cc_io_rename',
+            '--undefined=cal_replace',
             *selected, str(objects/'unqlite.trimmed.o'), str(tmp/'seams.o'),
             '-o', str(elf)], check=True)
         with elf.open('rb') as f:
@@ -97,14 +98,41 @@ def main():
             b.append(m.u.mem_read(p, 1)[0]); p += 1
         return b.decode()
     files, fds, offsets = {}, {}, {}
-    heap = 0x20080000
+    allocations, released = {}, []
+    fail_node = [False]
+    heap = 0x20100000
     errno = 0x20070000
     def err(n): m.put(errno, n); return 0xffffffff
     def malloc(u):
         nonlocal heap
-        n = reg(u, 0); p = heap; heap += (n+7) & ~7
+        n = reg(u, 0)
+        if fail_node[0] and n == 64: return 0
+        p = heap; heap += (n+7) & ~7
+        allocations[p] = n
         assert heap < 0x201f0000, 'Probe heap exhausted'
         m.u.mem_write(p, bytes(n)); return p
+    def free(u):
+        p = reg(u, 0)
+        if p:
+            assert p in allocations and p not in released, ('invalid free', hex(p))
+            released.append(p)
+        return 0
+    def realloc(u):
+        p, n = reg(u, 0), reg(u, 1)
+        u.reg_write(UC_ARM_REG_R0, n)
+        q = malloc(u)
+        if p:
+            m.u.mem_write(q, bytes(m.u.mem_read(p, min(allocations[p], n))))
+            u.reg_write(UC_ARM_REG_R0, p); free(u)
+        return q
+    def memcpy(u):
+        p, q, n = (reg(u, i) for i in range(3))
+        if n: m.u.mem_write(p, bytes(m.u.mem_read(q, n)))
+        return p
+    def memset(u):
+        p, v, n = (reg(u, i) for i in range(3))
+        if n: m.u.mem_write(p, bytes([v & 255])*n)
+        return p
     def openf(u):
         p = cstr(reg(u, 0)); flags = reg(u, 1)
         if p not in files:
@@ -146,10 +174,40 @@ def main():
     for address, fn in [(0xc342c94, openf), (0xc33822c, close), (0xc33d7c4, readf),
         (0xc33dc8e, writef), (0xc33d550, seek), (0xc33dca6, lambda u: 0),
         (0xc33dc2c, unlink), (0xc349796, unlink), (0xc33d5a4, lambda u: 0),
-        (0xc3513e8, malloc), (0xc34cd2c, lambda u: 0),
+        (0xc3513e8, malloc), (0xc34cd2c, free),
         (0xc349538, lambda u: errno), (0xc34d58c, clock),
         (0xc33e96c, lambda u: stat(cstr(reg(u, 0)), reg(u, 1)))]:
         m.hooks[address] = fn
+
+    # Run native nanopb, doubly linked list creation/clear and reminder model.
+    # Replace allocator/time/RTC and UI delivery, not cache handling itself.
+    for a, fn in [(0xc351724, malloc), (0xc350d10, realloc), (0xc3ac8b8, malloc),
+                  (0xc3ac8f0, free), (0xc721100, memcpy), (0xc9119a4, memcpy),
+                  (0xc721458, memset), (0xc350474, lambda u: 0)]:
+        m.hooks[a] = fn
+    def timeval(u):
+        m.u.mem_write(reg(u, 0), struct.pack('<qq', 1796080000, 0)); return 0
+    def localtime(u):
+        p = reg(u, 1); m.u.mem_write(p, bytes(52)); return p
+    scheduled, cancelled, notifications = [], [], []
+    def schedule(u):
+        p = reg(u, 0); item = word(p+44)
+        scheduled.append((item, cstr(word(item)), word(item+12), word(item+24)))
+        u.reg_write(UC_ARM_REG_R1, 0); return 6+len(scheduled)
+    def cancel(u): cancelled.append(reg(u, 0)); return 0
+    def model_notify(u):
+        assert (cstr(reg(u, 0)), cstr(reg(u, 1))) == ('com.xiaomi.miwear.calendar', 'cal_calendar_data')
+        notifications.append('model'); return 0
+    def topic_notify(u):
+        assert (cstr(reg(u, 0)), reg(u, 1), reg(u, 2)) == ('cal_calendar_data', 0, 1)
+        notifications.append('topic'); return 0
+    m.put(0x20085330, 56, 0, 0)
+    m.put(0x20084ec4+28, 0x20072000); m.put(0x20072000+0xbc, 0x20017301)
+    for a, fn in [(0xc34d50c, timeval), (0xc34fdfc, localtime), (0xc6e2168, schedule),
+                  (0xc8f38b0, cancel), (0x20017300, model_notify),
+                  (0xc8f379c, topic_notify),
+                  (0xc535740, lambda u: notifications.append('ui') or 0)]:
+        m.hooks[a] = fn
 
     # Leave native rename unhooked; emulate only inode/mount dependencies.
     inode, ops = 0x20071000, 0x20071100
@@ -216,13 +274,43 @@ def main():
     p, out = 0x20068000, 0x20069000
     m.u.mem_write(p, b''.join(entries))
     assert call('cal_sync_batch', p, 2) == 0 and call('cal_last_error') == 0
+    def cache():
+        result = []; node = word(0x20085334)
+        while node:
+            assert len(result) < 64
+            result.append((cstr(word(node)), word(node+12), word(node+16)))
+            node = word(node+60)
+        return result
+    assert cache() == [('First class', 1796083200, 1796086800), ('第二节课', 1796090400, 1796094000)]
+    assert len(scheduled) == 2 and notifications == ['model', 'topic', 'ui'], (scheduled, notifications)
     assert call('cal_load', out, 4) == 2
     assert bytes(m.u.mem_read(out, 336)) == b''.join(entries)
     third = item('Append', 1796097600); m.u.mem_write(p, third)
     assert call('cal_append', p) == 0
     assert call('cal_load', out, 4) == 3
     assert bytes(m.u.mem_read(out, 504)) == b''.join([*entries, third])
+    assert cache()[-1] == ('Append', 1796097600, 1796101200)
+    assert len(cache()) == 3 and len(cancelled) == 2
+    assert notifications == ['model', 'topic', 'ui']*2
     assert len(files['/data/app/calendar/calendar.db']) > 0 and not fds
+    # Malformed PB and allocation failure keep the old cache and publish nothing.
+    old_cache, old_notify = cache(), list(notifications)
+    m.u.mem_write(p, b'\x0a\xff')
+    assert call('tt_platform_calendar_reload', p, 2) == -1
+    assert cache() == old_cache and notifications == old_notify
+    fail_node[0] = True
+    m.u.mem_write(p, entries[0])
+    assert call('cal_sync_batch', p, 1) == -5 and call('cal_last_error') == -31
+    assert cache() == old_cache and notifications == old_notify
+    fail_node[0] = False
+    # Repeated replacement and an empty table remove stale nodes/reminders.
+    m.u.mem_write(p, entries[0])
+    assert call('cal_sync_batch', p, 1) == 0 and len(cache()) == 1
+    assert call('cal_replace', p, 1796083200, 0) == 0 and cache() == []
+    assert notifications == ['model', 'topic', 'ui']*4
+    assert call('cal_sync_batch', p, 0) == 0 and cache() == []
+    assert notifications == ['model', 'topic', 'ui']*5
+    print('PASS native PB decode / cache replacement / reminder cancellation + registration / model, topic and UI refresh; failure preserves cache')
     print(f'PASS production UnQLite create / batch / append / reopen / readback; peak stack {stacktop-lowest[0]} bytes')
 
 

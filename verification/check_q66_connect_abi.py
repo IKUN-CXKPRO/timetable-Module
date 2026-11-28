@@ -38,7 +38,22 @@ def main():
         offset = int(witness['address'],0)-BASE
         expected = bytes.fromhex(witness['bytes'])
         assert image[offset:offset+len(expected)] == expected, witness['meaning']
-    print(f"PASS q66 .188 Connect ABI: {len(evidence['functions'])} entries, {len(evidence['witnesses'])} instruction witnesses, exact image SHA256")
+    calendar = json.loads((profile/'symbols/calendar.json').read_text())
+    cal_abi = {k:int(v,0) for k,v in re.findall(r'#define (CAL_\w+) UINT32_C\((0x[0-9a-fA-F]+)\)', (profile/'calendar_abi.h').read_text())}
+    assert hashlib.sha256(image).hexdigest() == calendar['firmware_sha256']
+    for key,record in calendar['functions'].items():
+        assert cal_abi[key] == int(record['callable'],0), key
+        offset = int(record['entry'],0)-BASE
+        assert image[offset:offset+32].hex() == record['entry_32_bytes'], key
+    for key,value in calendar['globals'].items():
+        assert cal_abi[key] == int(value,0), key
+    for address,value in calendar['literals'].items():
+        assert struct.unpack_from('<I',image,int(address,0)-BASE)[0] == int(value,0), address
+    for witness in calendar['witnesses']:
+        offset = int(witness['address'],0)-BASE
+        expected = bytes.fromhex(witness['bytes'])
+        assert image[offset:offset+len(expected)] == expected, witness['meaning']
+    print(f"PASS q66 .188 Connect/calendar ABI: {len(evidence['functions'])+len(calendar['functions'])} entries, {len(evidence['witnesses'])+len(calendar['witnesses'])} instruction witnesses, exact image SHA256")
 
 if __name__ == '__main__':
     main()
