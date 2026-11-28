@@ -279,7 +279,11 @@ def build_module(target: Target) -> Path:
             trimmed.append(obj)
 
     elf = target.out / f"{module['module_id']}.elf"
-    run([ld, "-r", "-o", str(elf), *[str(o) for o in trimmed]], "链接模块")
+    ld_cmd = [ld, "-r"]
+    if target.profile.get("loader", {}).get("loader_family") == "band11-bootstrap":
+        ld_cmd += ["-T", str(ROOT / "loader" / "watchface" / "bootstrap" / "reloc_merge.ld")]
+    ld_cmd += ["-o", str(elf), *[str(o) for o in trimmed]]
+    run(ld_cmd, "链接模块")
     print(f"      module: {elf.stat().st_size} bytes")
 
     print("[3/5] ELF 检查（架构 / 未定义符号 / 构造器 / 禁用节）")

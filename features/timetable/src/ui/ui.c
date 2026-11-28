@@ -95,18 +95,20 @@ void *tt_ui_content_create(void *root)
 #if defined(FW_USE_OBJ_CONTENT) && FW_USE_OBJ_CONTENT
     {
         typedef void *(*obj_create_fn)(void *parent);
+        typedef void (*remove_styles_fn)(void *obj);
+        typedef void (*pad_fn)(void *obj, int32_t val, uint32_t sel);
         typedef void (*scrollbar_fn)(void *obj, uint32_t mode);
-        typedef void (*set_prop_fn)(void *obj, uint32_t prop, uint32_t value);
         obj_create_fn obj_create = (obj_create_fn)(uintptr_t)FW_LV_OBJ_CREATE;
+        remove_styles_fn remove_styles = (remove_styles_fn)(uintptr_t)FW_LV_OBJECT_REMOVE_STYLES;
+        pad_fn pad_top = (pad_fn)(uintptr_t)FW_LV_OBJECT_PAD_TOP;
+        pad_fn pad_bottom = (pad_fn)(uintptr_t)FW_LV_OBJECT_PAD_BOTTOM;
         scrollbar_fn set_bar = (scrollbar_fn)(uintptr_t)FW_LV_OBJ_SET_SCROLLBAR_MODE;
-        set_prop_fn set_prop = (set_prop_fn)(uintptr_t)FW_LV_OBJ_SET_LOCAL_STYLE_PROP;
         void *c = obj_create(root);
         if (c == 0) return 0;
+        if (remove_styles != 0) remove_styles(c);
+        if (pad_top != 0) pad_top(c, TT_CARD_TOP, 0u);
+        if (pad_bottom != 0) pad_bottom(c, 32, 0u);
         if (set_bar != 0) set_bar(c, FW_SCROLLBAR_OFF);
-        if (set_prop != 0) {
-            set_prop(c, 0x1Au, 0u); /* bg_opa = 0 */
-            set_prop(c, 0x2Eu, 0u); /* border_width = 0 */
-        }
         return c;
     }
 #else
@@ -127,15 +129,28 @@ void *tt_ui_row(void *parent, const char *title, const char *value, uint32_t ind
     {
         typedef void *(*item_create_fn)(void *parent);
         typedef void (*set_size_fn)(void *obj, int32_t w, int32_t h);
-        typedef void *(*add_content_fn)(void *item, const char *primary, const char *secondary,
-                                        uint32_t a3, uint32_t a4, uint32_t a5, uint32_t trailing);
+        typedef void *(*add_content_fn)(void *item, const void *icon, const char *primary,
+                                        const char *secondary, int32_t badge,
+                                        uint8_t selected, uint8_t trailing);
         item_create_fn item_create = (item_create_fn)(uintptr_t)FW_LVX_LIST_ITEM_CREATE;
         set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
         add_content_fn add_content = (add_content_fn)(uintptr_t)FW_LVX_LIST_ITEM_ADD_CONTENT;
         row = item_create(parent);
         if (row != 0) {
-            set_size(row, TT_CONTENT_WIDTH, (value != 0) ? 74 : 56);
-            (void)add_content(row, title, value, 0u, 0u, 0u, 0u);
+            set_size(row, TT_ROW_WIDTH, (value != 0) ? TT_ROW_HEIGHT : TT_ROW_HEIGHT_COMPACT);
+            (void)add_content(row, 0, title, value, 0, 0u, 0u);
+            if (add_event != 0) {
+                void *pri = *(void *const *)((const uint8_t *)row + FW_LVX_LIST_PRIMARY_OFFSET);
+                void *sec = *(void *const *)((const uint8_t *)row + FW_LVX_LIST_SECONDARY_OFFSET);
+                if (pri != 0 && pri != row) {
+                    (void)add_event(pri, (void *)on_row_event, FW_EVENT_CLICKED, index);
+                    (void)add_event(pri, (void *)on_row_event, FW_EVENT_LONG_PRESSED, index);
+                }
+                if (sec != 0 && sec != row && sec != pri) {
+                    (void)add_event(sec, (void *)on_row_event, FW_EVENT_CLICKED, index);
+                    (void)add_event(sec, (void *)on_row_event, FW_EVENT_LONG_PRESSED, index);
+                }
+            }
         }
     }
 #else
