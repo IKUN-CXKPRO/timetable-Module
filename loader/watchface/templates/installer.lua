@@ -145,7 +145,7 @@ local function ensure_supervisor()
         and image:sub(17, 18) == "\1\0" and image:sub(19, 20) == "\40\0",
         "安装包缺少匹配本固件的 Supervisor")
     checkpoint("载入 Canopus 运行环境")
-    execute("insmod " .. SCRIPT_PATH .. target.supervisor .. " canopus_supervisor")
+    execute("insmod '" .. SCRIPT_PATH .. target.supervisor .. "' canopus_supervisor")
     present = io.open(ENDPOINT, "rb")
     check(present, "Supervisor 载入失败，请重启手环后重试")
     present:close()
