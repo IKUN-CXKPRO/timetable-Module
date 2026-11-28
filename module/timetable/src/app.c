@@ -39,6 +39,7 @@ static const char *const s_page_names[TT_PAGE_COUNT] = {
     "timetable_repeat",
     "timetable_remind",
     "timetable_date",
+    "timetable_settings",
 };
 
 typedef struct {
@@ -67,6 +68,8 @@ static const page_cbs s_page_cbs[TT_PAGE_COUNT] = {
       (void *)tt_rmd_on_pause, (void *)tt_rmd_on_destroy, (void *)tt_rmd_on_ui_destroy },
     { (void *)tt_date_on_signal, (void *)tt_date_on_create, (void *)tt_date_on_resume,
       (void *)tt_date_on_pause, (void *)tt_date_on_destroy, (void *)tt_date_on_ui_destroy },
+    { (void *)tt_settings_on_signal, (void *)tt_settings_on_create, (void *)tt_settings_on_resume,
+      (void *)tt_settings_on_pause, (void *)tt_settings_on_destroy, (void *)tt_settings_on_ui_destroy },
 };
 
 /* 候选 app_id：逐个用 app_lookup 探空，第一个空的就用。

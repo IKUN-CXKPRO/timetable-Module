@@ -546,3 +546,45 @@ int cal_replace(const char *old_title, uint32_t old_start, const cal_item *new_i
     }
     return rc;
 }
+
+int cal_sync_batch(const cal_item *items, int count)
+{
+    unqlite *db = 0;
+    pb_writer w;
+    int i;
+    int rc = -1;
+
+    if (items == 0 || count < 0) return -1;
+    if (count > 20) count = 20;
+
+    ensure_cal_dir();
+    if (unqlite_open(&db, CAL_DB_PATH, UNQLITE_OPEN_CREATE) != UNQLITE_OK) {
+        s_last_error = -20;
+        return -1;
+    }
+
+    w.p = s_buf;
+    w.cap = CAL_BUF_SIZE;
+    w.len = 0;
+    w.overflow = 0;
+    for (i = 0; i < count; i++) write_item(&w, &items[i]);
+
+    if (w.overflow) {
+        unqlite_close(db);
+        return -4;
+    }
+
+    if (unqlite_kv_store(db, CAL_KEY, -1, s_buf, (unqlite_int64)w.len) == UNQLITE_OK
+        && unqlite_commit(db) == UNQLITE_OK) {
+        rc = 0;
+        s_last_error = 0;
+    } else {
+        s_last_error = -30;
+    }
+    unqlite_close(db);
+    if (rc == 0) {
+        typedef void (*cal_reload_fn)(void);
+        ((cal_reload_fn)(uintptr_t)FW_CALENDAR_RELOAD)();
+    }
+    return rc;
+}
