@@ -25,7 +25,7 @@ module_loader = "nuttx-modlib-elf32-rel"
 # 原厂 modlib：insmod 载入 ET_REL，构造器从 .init_array 发现。
 [loader]
 elf_type = "ET_REL"
-max_module_size = 262144
+max_module_size = 393216
 load_command = "insmod <path> <name>"
 
 [provenance]

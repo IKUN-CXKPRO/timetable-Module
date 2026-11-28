@@ -1,0 +1,49 @@
+/*
+ * calendar_store.h — 直接读写系统日历库 /data/app/calendar/calendar.db
+ *
+ * 库是 UnQLite（KV），键 c_data，值是一串 protobuf 编码的日程项。
+ * 本层用模块内嵌的 UnQLite 打开它，读出全部条目、追加、再写回，
+ * 因此不会破坏已有日程。
+ *
+ * 已知字段（真实样本反推）：
+ *   1 title  2 ?  3 ?  4 start  5 end  6 ?  7 ?  8 ?  9 ?
+ * 未定字段在追加时留默认值，读回时原样保留，不做猜测性赋值。
+ */
+#ifndef TIMETABLE_CALENDAR_STORE_H
+#define TIMETABLE_CALENDAR_STORE_H
+
+#include <stdint.h>
+
+#define CAL_MAX_ITEMS 64
+#define CAL_TITLE_MAX 48
+#define CAL_TEXT_MAX 32
+
+typedef struct {
+    char title[CAL_TITLE_MAX];
+    char field2[CAL_TEXT_MAX];
+    char field3[CAL_TEXT_MAX];
+    uint32_t start;
+    uint32_t end;
+    uint32_t field6;
+    uint32_t field7;
+    uint32_t field8;
+    uint8_t has_field8;
+    char field9[CAL_TEXT_MAX];
+} cal_item;
+
+/* 读取全部条目，返回条数（失败返回负值） */
+int cal_load(cal_item *out, int max);
+
+/* 追加一条，成功返回 0 */
+int cal_append(const cal_item *item);
+
+/* 今天本地 hour:minute 对应的 Unix 时间戳（用固件 localtime_r 反推当天零点，
+ * 不依赖时区设置） */
+uint32_t cal_today_at(uint32_t hour, uint32_t minute);
+
+/* 库路径（装配期由 build.py 注入宏 TT_CAL_DB_PATH 时以其为准） */
+#ifndef TT_CAL_DB_PATH
+#define TT_CAL_DB_PATH "/data/app/calendar/calendar.db"
+#endif
+
+#endif /* TIMETABLE_CALENDAR_STORE_H */

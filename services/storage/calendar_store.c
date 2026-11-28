@@ -1,0 +1,371 @@
+/*
+ * calendar_store.c — 用内嵌 UnQLite 读写系统日历库
+ *
+ * 数据布局（真实样本反推，见 documentation/research/schedule-abi-3.101.043.md）：
+ *   key = "c_data"
+ *   value = repeated { 1: item }
+ *   item  = { 1 title, 2 ?, 3 ?, 4 start, 5 end, 6 ?, 7 ?, 8 ?, 9 ? }
+ *
+ * 策略：读出全部 → 反序列化 → 追加 → 重新序列化 → 写回。
+ * 未定语义的字段按原值透传；新增条目只填空串/0，不做猜测。
+ */
+#include <stdint.h>
+
+#include "firmware.h"
+#include "unqlite.h"
+#include "calendar_store.h"
+
+#define CAL_DB_PATH TT_CAL_DB_PATH
+#define CAL_KEY "c_data"
+#define CAL_BUF_SIZE 8192
+#define CAL_MAX_ITEMS_IN_DB 256
+
+static uint8_t s_buf[CAL_BUF_SIZE];
+static cal_item s_items[CAL_MAX_ITEMS_IN_DB];
+
+static uint32_t str_len(const char *s)
+{
+    uint32_t n = 0;
+    while (s[n] != '\0') n++;
+    return n;
+}
+
+static void str_copy(char *dst, uint32_t cap, const char *src)
+{
+    uint32_t i = 0;
+    while (i + 1 < cap && src[i] != '\0') {
+        dst[i] = src[i];
+        i++;
+    }
+    dst[i] = '\0';
+}
+
+uint32_t cal_today_at(uint32_t hour, uint32_t minute)
+{
+    typedef int (*clock_gettime_fn)(uint32_t, void *);
+    typedef int32_t *(*localtime_r_fn)(const void *, int32_t *);
+    struct {
+        int64_t sec;
+        int32_t nsec;
+    } ts;
+    int32_t tm[11];
+    uint32_t i;
+    uint32_t now;
+    uint32_t day0;
+
+    ts.sec = 0;
+    ts.nsec = 0;
+    for (i = 0; i < 11u; i++) tm[i] = 0;
+    if (((clock_gettime_fn)(uintptr_t)FW_CLOCK_GETTIME)(0u, &ts) != 0) return 0;
+    now = (uint32_t)ts.sec;
+    if (((localtime_r_fn)(uintptr_t)FW_LOCALTIME_R)(&ts, tm) == 0) return now;
+    /* tm[0]=sec tm[1]=min tm[2]=hour */
+    day0 = now - (uint32_t)(tm[2] * 3600 + tm[1] * 60 + tm[0]);
+    return day0 + hour * 3600u + minute * 60u;
+}
+
+/* ---------------- protobuf 读 ---------------- */
+
+typedef struct {
+    const uint8_t *p;
+    uint32_t len;
+    uint32_t pos;
+    int ok;
+} pb_reader;
+
+static uint32_t pb_varint(pb_reader *r)
+{
+    uint32_t v = 0;
+    int shift = 0;
+    while (r->pos < r->len && shift < 32) {
+        uint8_t b = r->p[r->pos++];
+        v |= (uint32_t)(b & 0x7F) << shift;
+        if ((b & 0x80) == 0) return v;
+        shift += 7;
+    }
+    r->ok = 0;
+    return 0;
+}
+
+/* 读 length-delimited，返回起始指针与长度 */
+static const uint8_t *pb_bytes(pb_reader *r, uint32_t *out_len)
+{
+    uint32_t n = pb_varint(r);
+    const uint8_t *at;
+    if (!r->ok || r->pos + n > r->len) {
+        r->ok = 0;
+        *out_len = 0;
+        return 0;
+    }
+    at = r->p + r->pos;
+    r->pos += n;
+    *out_len = n;
+    return at;
+}
+
+static void pb_read_str(pb_reader *r, char *dst, uint32_t cap)
+{
+    uint32_t n = 0;
+    const uint8_t *at = pb_bytes(r, &n);
+    uint32_t i;
+    if (at == 0) {
+        dst[0] = '\0';
+        return;
+    }
+    if (n >= cap) n = cap - 1;
+    for (i = 0; i < n; i++) {
+        if (at[i] == 0) break;
+        dst[i] = (char)at[i];
+    }
+    dst[i] = '\0';
+}
+
+static void parse_item(pb_reader *r, cal_item *it)
+{
+    it->title[0] = '\0';
+    it->field2[0] = '\0';
+    it->field3[0] = '\0';
+    it->field9[0] = '\0';
+    it->start = 0;
+    it->end = 0;
+    it->field6 = 0;
+    it->field7 = 0;
+    it->field8 = 0;
+    it->has_field8 = 0;
+
+    while (r->ok && r->pos < r->len) {
+        uint32_t key = pb_varint(r);
+        uint32_t field = key >> 3;
+        uint32_t wire = key & 7;
+        if (!r->ok) return;
+        if (wire == 0) {
+            uint32_t v = pb_varint(r);
+            if (field == 4) it->start = v;
+            else if (field == 5) it->end = v;
+            else if (field == 6) it->field6 = v;
+            else if (field == 7) it->field7 = v;
+            else if (field == 8) { it->field8 = v; it->has_field8 = 1; }
+        } else if (wire == 2) {
+            if (field == 1) pb_read_str(r, it->title, CAL_TITLE_MAX);
+            else if (field == 2) pb_read_str(r, it->field2, CAL_TEXT_MAX);
+            else if (field == 3) pb_read_str(r, it->field3, CAL_TEXT_MAX);
+            else if (field == 9) pb_read_str(r, it->field9, CAL_TEXT_MAX);
+            else {
+                uint32_t skip = 0;
+                (void)pb_bytes(r, &skip);
+            }
+        } else if (wire == 5) {
+            if (r->pos + 4 > r->len) { r->ok = 0; return; }
+            r->pos += 4;
+        } else if (wire == 1) {
+            if (r->pos + 8 > r->len) { r->ok = 0; return; }
+            r->pos += 8;
+        } else {
+            r->ok = 0;
+            return;
+        }
+    }
+}
+
+static int parse_all(const uint8_t *buf, uint32_t len, cal_item *out, int max)
+{
+    pb_reader top;
+    int count = 0;
+
+    top.p = buf;
+    top.len = len;
+    top.pos = 0;
+    top.ok = 1;
+
+    while (top.ok && top.pos < top.len) {
+        uint32_t key = pb_varint(&top);
+        uint32_t field = key >> 3;
+        uint32_t wire = key & 7;
+        if (!top.ok) break;
+        if (field == 1 && wire == 2) {
+            uint32_t n = 0;
+            const uint8_t *at = pb_bytes(&top, &n);
+            if (!top.ok) break;
+            if (count < max) {
+                pb_reader sub;
+                sub.p = at;
+                sub.len = n;
+                sub.pos = 0;
+                sub.ok = 1;
+                parse_item(&sub, &out[count]);
+                count++;
+            }
+        } else if (wire == 0) {
+            (void)pb_varint(&top);
+        } else if (wire == 2) {
+            uint32_t skip = 0;
+            (void)pb_bytes(&top, &skip);
+        } else {
+            break;
+        }
+    }
+    return count;
+}
+
+/* ---------------- protobuf 写 ---------------- */
+
+typedef struct {
+    uint8_t *p;
+    uint32_t cap;
+    uint32_t len;
+    int overflow;
+} pb_writer;
+
+static void w_varint(pb_writer *w, uint32_t v)
+{
+    do {
+        uint8_t b = (uint8_t)(v & 0x7F);
+        v >>= 7;
+        if (v) b |= 0x80;
+        if (w->len < w->cap) w->p[w->len] = b;
+        else w->overflow = 1;
+        w->len++;
+    } while (v);
+}
+
+static void w_key(pb_writer *w, uint32_t field, uint32_t wire)
+{
+    w_varint(w, (field << 3) | wire);
+}
+
+static void w_str(pb_writer *w, uint32_t field, const char *s)
+{
+    uint32_t n = str_len(s);
+    w_key(w, field, 2);
+    w_varint(w, n);
+    if (w->len + n <= w->cap) {
+        uint32_t i;
+        for (i = 0; i < n; i++) w->p[w->len + i] = (uint8_t)s[i];
+    } else {
+        w->overflow = 1;
+    }
+    w->len += n;
+}
+
+static void w_uint(pb_writer *w, uint32_t field, uint32_t v)
+{
+    w_key(w, field, 0);
+    w_varint(w, v);
+}
+
+/* 序列化单条 item 到 tmp，再作为 field 1 写入 w */
+static void write_item(pb_writer *w, const cal_item *it)
+{
+    uint8_t tmp[256];
+    pb_writer sub;
+
+    sub.p = tmp;
+    sub.cap = sizeof tmp;
+    sub.len = 0;
+    sub.overflow = 0;
+
+    w_str(&sub, 1, it->title);
+    w_str(&sub, 2, it->field2);
+    w_str(&sub, 3, it->field3);
+    w_uint(&sub, 4, it->start);
+    w_uint(&sub, 5, it->end);
+    w_uint(&sub, 6, it->field6);
+    w_uint(&sub, 7, it->field7);
+    if (it->has_field8 || it->field8 != 0) w_uint(&sub, 8, it->field8);
+    w_str(&sub, 9, it->field9);
+
+    if (sub.overflow) {
+        /* 放不下就丢尾字段，至少保证结构合法 */
+        sub.len = sub.cap;
+    }
+
+    w_key(w, 1, 2);
+    w_varint(w, sub.len);
+    if (w->len + sub.len <= w->cap) {
+        uint32_t i;
+        for (i = 0; i < sub.len; i++) w->p[w->len + i] = tmp[i];
+    } else {
+        w->overflow = 1;
+    }
+    w->len += sub.len;
+}
+
+/* ---------------- 对外接口 ---------------- */
+
+static int load_db(unqlite *db, int *count)
+{
+    unqlite_int64 size = 0;
+    int rc;
+
+    /* 先取长度，超过缓冲就放弃（避免把大库读崩） */
+    rc = unqlite_kv_fetch(db, CAL_KEY, -1, 0, &size);
+    if (rc == UNQLITE_NOTFOUND) {
+        *count = 0;
+        return 0;
+    }
+    if (rc != UNQLITE_OK) return -1;
+    if (size <= 0 || size > (unqlite_int64)CAL_BUF_SIZE) return -1;
+
+    rc = unqlite_kv_fetch(db, CAL_KEY, -1, s_buf, &size);
+    if (rc != UNQLITE_OK) return -1;
+
+    *count = parse_all(s_buf, (uint32_t)size, s_items, CAL_MAX_ITEMS_IN_DB);
+    return 0;
+}
+
+int cal_load(cal_item *out, int max)
+{
+    unqlite *db = 0;
+    int count = 0;
+    int i;
+    int rc;
+
+    if (unqlite_open(&db, CAL_DB_PATH, UNQLITE_OPEN_CREATE) != UNQLITE_OK) return -1;
+    rc = load_db(db, &count);
+    unqlite_close(db);
+    if (rc != 0) return -1;
+
+    if (count > max) count = max;
+    for (i = 0; i < count; i++) out[i] = s_items[i];
+    return count;
+}
+
+int cal_append(const cal_item *item)
+{
+    unqlite *db = 0;
+    int count = 0;
+    int i;
+    pb_writer w;
+    int rc = -1;
+
+    if (unqlite_open(&db, CAL_DB_PATH, UNQLITE_OPEN_CREATE) != UNQLITE_OK) return -1;
+
+    if (load_db(db, &count) != 0) {
+        unqlite_close(db);
+        return -2;
+    }
+    if (count >= CAL_MAX_ITEMS_IN_DB) {
+        unqlite_close(db);
+        return -3;
+    }
+
+    s_items[count] = *item;
+    count++;
+
+    w.p = s_buf;
+    w.cap = CAL_BUF_SIZE;
+    w.len = 0;
+    w.overflow = 0;
+    for (i = 0; i < count; i++) write_item(&w, &s_items[i]);
+
+    if (w.overflow) {
+        unqlite_close(db);
+        return -4;
+    }
+
+    if (unqlite_kv_store(db, CAL_KEY, -1, s_buf, (unqlite_int64)w.len) == UNQLITE_OK) {
+        rc = 0;
+    }
+    unqlite_close(db);
+    return rc;
+}

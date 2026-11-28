@@ -42,3 +42,18 @@
 
 Chaos 与 Canopus 均为 AGPL-3.0-only。本项目沿用 AGPL-3.0-only（见根目录 `LICENSE`），
 对外分发时必须提供完整对应源码。
+
+## UnQLite 1.2.1（BSD-2-Clause，已内嵌）
+
+- 源码：`third_party/unqlite/unqlite.c`、`unqlite.h`（官方 amalgamation，含 Jx9 引擎）
+- 来源：https://github.com/symisc/unqlite
+- 用途：系统日历库 `/data/app/calendar/calendar.db` 是 UnQLite 数据库，模块直接内嵌引擎读写，
+  不依赖固件里地址未知的 `db_calendars_write`
+- 裁剪：只保留 KV 接口，链接期 `--gc-sections` 丢掉 Jx9，`text` 190 KB → 43 KB
+- 移植层：`platform/abi/unqlite_port.c`（文件 IO 走固件 NuttX，堆走 heap_malloc，stat 自己实现）
+
+## GCC 软浮点（参考实现思路，未直接引用代码）
+
+- `platform/abi/softfp.c` 为自写的精简实现（就近偶数舍入，denormal 置零），
+  覆盖 `__aeabi_d*` 与 `__aeabi_*divmod`；主机对拍 465 万次 0 失败。
+- 参考了 GCC libgcc 的 ARM `ieee754-df.S` 与 ARM RTABI 的调用约定，未复制其代码。

@@ -221,18 +221,43 @@ def build_module(target: Target) -> Path:
 
     flags = list(ARM_FLAGS) + MODULE_FLAGS + [f"-D{d}" for d in module.get("defines", [])]
 
+    # 第三方源码（UnQLite）用 freestanding 的最小 libc 头，并关掉它自己的告警
+    vendor_inc = ROOT / "platform" / "abi" / "mini_inc"
+    vendor_names = set(module.get("vendor_sources", []))
+
     print(f"[2/5] 编译模块（{len(sources)} 个编译单元）")
     objects: list[Path] = []
     for index, source in enumerate(sources):
         if not source.is_file():
             raise SystemExit(f"源文件缺失：{source}")
         obj = out / f"{index}-{source.stem}.o"
-        run([clang, *flags, *[f"-I{d}" for d in include_dirs], "-c", str(source), "-o", str(obj)],
+        is_vendor = source.name in vendor_names
+        extra = ["-w"] if is_vendor else []
+        inc = [f"-I{d}" for d in include_dirs]
+        if is_vendor:
+            inc.append(f"-I{vendor_inc}")
+        run([clang, *flags, *extra, *inc, "-c", str(source), "-o", str(obj)],
             f"编译 {source.name}")
         objects.append(obj)
 
+    # UnQLite 是单文件 amalgamation，里面带着整套 Jx9 脚本引擎。模块只用 KV 接口，
+    # 所以先在链接期按锚点把没被引用的函数裁掉（190KB -> 约 41KB）。
+    anchors = module.get("link_anchors", [])
+    trimmed: list[Path] = []
+    for obj in objects:
+        if obj.name.endswith("-unqlite.o") and anchors:
+            keep = out / "unqlite.trimmed.o"
+            args = [ld, "-r", "--gc-sections"]
+            for a in anchors:
+                args += ["-u", a]
+            args += ["-o", str(keep), str(obj)]
+            run(args, "裁剪 UnQLite（--gc-sections）")
+            trimmed.append(keep)
+        else:
+            trimmed.append(obj)
+
     elf = target.out / f"{module['module_id']}.elf"
-    run([ld, "-r", "-o", str(elf), *[str(o) for o in objects]], "链接模块")
+    run([ld, "-r", "-o", str(elf), *[str(o) for o in trimmed]], "链接模块")
     print(f"      module: {elf.stat().st_size} bytes")
 
     print("[3/5] ELF 检查（架构 / 未定义符号 / 构造器 / 禁用节）")

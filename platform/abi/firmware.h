@@ -75,6 +75,17 @@
 #define FW_CLOSE UINT32_C(0x0C1B9D81)
 #define FW_WRITE UINT32_C(0x0C1D2641)
 #define FW_READ UINT32_C(0x0C1D129D)
+#define FW_LSEEK UINT32_C(0x0C1D0525)
+#define FW_FSYNC UINT32_C(0x0C1D2A7D)
+#define FW_UNLINK UINT32_C(0x0C1D2355)
+#define FW_RENAME UINT32_C(0x0C1D12E9)
+#define FW_MKDIR UINT32_C(0x0C1D05E9)
+
+/* ---- 堆 / errno（UnQLite 移植层需要） ---- */
+#define FW_HEAP_MALLOC UINT32_C(0x0C1F903D)
+#define FW_HEAP_ZALLOC UINT32_C(0x0C1F90BD)
+#define FW_HEAP_FREE UINT32_C(0x0C1F8FF9)
+#define FW_ERRNO_LOCATION UINT32_C(0x0C1E45BD)
 
 /* ======================================================================== */
 /* file_operations：48B，前 6 槽为 open/close/read/write/lseek/ioctl          */

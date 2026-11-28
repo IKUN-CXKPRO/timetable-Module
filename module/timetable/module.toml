@@ -25,6 +25,9 @@ sources = [
   "src/device.c",    # fops + 命令处理
   "src/app.c",       # 页面描述符 + 应用描述符 + app_install + 桌面图标
   "../../platform/abi/aeabi_mem.c",   # 模块自带 __aeabi_mem*，modlib 不解析符号
+  "../../platform/abi/softfp.c",      # 软浮点 + 64 位除法（UnQLite 需要）
+  "../../platform/abi/unqlite_port.c",# UnQLite 的 libc/固件移植层
+  "../../third_party/unqlite/unqlite.c",  # 系统日历库是 UnQLite，直接用官方引擎
 ]
 
 # 页面实现属于 presentation 层，按功能目录放置，由模块统一编译。
@@ -36,6 +39,21 @@ extra_sources = [
   "features/timetable/src/ui/keyboard/keyboard_page.c",
   "features/timetable/src/ui/keyboard/pinyin_data.c",   # 由 gen_pinyin_data.py 生成
   "services/storage/schedule_store.c",
+  "services/storage/calendar_store.c",
+]
+
+# 第三方源码用 freestanding 的最小 libc 头，并关掉它自己的告警
+vendor_sources = ["unqlite.c", "unqlite_port.c"]
+
+# UnQLite 是单文件 amalgamation（含整套 Jx9 脚本引擎）。模块只用 KV 接口，
+# 链接期按这些锚点裁剪，190KB -> 约 41KB。
+link_anchors = [
+  "unqlite_open",
+  "unqlite_close",
+  "unqlite_kv_store",
+  "unqlite_kv_fetch",
+  "unqlite_kv_delete",
+  "unqlite_kv_exists",
 ]
 
 include_dirs = [
@@ -44,5 +62,6 @@ include_dirs = [
   "features/timetable/src/ui/keyboard",  # pinyin_data.h
   "presentation/devices/10pro",       # layout.h
   "platform/abi",                     # firmware.h
-  "services/storage",                 # schedule_store.h
+  "services/storage",                 # schedule_store.h / calendar_store.h
+  "third_party/unqlite",              # unqlite.h
 ]

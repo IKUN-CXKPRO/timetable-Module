@@ -10,7 +10,8 @@
 - 测试页 → 「新增日程」→ 表单页（名称 / 地点 / 开始 / 结束 / 提醒 / 重复 / 闹钟提醒 / 保存）
 - 默认预设：名称 `test`，开始 = 现在 +1 分钟，结束 = 开始 +1 分钟，提醒 = 开始时，闹钟 = 关
 - 文本输入：自带拉丁/数字键盘（4×10 键，空格/删除/完成）
-- 条目写入 `/data/timetable/schedules.txt`，重启不丢
+- 保存时先写**系统日历库** `/data/app/calendar/calendar.db`（模块内嵌 UnQLite，读-改-写，不碰已有日程），
+  同时在本模块 `/data/timetable/schedules.txt` 留一份副本
 
 **未接系统日程库**：系统日程是 todolist 子系统（`/data/app/todolist/todolist.db`，私有二进制），
 `db_todolist_write` 的结构体布局尚未取证，取证过程与阻塞点见

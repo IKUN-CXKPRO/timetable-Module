@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include "firmware.h"
+#include "calendar_store.h"
 #include "layout.h"
 #include "schedule_store.h"
 #include "ui.h"
@@ -35,6 +36,39 @@ static void append_time(char *buf, int *at, uint32_t hour, uint32_t minute)
     char tmp[8];
     tt_ui_time_text(tmp, hour, minute);
     append_text(buf, at, tmp);
+}
+
+/* 写一条到系统日历库。
+ *
+ * 只写已经证实的字段：1=标题、4=开始、5=结束。
+ * 地点/提醒/重复/闹钟在 calendar.db 里的字段号还没证实（真实样本里全是默认值），
+ * 这里不猜，先保留在本模块自己的存储里；拿到一条参数非默认的样本后再接。
+ */
+static void save_schedule(const tt_schedule *d)
+{
+    cal_item it;
+    uint32_t i;
+
+    it.title[0] = '\0';
+    it.field2[0] = '\0';
+    it.field3[0] = '\0';
+    it.field9[0] = '\0';
+    it.start = 0;
+    it.end = 0;
+    it.field6 = 0;
+    it.field7 = 0;
+    it.field8 = 0;
+    it.has_field8 = 0;
+
+    for (i = 0; i + 1u < CAL_TITLE_MAX && d->name[i] != '\0'; i++) it.title[i] = d->name[i];
+    it.title[i] = '\0';
+
+    it.start = cal_today_at(d->start_hour, d->start_min);
+    it.end = cal_today_at(d->end_hour, d->end_min);
+    if (it.end <= it.start) it.end = it.start + 60u;
+
+    (void)cal_append(&it);
+    (void)tt_store_append(d);
 }
 
 static void refresh_detail(void)
@@ -100,7 +134,7 @@ static void on_form_row(uint32_t index)
         d->alarm = d->alarm != 0u ? 0u : 1u;
         break;
     case ROW_SAVE:
-        (void)tt_store_append(d);
+        save_schedule(d);
         tt_ui_goto(TT_PAGE_TEST);
         return;
     default:
