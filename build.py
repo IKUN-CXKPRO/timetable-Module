@@ -219,7 +219,20 @@ def build_module(target: Target) -> Path:
         local = module_dir / entry
         include_dirs.append(local if local.is_dir() else ROOT / entry)
 
-    flags = list(ARM_FLAGS) + MODULE_FLAGS + [f"-D{d}" for d in module.get("defines", [])]
+    device_meta_path = ROOT / "devices" / target.device / "device.toml"
+    device_meta = tomllib.loads(device_meta_path.read_text(encoding="utf-8")) if device_meta_path.is_file() else {}
+    mod_version = str(module.get("version", "0.0.0"))
+    device_model = str(device_meta.get("device_model", target.device))
+
+    flags = (
+        list(ARM_FLAGS)
+        + MODULE_FLAGS
+        + [f"-D{d}" for d in module.get("defines", [])]
+        + [
+            f'-DTT_MODULE_VERSION="{mod_version}"',
+            f'-DTT_DEVICE_MODEL="{device_model}"',
+        ]
+    )
 
     # 第三方源码（UnQLite）用 freestanding 的最小 libc 头，并关掉它自己的告警
     vendor_inc = ROOT / "platform" / "abi" / "mini_inc"

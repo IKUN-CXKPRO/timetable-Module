@@ -111,6 +111,9 @@
 #define FW_OBJ_FLAG_FLOATING UINT32_C(0x40000)
 #define FW_STATE_FOCUSED UINT32_C(2)
 
+/* ---- 系统属性 ---- */
+#define FW_PROPERTY_GET UINT32_C(0x0C3DADB1)    /* int(key, val_buf, default_val) */
+
 /* ---- 文件 IO（脚本侧装载用） ---- */
 #define FW_OPEN UINT32_C(0x0C1D0A29)
 #define FW_CLOSE UINT32_C(0x0C1B9D81)

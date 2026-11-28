@@ -12,7 +12,7 @@
 #define TT_PAGE_TITLE "课程表"
 #define ROW_DATE_CARD 0xFF00u
 #define ROW_SETTINGS  0xFF01u
-#define ROW_TEST      0xFF02u
+#define ROW_ABOUT     0xFF02u
 
 static void *s_root;
 static void *s_content;
@@ -54,8 +54,8 @@ static void on_home_row(uint32_t index)
         s_dirty = 1u;
     } else if (index == ROW_SETTINGS) {
         tt_ui_goto(TT_PAGE_SETTINGS);
-    } else if (index == ROW_TEST) {
-        tt_ui_goto(TT_PAGE_TEST);
+    } else if (index == ROW_ABOUT) {
+        tt_ui_goto(TT_PAGE_ABOUT);
     } else if (index >= 1u && index <= (uint32_t)s_tbl.course_count) {
         tt_ui_course_detail_open(&s_tbl.courses[index - 1u], &s_tbl);
         tt_ui_goto(TT_PAGE_COURSE_DETAIL);
@@ -198,7 +198,7 @@ static void build_home_content(void *content)
         prev = row;
     }
 
-    row = tt_ui_row(content, "测试入口", "日程增删改与键盘", ROW_TEST);
+    row = tt_ui_row(content, "关于", "版本与设备信息", ROW_ABOUT);
     if (row != 0 && prev != 0) {
         align_to(row, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_ROW_GAP);
     }
