@@ -1,0 +1,53 @@
+# 10pro-3.101.043 — Xiaomi Smart Band 10 Pro / 3.101.043
+#
+# 本文件是项目的固件目标登记入口：build.py 只扫描 firmwares/*/profile.toml 来发现可用目标。
+# Symbol / ABI / 生成绑定位于同目录 canopus/ 下，原样取自目标固件包，不做手改。
+
+schema = 1
+
+# 项目内使用的稳定目标 ID，同时决定 dist/<target-id>/ 输出目录。
+target_id = "10pro-3.101.043"
+device = "10pro"
+
+# 设备端模块框架（Canopus）使用的精确目标 ID。canopus 目录即按此 ID 挂载。
+canopus_target_id = "xiaomi-band-10-pro-3.101.043"
+
+firmware_version = "3.101.043"
+firmware_build = "CONBINE_LTALM078_T3.101.043_08041658"
+firmware_sha256 = "519307675665e4866d722a8119a98589c397b614ac3294cb87bfc86de45756ec"
+
+architecture = "armv8-m.main"
+cpu = "cortex-m33"
+instruction_set = "thumb2"
+float_abi = "soft"
+loader = "nuttx-modlib-elf32-rel"
+
+# 模块加载器（原厂 modlib）：insmod 载入 ET_REL，构造器从 .init_array 发现。
+[loader]
+elf_type = "ET_REL"
+max_module_size = 262144
+load_command = "insmod <path> <name>"
+
+# Canopus Supervisor：负责 /dev/canopus 控制面、模块注册表与原生应用注册。
+supervisor = { max_size = 133120, max_resident = 172032 }
+supervisor.sources = "toolchain/supervisor/sources.txt"
+supervisor.defines = [
+  "-DCANOPUS_SUP_DISPLAY_WIDTH=336",
+  "-DCANOPUS_SUP_DISPLAY_HEIGHT=480",
+]
+
+# 该固件允许模块使用的服务组；模块构建时据此声明能力，越界能力应视为配置错误。
+capabilities = [
+  "identity-guard",
+  "clock.gettime",
+  "char-device.register",
+  "char-device.unregister",
+  "control-abi",
+  "native-app.register",
+  "launcher.entry",
+  "ui.dispatch",
+]
+
+[provenance]
+source = "Canopus target pack xiaomi-band-10-pro-3.101.043 (revision 8)"
+note = "Symbol / 生成绑定为参考项目已恢复数据，未重新逆向。"

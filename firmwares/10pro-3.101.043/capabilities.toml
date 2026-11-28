@@ -1,0 +1,34 @@
+# 10pro-3.101.043 固件能力声明
+#
+# 这里只记录“该固件能做什么”，不记录地址。地址永远在 canopus/ 的 symbol 与生成绑定里。
+# 平台后端按此表决定是否注册某个平台模块，业务代码不直接判断固件版本。
+
+schema = 1
+
+[display]
+width = 336
+height = 480
+shape = "rounded-rect"
+color_format = "argb8888"
+ui_backend = "lvgl-v9"
+
+[native_app]
+register = true
+launcher_entry = true
+ui_dispatch = true
+app_unregister_reboot_required = true
+
+[system]
+char_device_register = true
+control_abi = true
+identity_guard = true
+
+[clock]
+gettime = true
+
+[not_yet]
+# 课程表后续功能依赖、但当前固件资料尚未落实的能力。
+# 落到具体 ABI 之前不要在这里提前写 true。
+calendar = false
+notification = false
+phone_sync = false

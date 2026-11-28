@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "symbol_id": "xiaomi-band-10-pro-3.101.043.ui.lvx_image_set_scale",
+  "target_id": "xiaomi-band-10-pro-3.101.043",
+  "name": "lvx_image_set_scale",
+  "kind": "function",
+  "instruction_set": "thumb",
+  "entry_address": "0x1c06c970",
+  "callable_address": "0x1c06c971",
+  "prototype": "void(void *, int32_t, int32_t)",
+  "calling_convention": "arm-aapcs",
+  "contexts": {
+    "allowed": [
+      "ui_owner"
+    ],
+    "blocking": false
+  },
+  "ownership": {},
+  "proof": {
+    "static": "recovered",
+    "device": "not_probed",
+    "evidence_ids": [
+      "EVID-FW-MATCH-ENSEMBLE-1036-1043",
+      "EVID-UI-1043-CONTROL-001",
+      "EVID-UI-1043-IMAGE-FIT-001"
+    ]
+  },
+  "policy": "restricted",
+  "status": "STATIC_RECOVERED",
+  "provenance": {
+    "firmware_sha256": "519307675665e4866d722a8119a98589c397b614ac3294cb87bfc86de45756ec",
+    "evidence_ids": [
+      "EVID-FW-MATCH-ENSEMBLE-1036-1043",
+      "EVID-UI-1043-CONTROL-001",
+      "EVID-UI-1043-IMAGE-FIT-001"
+    ],
+    "source": "Exact 3.101.043 IDB confirmation: sub_C179DB0 is a 0x14C-byte, seven-block structural match for working 3.101.036 sub_C179A8C and stores AAPCS arguments 1/2 at image-object offsets +0x50/+0x54; candidate retrieval originated in ensemble v2. Exact runtime VMA correction (EVID-UI-1043-IMAGE-FIT-001): startup0x0c0c0ac8 copies flash[0x2c10d440,0x2c18d940) to PSRAM0x3c000000/executable alias0x1c000000; load source0x0c179db0 maps to runtime0x1c06c970, Thumb callable0x1c06c971. IDA load/runtime byte equality and runtime call graph checked. Existing proof/status/policy/approval/promotion retained."
+  },
+  "approval_state": "APPROVED",
+  "promotion": {
+    "reviewer": "canopus-maintainer",
+    "date": "2026-08-23",
+    "firmware_sha256": "519307675665e4866d722a8119a98589c397b614ac3294cb87bfc86de45756ec",
+    "prototype": "void(void *, int32_t, int32_t)",
+    "ownership": "borrowed live LVX image object",
+    "thread": "UI owner thread",
+    "device_probe": "pending exact 3.101.043 LyraPlayer control animation comparison"
+  },
+  "notes": "Exact 3.101.043 LVX image-scale callable. Address retrieval came from fw-match; semantic ABI promotion is based on independent exact-target structural and object-field data-flow confirmation."
+}

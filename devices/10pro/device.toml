@@ -1,0 +1,17 @@
+# 10pro — Xiaomi Smart Band 10 Pro（硬件属性）
+#
+# 只描述相对稳定的硬件事实。固件版本相关的地址/符号一律在 firmwares/ 下。
+
+schema = 1
+device_id = "10pro"
+device_model = "Xiaomi Smart Band 10 Pro"
+board = "p67"
+board_revision = "unknown"
+soc = "nuttx-derived"
+cpu = "cortex-m33"
+cpu_arch = "armv8-m.main"
+
+display_profile = "display.toml"
+ui_profile = "../../presentation/devices/10pro/profile.toml"
+
+input = ["touch"]
