@@ -1,0 +1,12 @@
+{
+  "name": "2026 秋季课表",
+  "startDate": "2026-09-21",
+  "totalWeeks": 18,
+  "periodTimes": [
+    {"period": 1, "start": "08:00", "end": "08:45"},
+    {"period": 2, "start": "08:55", "end": "09:40"}
+  ],
+  "courses": [
+    {"name": "高等数学", "teacher": "张老师", "room": "教学楼101", "class": "1班", "day": 1, "from": 1, "to": 2, "weeks": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]}
+  ]
+}

@@ -155,6 +155,14 @@ class ConnectTests(unittest.TestCase):
         self.assertEqual(self.open_write('/data/timetable/courses.json',8192)[0],13)
         self.assertEqual(self.open_write('/data/timetable/courses.json',0)[0],13)
 
+    def test_documented_hello_vector(self):
+        expected_frame,expected_packet=[bytes.fromhex(line) for line in
+            (ROOT/'documentation/sync/timetable-connect-v1.hex').read_text().splitlines()]
+        self.assertEqual(expected_frame,frame(1,0x1234))
+        out=C.create_string_buffer(4096)
+        n=self.c.cc_pb_wrap(out,len(out),expected_frame,len(expected_frame),0x12341234)
+        self.assertEqual(out.raw[:n],expected_packet)
+
     def test_namespace_isolation(self):
         out=C.create_string_buffer(4096);f=frame(1)
         n=self.c.cc_pb_wrap(out,len(out),f,len(f),0x45670001)
