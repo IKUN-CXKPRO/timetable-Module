@@ -31,9 +31,10 @@ void tt_sync_start(void){
     chaos_bridge_set_enabled(1);
     start_error=chaos_bridge_start()!=0;
     start_requested=!start_error;
-    if(start_error)chaos_bridge_set_enabled(0);
+    if(start_error){chaos_bridge_set_enabled(0);tt_notify_plugin_sync_failed();}
 }
 void tt_sync_cancel(void){
+    if(start_requested)tt_notify_plugin_sync_cancelled();
     chaos_bridge_set_enabled(0);
     start_requested=0;start_error=0;flags=0;
 }

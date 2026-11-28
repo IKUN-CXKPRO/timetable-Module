@@ -10,7 +10,7 @@
 
 _Static_assert(NOTIFY_MESSAGE_SIZE % 8u == 0, "notification alignment");
 _Static_assert(NOTIFY_CONTEXT_OFFSET + 4u == NOTIFY_MESSAGE_SIZE, "notification context slot");
-static uint32_t pending[2];
+static uint32_t pending[7];
 static uint32_t enabled;
 static void *ui_timer;
 static uint8_t *contexts;
@@ -28,17 +28,27 @@ static void enqueue(uint32_t kind)
 }
 void tt_notify_plugin_sync_success(void) { enqueue(0); }
 void tt_notify_calendar_write_success(void) { enqueue(1); }
+void tt_notify_plugin_sync_failed(void) { enqueue(2); }
+void tt_notify_plugin_sync_cancelled(void) { enqueue(3); }
+void tt_notify_calendar_write_failed(void) { enqueue(4); }
+void tt_notify_calendar_write_cancelled(void) { enqueue(5); }
+void tt_notify_calendar_refresh_failed(void) { enqueue(6); }
 
 static void deliver(uint32_t kind)
 {
     uint64_t aligned[NOTIFY_MESSAGE_SIZE/8u] = {0};
     uint8_t *message = (uint8_t *)(void *)aligned;
-    static const char *const titles[] = {"插件同步成功", "日程数据写入成功"};
+    static const char *const titles[] = {"插件同步成功", "日程数据写入成功", "插件同步失败", "插件同步已取消", "日程数据写入失败", "日程写入已取消", "日程刷新失败"};
     static const char *const bodies[] = {
         "课程表已接收并保存，可在课程表中查看。",
-        "日程数据已保存，系统日程已刷新。"
+        "日程数据已保存，系统日程已刷新。",
+        "课表传输失败或连接已中断，请重新连接后重试。",
+        "已停止接收课表，未提交的数据不会替换原课表。",
+        "日程数据写入失败，请检查存储状态后重试。",
+        "已取消尚未执行的日程写入，原有数据保持不变。",
+        "数据已保存，但系统日程刷新失败，请重试同步。"
     };
-    /* Separate from Canopus IDs. Two independent event types retain a writable
+    /* Separate from Canopus IDs. Independent event types retain a writable
      * all-zero context; no phone/focus owner or module callback is attached. */
     put32(message, 0x54424c00u + kind);
     put32(message+4, 0x54494d45u);
@@ -57,9 +67,9 @@ static void tick(void *unused)
 {
     (void)unused;
     if (!__atomic_load_n(&enabled, __ATOMIC_ACQUIRE)) return;
-    for (uint32_t kind=0; kind<2; kind++) {
+    for (uint32_t kind=0; kind<7; kind++) {
         uint32_t count=__atomic_exchange_n(&pending[kind],0,__ATOMIC_ACQ_REL);
-        /* Coalesce bursts of identical successes into one native notice. */
+        /* Coalesce bursts of identical results into one native notice. */
         if (count) deliver(kind);
     }
 }
@@ -67,9 +77,9 @@ int tt_notify_start(void)
 {
     if (ui_timer) return 0;
     if (!contexts) {
-        contexts=((void *(*)(uint32_t))(uintptr_t)FW_HEAP_MALLOC)(2u*NOTIFY_CONTEXT_SIZE);
+        contexts=((void *(*)(uint32_t))(uintptr_t)FW_HEAP_MALLOC)(7u*NOTIFY_CONTEXT_SIZE);
         if (!contexts) return -1;
-        for (uint32_t i=0; i<2u*NOTIFY_CONTEXT_SIZE; i++) contexts[i]=0;
+        for (uint32_t i=0; i<7u*NOTIFY_CONTEXT_SIZE; i++) contexts[i]=0;
     }
     ui_timer=((void *(*)(void (*)(void *),uint32_t,void *))(uintptr_t)FW_LV_TIMER_CREATE)(tick,250u,0);
     if (!ui_timer) return -1;
@@ -83,7 +93,7 @@ void tt_notify_stop(void)
         ((void (*)(void *))(uintptr_t)FW_LV_TIMER_DELETE)(ui_timer);
         ui_timer=0;
     }
-    for (uint32_t kind=0; kind<2; kind++)
+    for (uint32_t kind=0; kind<7; kind++)
         (void)__atomic_exchange_n(&pending[kind],0,__ATOMIC_ACQ_REL);
     /* Borrowed context must remain valid while stock notifications exist. */
 }

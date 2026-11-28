@@ -12,6 +12,7 @@
 #include "layout.h"
 #include "schedule_store.h"
 #include "ui.h"
+#include "notification.h"
 
 #define ROW_NAME       0u
 #define ROW_ALLDAY     1u
@@ -302,12 +303,16 @@ int32_t tt_form_on_resume(uint32_t page)
     return 0;
 }
 
-int32_t tt_form_on_pause(uint32_t page) { (void)page; return 0; }
+int32_t tt_form_on_pause(uint32_t page) {
+    (void)page;
+    if(s_pending_action){s_pending_action=0;tt_notify_calendar_write_cancelled();}
+    return 0;
+}
 int32_t tt_form_on_destroy(uint32_t page) { (void)page; return 0; }
 
 int32_t tt_form_on_ui_destroy(uint32_t page)
 {
-    (void)page;
+    (void)tt_form_on_pause(page);
     s_root = 0;
     s_content = 0;
     s_dirty = 0u;

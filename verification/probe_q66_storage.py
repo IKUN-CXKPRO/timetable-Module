@@ -25,7 +25,11 @@ ROOT = Path(__file__).resolve().parents[1]
 EXPECTED = 'd8c517e3e9a7414876492e940e3e9d5b19de35619ceace1c079e3e097499e325'
 SEAMS = r'''
 #include "chaos_connect.h"
-unsigned probe_status, probe_op, probe_replies, probe_commits, calendar_notices;
+unsigned probe_status, probe_op, probe_replies, probe_commits, calendar_notices, calendar_failures, calendar_refresh_failures;
+void tt_notify_plugin_sync_failed(void){}
+void tt_notify_plugin_sync_cancelled(void){}
+void tt_notify_calendar_write_failed(void){calendar_failures++;}
+void tt_notify_calendar_refresh_failed(void){calendar_refresh_failures++;}
 void tt_notify_calendar_write_success(void){calendar_notices++;}
 uint32_t chaos_connect_android_policy(void){return 0;}
 uint32_t chaos_connect_plugin_policy(void){return 0;}
@@ -307,6 +311,7 @@ def main():
     m.u.mem_write(p, b''.join(entries))
     assert call('cal_sync_batch', p, 2) == -5 and call('cal_last_error') == -31
     assert cache() == old_cache and notifications == old_notify
+    assert word(syms['calendar_refresh_failures']) == 1
     fail_node[0] = 0
     # Repeated replacement and an empty table remove stale nodes/reminders.
     m.u.mem_write(p, entries[0])
@@ -321,6 +326,7 @@ def main():
     assert call('cal_sync_batch', p, 1) == -1
     assert cache() == [] and notifications == old_notify
     assert word(syms['calendar_notices']) == 5
+    assert word(syms['calendar_failures']) == 1
     fail_write[0] = False
     print('PASS native PB decode / cache replacement / reminder cancellation + registration / model, topic and UI refresh; failure preserves cache')
     print(f'PASS production UnQLite create / batch / append / reopen / readback; peak stack {stacktop-lowest[0]} bytes')

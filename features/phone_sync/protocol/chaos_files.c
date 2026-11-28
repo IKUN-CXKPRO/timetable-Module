@@ -1,6 +1,7 @@
 /* Derived from Chaos-Module, AGPL-3.0-only. See third_party/SOURCES.md. */
 #include "chaos_connect.h"
 #include "chaos_io.h"
+#include "notification.h"
 /* Chaos file operations, direct VFS calls, no module ABI. */
 #include <stddef.h>
 #include <stdint.h>
@@ -93,6 +94,9 @@ static int32_t g_read_fd = -1;
 static uint32_t g_read_size;
 static char g_read_target[CC_PATH_MAX];
 static uint32_t g_read_transferred;
+static uint8_t timetable_transfer;
+static void transfer_failed(void){if(timetable_transfer){timetable_transfer=0;tt_notify_plugin_sync_failed();}}
+static void transfer_cancelled(void){if(timetable_transfer){timetable_transfer=0;tt_notify_plugin_sync_cancelled();}}
 static int32_t g_write_fd = -1;
 static char g_write_target[CC_PATH_MAX];
 static char g_write_temp[CC_PATH_MAX];
@@ -305,6 +309,7 @@ static void audit_begin(const struct cc_frame *f){
  else if(f->op>CCF_OP_GET_DEV){audit_text(" opcode=");audit_number(f->op);}
 }
 static void ccf_send(uint8_t op,uint16_t req,uint8_t status,const uint8_t *payload,uint32_t plen){
+ if(status && (op==CCF_OP_OPEN_WRITE||op==CCF_OP_WRITE||op==CCF_OP_COMMIT))transfer_failed();
  int queued=cc_reply(CC_RESPONSE,op,status,req,payload,plen);
  /* INFO has start/end and 64KiB transfer checkpoints, not one row per packet.
   * Failures always log, including response queue failures. */
@@ -340,6 +345,10 @@ static void ccf_discard_write(void){
  g_write_temp[0]=g_write_target[0]=0;g_write_expected=g_write_written=g_write_reported=0;g_write_crc=0xffffffffu;
 }
 void cc_files_reset(void){
+ /* Cancel button already reports from UI before gating traffic. Unexpected
+  * resets during a course upload are a single failed transfer instead. */
+ if(chaos_bridge_enabled())transfer_failed();
+ else timetable_transfer=0;
  if(g_read_fd>=0){audit_used=0;audit_text("会话结束/重置：关闭读取文件");audit_path(g_read_target);chaos_connect_log(audit_context);}
  if(g_write_fd>=0){audit_used=0;audit_text("会话结束/重置：取消未提交写入并清理临时文件");audit_path(g_write_target);chaos_connect_log(audit_context);}
  ccf_close_read();ccf_discard_write();g_dev_mode=0;benchmark_bytes=0;
@@ -905,6 +914,7 @@ static void ccf_handle_commit(uint16_t req,
         return;
     }
     extern void tt_sync_file_committed(const char *path);
+    timetable_transfer=0;
     tt_sync_file_committed(g_write_target);
     g_write_temp[0] = '\0';
     g_write_target[0] = '\0';
@@ -950,6 +960,10 @@ void cc_files_dispatch(const struct cc_frame *frame)
     if(op!=CCF_OP_HELLO)(void)cc_files_tick(chaos_connect_now_ms());
     last_seen=chaos_connect_now_ms();
     if(op==CCF_OP_HELLO){g_connected=1;g_dev_mode=1;publish_state();}
+    if(op==CCF_OP_OPEN_WRITE){
+     char target[CC_PATH_MAX];
+     if(ccf_parse_path(p,plen,0,target)==0 && ccf_strcmp(target,"/data/timetable/courses.json")==0)timetable_transfer=1;
+    }
     audit_begin(frame);
     if(!g_connected){ccf_send(op,req,CCF_ST_ACCESS,0,0);return;}
     if(op!=CCF_OP_HELLO && op!=CCF_OP_PING && op!=0x42 && op!=0x43){
@@ -975,7 +989,7 @@ void cc_files_dispatch(const struct cc_frame *frame)
      ccf_put_u32(out+4,client_mask());ccf_put_u32(out+8,connect_token);out[12]=access_granted;
      ccf_send(op,req,CCF_ST_OK,out,sizeof(out));break;
     }
-    case 0x43:cc_files_reset();ccf_send(op,req,CCF_ST_OK,0,0);break;
+    case 0x43:transfer_cancelled();cc_files_reset();ccf_send(op,req,CCF_ST_OK,0,0);break;
     case CCF_OP_HELLO: ccf_handle_hello(req); break;
     case CCF_OP_LIST: ccf_handle_list(req, p, plen); break;
     case CCF_OP_STAT: ccf_handle_stat(req, p, plen); break;
@@ -994,6 +1008,7 @@ void cc_files_dispatch(const struct cc_frame *frame)
     case CCF_OP_WRITE: ccf_handle_write(req, p, plen); break;
     case CCF_OP_COMMIT: ccf_handle_commit(req, p, plen); break;
     case CCF_OP_ABORT:
+        transfer_cancelled();
         ccf_discard_write();
         ccf_send(op, req, CCF_ST_OK, 0, 0);
         break;

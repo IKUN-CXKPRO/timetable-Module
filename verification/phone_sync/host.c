@@ -20,7 +20,7 @@ void cc_test_time(uint32_t value){now_ms=value;}
 uint32_t chaos_bridge_enabled(void){return service_enabled;}
 /* Host seam executes the owner's reset immediately; ARM probe checks the
  * production asynchronous gate and stale queued frames separately. */
-void chaos_bridge_set_enabled(uint32_t value){if(!value)cc_files_reset();service_enabled=value;}
+void chaos_bridge_set_enabled(uint32_t value){service_enabled=value;if(!value)cc_files_reset();}
 int chaos_bridge_start(void){return 0;}
 int chaos_bridge_prepare_unload(void){service_enabled=0;return 0;}
 void cc_test_sync_error(uint32_t value){sync_error=value;}
@@ -53,3 +53,9 @@ int32_t cc_io_closedir(void *d){return closedir(d)?-errno:0;}
 static unsigned sync_notices;
 void tt_notify_plugin_sync_success(void){sync_notices++;}
 unsigned cc_test_sync_notices(void){return sync_notices;}
+
+static unsigned sync_failures, sync_cancellations;
+void tt_notify_plugin_sync_failed(void){sync_failures++;}
+void tt_notify_plugin_sync_cancelled(void){sync_cancellations++;}
+unsigned cc_test_sync_failures(void){return sync_failures;}
+unsigned cc_test_sync_cancellations(void){return sync_cancellations;}

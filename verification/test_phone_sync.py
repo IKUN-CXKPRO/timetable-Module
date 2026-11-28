@@ -166,6 +166,34 @@ class ConnectTests(unittest.TestCase):
         self.assertEqual(self.open_write('/data/timetable/courses.json',8192)[0],13)
         self.assertEqual(self.open_write('/data/timetable/courses.json',0)[0],13)
 
+    def test_transfer_failure_cancel_and_timeout_notices(self):
+        def upload():
+            self.assertEqual(self.open_write('/data/timetable/courses.json',3)[0],0)
+            self.assertEqual(self.request(0x21,struct.pack('<I',0)+b'new')[0],0)
+        failures=self.c.cc_test_sync_failures()
+        cancellations=self.c.cc_test_sync_cancellations()
+        upload();self.assertEqual(self.request(0x22,struct.pack('<I',0))[0],10)
+        self.assertEqual(self.c.cc_test_sync_failures(),failures+1)
+        self.request(0x22,struct.pack('<I',0))
+        self.assertEqual(self.c.cc_test_sync_failures(),failures+1)
+        upload();self.assertEqual(self.request(0x23)[0],0)
+        self.assertEqual(self.c.cc_test_sync_cancellations(),cancellations+1)
+        self.assertEqual(self.c.cc_test_sync_failures(),failures+1)
+        upload();self.c.tt_sync_cancel()
+        self.assertEqual(self.c.cc_test_sync_cancellations(),cancellations+2)
+        self.assertEqual(self.c.cc_test_sync_failures(),failures+1)
+        self.c.tt_sync_cancel()
+        self.assertEqual(self.c.cc_test_sync_cancellations(),cancellations+2)
+        self.c.tt_sync_start();self.request(1);upload()
+        self.assertEqual(self.c.cc_files_tick(15100),1)
+        self.assertEqual(self.c.cc_test_sync_failures(),failures+2)
+        self.request(1)
+        self.assertEqual(self.open_write('/data/timetable/courses.json',8192)[0],13)
+        self.assertEqual(self.c.cc_test_sync_failures(),failures+3)
+        self.assertEqual(self.open_write('/data/other.json',3)[0],0)
+        self.request(0x23)
+        self.assertEqual(self.c.cc_test_sync_cancellations(),cancellations+2)
+
     def test_documented_hello_vector(self):
         expected_frame,expected_packet=[bytes.fromhex(line) for line in
             (ROOT/'documentation/sync/timetable-connect-v1.hex').read_text().splitlines()]

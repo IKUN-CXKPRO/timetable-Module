@@ -147,7 +147,7 @@ def main():
     for kind,(ll,p)in enumerate(events):
         raw=observed[kind];context=word(p+abi['NOTIFY_CONTEXT_OFFSET'])
         assert context==struct.unpack_from('<I',raw,abi['NOTIFY_CONTEXT_OFFSET'])[0]
-        assert allocations[context-kind*abi['NOTIFY_CONTEXT_SIZE']]==2*abi['NOTIFY_CONTEXT_SIZE']
+        assert allocations[context-kind*abi['NOTIFY_CONTEXT_SIZE']]==7*abi['NOTIFY_CONTEXT_SIZE']
         assert bytes(m.u.mem_read(context,abi['NOTIFY_CONTEXT_SIZE']))==bytes(abi['NOTIFY_CONTEXT_SIZE'])
         assert string(word(p+12))==['插件同步成功','日程数据写入成功'][kind]
         assert string(word(p+16))=='课程表'
@@ -163,10 +163,21 @@ def main():
             assert m.u.reg_read(UC_ARM_REG_PC)==0xc55d616
     call(timers[0][0],0);assert len(events)==2,'idle timer duplicated notices'
     call('tt_notify_plugin_sync_success');call(timers[0][0],0);assert len(events)==3
+    names=['tt_notify_plugin_sync_failed','tt_notify_plugin_sync_cancelled',
+           'tt_notify_calendar_write_failed','tt_notify_calendar_write_cancelled',
+           'tt_notify_calendar_refresh_failed']
+    for name in names:call(name)
+    call(timers[0][0],0)
+    assert len(events)==8
+    expected=['插件同步失败','插件同步已取消','日程数据写入失败','日程写入已取消','日程刷新失败']
+    assert [string(word(p+12)) for _,p in events[-5:]]==expected
+    for _,p in events[-5:]:
+        context=word(p+abi['NOTIFY_CONTEXT_OFFSET'])
+        assert bytes(m.u.mem_read(context,abi['NOTIFY_CONTEXT_SIZE']))==bytes(abi['NOTIFY_CONTEXT_SIZE'])
     call('tt_notify_calendar_write_success');call('tt_notify_stop')
     assert deleted==[0x20075000]
-    call(timers[0][0],0);assert len(events)==3,'stopped timer delivered notice'
+    call(timers[0][0],0);assert len(events)==8,'stopped timer delivered notice'
     assert all(word(p+abi['NOTIFY_CONTEXT_OFFSET'])not in freed for _,p in events)
-    print(f'PASS {args.target}: native insert + deep clone, two success messages, worker queue/UI delivery, coalescing, no idle duplicates, stop/unload and borrowed context lifetime')
+    print(f'PASS {args.target}: native insert + deep clone, success/failure/cancellation messages, worker queue/UI delivery, coalescing, no idle duplicates, stop/unload and borrowed context lifetime')
 
 if __name__=='__main__':main()

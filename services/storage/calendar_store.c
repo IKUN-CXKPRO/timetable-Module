@@ -441,7 +441,7 @@ static int refresh_calendar(int rc, const uint8_t *data, uint32_t len)
     return 0;
 }
 
-int cal_append(const cal_item *item)
+static int cal_append_impl(const cal_item *item)
 {
     unqlite *db = 0;
     int count = 0;
@@ -497,7 +497,7 @@ static int str_eq(const char *a, const char *b)
     return a[i] == b[i];
 }
 
-int cal_replace(const char *old_title, uint32_t old_start, const cal_item *new_item)
+static int cal_replace_impl(const char *old_title, uint32_t old_start, const cal_item *new_item)
 {
     unqlite *db = 0;
     int count = 0;
@@ -563,7 +563,7 @@ int cal_replace(const char *old_title, uint32_t old_start, const cal_item *new_i
     return refresh_calendar(rc, s_buf, w.len);
 }
 
-int cal_sync_batch(const cal_item *items, int count)
+static int cal_sync_batch_impl(const cal_item *items, int count)
 {
     unqlite *db = 0;
     pb_writer w;
@@ -599,4 +599,26 @@ int cal_sync_batch(const cal_item *items, int count)
     }
     unqlite_close(db);
     return refresh_calendar(rc, s_buf, w.len);
+}
+
+/* Include early open/validation/serialization failures in result notices. */
+static int notify_write_failure(int rc)
+{
+    if (rc == -5) tt_notify_calendar_refresh_failed();
+    else if (rc != 0) tt_notify_calendar_write_failed();
+    return rc;
+}
+int cal_append(const cal_item *item)
+{
+    if (!item) return notify_write_failure(-1);
+    return notify_write_failure(cal_append_impl(item));
+}
+int cal_replace(const char *title, uint32_t start, const cal_item *item)
+{
+    if (!title) return notify_write_failure(-1);
+    return notify_write_failure(cal_replace_impl(title, start, item));
+}
+int cal_sync_batch(const cal_item *items, int count)
+{
+    return notify_write_failure(cal_sync_batch_impl(items, count));
 }

@@ -8,6 +8,7 @@
 #include "firmware.h"
 #include "layout.h"
 #include "ui.h"
+#include "notification.h"
 
 typedef void *(*title_create_fn)(void *root, const char *text, uint32_t flags, void *cb, void *user);
 typedef void (*obj_delete_fn)(void *obj);
@@ -132,12 +133,16 @@ static void settings_timer_cb(void *timer)
 
 int32_t tt_settings_on_signal(uint32_t p, uint32_t e, uint32_t pl) { (void)p; (void)e; (void)pl; return 0; }
 int32_t tt_settings_on_resume(uint32_t p) { (void)p; s_dirty = 1u; return 0; }
-int32_t tt_settings_on_pause(uint32_t p) { (void)p; return 0; }
+int32_t tt_settings_on_pause(uint32_t p) {
+    (void)p;
+    if(s_sync_pending){s_sync_pending=0;tt_notify_calendar_write_cancelled();}
+    return 0;
+}
 int32_t tt_settings_on_destroy(uint32_t p) { (void)p; return 0; }
 
 int32_t tt_settings_on_ui_destroy(uint32_t p)
 {
-    (void)p;
+    (void)tt_settings_on_pause(p);
     s_root = 0;
     s_content = 0;
     s_dirty = 0u;
