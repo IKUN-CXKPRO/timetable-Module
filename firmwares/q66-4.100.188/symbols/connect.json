@@ -1,0 +1,466 @@
+{
+  "target": "q66-4.100.188",
+  "firmware_sha256": "d8c517e3e9a7414876492e940e3e9d5b19de35619ceace1c079e3e097499e325",
+  "status": "STATIC_AND_ARM_PROBE_PASSED_PHYSICAL_NOT_PROBED",
+  "sources": [
+    "Chaos-Module/supervisor/bridge for shared implementation",
+    "Canopus/targets/xiaomi-band-11-4.100.179/evidence/l2-sram-probe.json for search anchors only",
+    "Minecraft/targets/symbols/q66-4.100.188.json for existing exact-target VFS/LVGL bindings",
+    "Exact q66-4.100.188 AP instruction witnesses below"
+  ],
+  "functions": {
+    "L2_RX": {
+      "callable": "0xc99873d",
+      "entry": "0xc99873c",
+      "entry_32_bytes": "2de9f047054686b018461e460c461746bdf83880bdf83c90fdf786fc82462846"
+    },
+    "L2_SEND": {
+      "callable": "0xc998a9d",
+      "entry": "0xc998a9c",
+      "entry_32_bytes": "f0b500220c468bb009a90546c089099226782789fef7b4fc5748fdf70df90328"
+    },
+    "L2_SESSION": {
+      "callable": "0xc999635",
+      "entry": "0xc999634",
+      "entry_32_bytes": "07494b688b4203d107e05b688b4204d0da898242f9d118467047002318467047"
+    },
+    "L2_CRYPTO": {
+      "callable": "0xc995c71",
+      "entry": "0xc995c70",
+      "entry_32_bytes": "f0b583b00f4615461e46fbf72dfe044690f8400000f0030001281fd1e06c68f6"
+    },
+    "L2_TIMER": {
+      "callable": "0xc3ac7b9",
+      "entry": "0xc3ac7b8",
+      "entry_32_bytes": "2de9f041064600af104888461546f8f767fc0446b8b14ff0ff330361037dc0f8"
+    },
+    "L2_TIMER_DELETE": {
+      "callable": "0xc3ac909",
+      "entry": "0xc3ac908",
+      "entry_32_bytes": "b0b5064d0446014600af2846f8f756fd01232046ab73fff7e7ffb0bd54d30b20"
+    },
+    "TIMER_INIT": {
+      "callable": "0xc3f12c5",
+      "entry": "0xc3f12c4",
+      "entry_32_bytes": "0d230b72082380b500f108024860cb620a61c26801f110034a611360c3600022"
+    },
+    "TIMER_START": {
+      "callable": "0xc3f13ff",
+      "entry": "0xc3f13fe",
+      "entry_32_bytes": "2de9f0479946c36a044613f003068846924600af69d1002967d05b0701d5fff7"
+    },
+    "UV_CLOSE": {
+      "callable": "0xc3eb075",
+      "entry": "0xc3eb074",
+      "entry_32_bytes": "2de9f843c36a0546980700af03d0002299219b486ce043f00102ea622a7ae960"
+    },
+    "FW_OPEN": {
+      "callable": "0xc342c95",
+      "entry": "0xc342c94",
+      "entry_32_bytes": "0eb490b582b000af07f1140301460b4853f8042b00687b60fff7b4ff041e05da"
+    },
+    "FW_CLOSE": {
+      "callable": "0xc33822d",
+      "entry": "0xc33822c",
+      "entry_32_bytes": "98b500affcf7ccfc041e05da11f07ef9644204604ff0ff34204698bd80b500af"
+    },
+    "FW_READ": {
+      "callable": "0xc33d7c5",
+      "entry": "0xc33d7c4",
+      "entry_32_bytes": "80b582b000afc7e9001239460122fff7d5ff0837bd4680bd2de9f04fabb00e46"
+    },
+    "FW_WRITE": {
+      "callable": "0xc33dc8f",
+      "entry": "0xc33dc8e",
+      "entry_32_bytes": "80b582b000afc7e9001239460122fff7d5ff0837bd4680bdb0b582b000af391d"
+    },
+    "FW_LSEEK": {
+      "callable": "0xc33d551",
+      "entry": "0xc33d550",
+      "entry_32_bytes": "2de9f04184b002af391d16461d46f5f7e7fb002804460fdbd7f804803b6a3246"
+    },
+    "FW_OPENDIR": {
+      "callable": "0xc351749",
+      "entry": "0xc351748",
+      "entry_32_bytes": "b0b5054600af6820fff7e8ff044630b9f7f7eefe0c23036000242046b0bd40f6"
+    },
+    "FW_READDIR": {
+      "callable": "0xc34956b",
+      "entry": "0xc34956a",
+      "entry_32_bytes": "98b500af28b9fff7e2ff09230360002407e0041d622221460068f4f71ef90028"
+    },
+    "FW_CLOSEDIR": {
+      "callable": "0xc34cd41",
+      "entry": "0xc34cd40",
+      "entry_32_bytes": "b0b5044600af38b9fcf7f6fb09234ff0ff3503602846b0bd0068ebf767fa0546"
+    },
+    "FW_REMOVE": {
+      "callable": "0xc349797",
+      "entry": "0xc349796",
+      "entry_32_bytes": "98b500af0446f4f746fa58b1fff7c9fe0368152b07d12046f4f785f9003818bf"
+    },
+    "FW_MKDIR": {
+      "callable": "0xc33d5a5",
+      "entry": "0xc33d5a4",
+      "entry_32_bytes": "2de9f04188b000af04460e460ff01cfa0023d0f85880381dc7e90233c7e90433"
+    },
+    "FW_RENAME": {
+      "callable": "0xc33dce1",
+      "entry": "0xc33dce0",
+      "entry_32_bytes": "f0b5002589b000af0c4606463d6000284ed0381dc7e90115c7e90355c7e90555"
+    },
+    "FW_STAT": {
+      "callable": "0xc33e96d",
+      "entry": "0xc33e96c",
+      "entry_32_bytes": "f0b583b0012202af05460e46fef7d5f8041e16daa31c0ed014f1140f0bd00b4b"
+    },
+    "FW_ERRNO": {
+      "callable": "0xc349539",
+      "entry": "0xc349538",
+      "entry_32_bytes": "80b500affff7ecff08b1283080bd0148fce700bf00500b2080b500af10b1806a"
+    },
+    "FW_FSYNC": {
+      "callable": "0xc33dca7",
+      "entry": "0xc33dca6",
+      "entry_32_bytes": "b0b582b000af391df5f73ff8041e09db7d682846fef7d7ff04462846f6f7b9fe"
+    }
+  },
+  "globals": {
+    "L2_CONNECTIONS": "0x200a5238",
+    "OWNER_LOOP": "0x200c3920",
+    "BT_LOOP": "0x200da578"
+  },
+  "abi": {
+    "L2_RX_BUFFERED": 1,
+    "L2_BUFFER_DATA_OFFSET": 17,
+    "L2_BUFFER_CAPACITY_OFFSET": 12,
+    "L2_MTU_OFFSET": 108,
+    "TIMER_SIZE": 88
+  },
+  "literals": {
+    "0xc997ef8": "0x200a5238",
+    "0xc999654": "0x200a525c",
+    "0xc7e8668": "0x200c3920",
+    "0xc7f82f4": "0x200da578"
+  },
+  "witnesses": [
+    {
+      "address": "0xc997c48",
+      "bytes": "ab49",
+      "instruction": "ldr r1, [pc, #0x2ac]",
+      "meaning": "SAR list head literal reader"
+    },
+    {
+      "address": "0xc997c62",
+      "bytes": "eb88",
+      "instruction": "ldrh r3, [r5, #6]",
+      "meaning": "connection handle offset"
+    },
+    {
+      "address": "0xc997c72",
+      "bytes": "b5f86c30",
+      "instruction": "ldrh.w r3, [r5, #0x6c]",
+      "meaning": "SAR MTU offset"
+    },
+    {
+      "address": "0xc997890",
+      "bytes": "e368",
+      "instruction": "ldr r3, [r4, #0xc]",
+      "meaning": "connection RX callback offset"
+    },
+    {
+      "address": "0xc99789e",
+      "bytes": "fef7e5fb",
+      "instruction": "bl #0xc99606c",
+      "meaning": "buffer data-to-object conversion before callback"
+    },
+    {
+      "address": "0xc9978b2",
+      "bytes": "cde900ec",
+      "instruction": "strd lr, ip, [sp]",
+      "meaning": "RX fifth/sixth arguments: offset 2 and payload length"
+    },
+    {
+      "address": "0xc9978bc",
+      "bytes": "b847",
+      "instruction": "blx r7",
+      "meaning": "invoke installed RX callback"
+    },
+    {
+      "address": "0xc99874c",
+      "bytes": "bdf83880",
+      "instruction": "ldrh.w r8, [sp, #0x38]",
+      "meaning": "RX buffer offset stack argument"
+    },
+    {
+      "address": "0xc998750",
+      "bytes": "bdf83c90",
+      "instruction": "ldrh.w sb, [sp, #0x3c]",
+      "meaning": "RX payload length stack argument"
+    },
+    {
+      "address": "0xc998754",
+      "bytes": "fdf786fc",
+      "instruction": "bl #0xc996064",
+      "meaning": "RX buffer data pointer lookup"
+    },
+    {
+      "address": "0xc99875c",
+      "bytes": "00f06aff",
+      "instruction": "bl #0xc999634",
+      "meaning": "RX native session lookup"
+    },
+    {
+      "address": "0xc9988b8",
+      "bytes": "fdf7daf9",
+      "instruction": "bl #0xc995c70",
+      "meaning": "RX invokes native session CTR decryption"
+    },
+    {
+      "address": "0xc996066",
+      "bytes": "1130",
+      "instruction": "adds r0, #0x11",
+      "meaning": "buffer payload begins at object +17"
+    },
+    {
+      "address": "0xc996076",
+      "bytes": "8389",
+      "instruction": "ldrh r3, [r0, #0xc]",
+      "meaning": "buffer uint16 capacity at +12"
+    },
+    {
+      "address": "0xc998baa",
+      "bytes": "fdf761f8",
+      "instruction": "bl #0xc995c70",
+      "meaning": "SEND invokes the same native CTR with encrypt=1"
+    },
+    {
+      "address": "0xc998b44",
+      "bytes": "fff768f8",
+      "instruction": "bl #0xc997c18",
+      "meaning": "SEND submits through SAR"
+    },
+    {
+      "address": "0xc995c7a",
+      "bytes": "fbf72dfe",
+      "instruction": "bl #0xc9918d8",
+      "meaning": "session crypto state lookup"
+    },
+    {
+      "address": "0xc995cb4",
+      "bytes": "62f686fc",
+      "instruction": "bl #0xc7f85c4",
+      "meaning": "native CTR wrapper call"
+    },
+    {
+      "address": "0xc7f860a",
+      "bytes": "1022",
+      "instruction": "movs r2, #0x10",
+      "meaning": "copy original IV length 16"
+    },
+    {
+      "address": "0xc7f860c",
+      "bytes": "3146",
+      "instruction": "mov r1, r6",
+      "meaning": "copy original IV source"
+    },
+    {
+      "address": "0xc7f860e",
+      "bytes": "07f10800",
+      "instruction": "add.w r0, r7, #8",
+      "meaning": "copy IV destination on stack"
+    },
+    {
+      "address": "0xc7f8612",
+      "bytes": "28f775fd",
+      "instruction": "bl #0xc721100",
+      "meaning": "copy IV; probing does not advance session counter"
+    },
+    {
+      "address": "0xc7f862e",
+      "bytes": "75f740f6",
+      "instruction": "bl #0xc36e2b2",
+      "meaning": "CTR primitive call (probe seam)"
+    },
+    {
+      "address": "0xc3f12c6",
+      "bytes": "0b72",
+      "instruction": "strb r3, [r1, #8]",
+      "meaning": "libuv timer type 13"
+    },
+    {
+      "address": "0xc3f12d0",
+      "bytes": "4860",
+      "instruction": "str r0, [r1, #4]",
+      "meaning": "libuv owner loop slot +4"
+    },
+    {
+      "address": "0xc3f12d2",
+      "bytes": "cb62",
+      "instruction": "str r3, [r1, #0x2c]",
+      "meaning": "libuv timer flags +44"
+    },
+    {
+      "address": "0xc3f12ea",
+      "bytes": "c1e91023",
+      "instruction": "strd r2, r3, [r1, #0x40]",
+      "meaning": "libuv timeout offset +64"
+    },
+    {
+      "address": "0xc3f12ee",
+      "bytes": "c1e91223",
+      "instruction": "strd r2, r3, [r1, #0x48]",
+      "meaning": "libuv repeat offset +72"
+    },
+    {
+      "address": "0xc3f1448",
+      "bytes": "c4f83080",
+      "instruction": "str.w r8, [r4, #0x30]",
+      "meaning": "libuv callback +48"
+    },
+    {
+      "address": "0xc3f145a",
+      "bytes": "c4e91432",
+      "instruction": "strd r3, r2, [r4, #0x50]",
+      "meaning": "libuv timer id ends at +88"
+    },
+    {
+      "address": "0xc80168a",
+      "bytes": "5820",
+      "instruction": "movs r0, #0x58",
+      "meaning": "native allocation of 88-byte timer"
+    },
+    {
+      "address": "0xc7e8640",
+      "bytes": "094c",
+      "instruction": "ldr r4, [pc, #0x24]",
+      "meaning": "owner loop slot reader"
+    },
+    {
+      "address": "0xc7e8644",
+      "bytes": "2060",
+      "instruction": "str r0, [r4]",
+      "meaning": "miwear_main stores current owner loop"
+    },
+    {
+      "address": "0xc7e8646",
+      "bytes": "08f43dfe",
+      "instruction": "bl #0xc3f12c4",
+      "meaning": "initialize native timer on owner loop"
+    },
+    {
+      "address": "0xc7f82ca",
+      "bytes": "0a4b",
+      "instruction": "ldr r3, [pc, #0x28]",
+      "meaning": "Bluetooth timer loop slot reader"
+    },
+    {
+      "address": "0xc7f82d4",
+      "bytes": "1868",
+      "instruction": "ldr r0, [r3]",
+      "meaning": "Bluetooth timer reads loop"
+    },
+    {
+      "address": "0xc7f82d6",
+      "bytes": "f8f7f5f7",
+      "instruction": "bl #0xc3f12c4",
+      "meaning": "initialize Bluetooth-owned timer"
+    },
+    {
+      "address": "0xc3eb078",
+      "bytes": "c36a",
+      "instruction": "ldr r3, [r0, #0x2c]",
+      "meaning": "uv_close flags offset +44"
+    },
+    {
+      "address": "0xc3eb092",
+      "bytes": "e960",
+      "instruction": "str r1, [r5, #0xc]",
+      "meaning": "uv_close callback offset +12"
+    },
+    {
+      "address": "0xc3eb118",
+      "bytes": "06f0eef8",
+      "instruction": "bl #0xc3f12f8",
+      "meaning": "uv_close stops native timer"
+    },
+    {
+      "address": "0xc351766",
+      "bytes": "40f60141",
+      "instruction": "movw r1, #0xc01",
+      "meaning": "opendir native directory-open flags"
+    },
+    {
+      "address": "0xc35176c",
+      "bytes": "f1f792fa",
+      "instruction": "bl #0xc342c94",
+      "meaning": "opendir calls exact-target open"
+    },
+    {
+      "address": "0xc34957c",
+      "bytes": "041d",
+      "instruction": "adds r4, r0, #4",
+      "meaning": "readdir payload at DIR+4"
+    },
+    {
+      "address": "0xc34957e",
+      "bytes": "6222",
+      "instruction": "movs r2, #0x62",
+      "meaning": "readdir size 98-byte dirent"
+    },
+    {
+      "address": "0xc349584",
+      "bytes": "f4f71ef9",
+      "instruction": "bl #0xc33d7c4",
+      "meaning": "readdir calls exact-target read"
+    },
+    {
+      "address": "0xc34cd5a",
+      "bytes": "ebf767fa",
+      "instruction": "bl #0xc33822c",
+      "meaning": "closedir closes native fd"
+    },
+    {
+      "address": "0xc34cd62",
+      "bytes": "fff7e3ff",
+      "instruction": "bl #0xc34cd2c",
+      "meaning": "closedir frees allocation"
+    },
+    {
+      "address": "0xc34979c",
+      "bytes": "f4f746fa",
+      "instruction": "bl #0xc33dc2c",
+      "meaning": "remove calls unlink"
+    },
+    {
+      "address": "0xc3497ae",
+      "bytes": "f4f785f9",
+      "instruction": "bl #0xc33dabc",
+      "meaning": "remove falls back to rmdir"
+    },
+    {
+      "address": "0xc33c4b8",
+      "bytes": "6822",
+      "instruction": "movs r2, #0x68",
+      "meaning": "stat buffer size 104"
+    },
+    {
+      "address": "0xc33c4de",
+      "bytes": "a360",
+      "instruction": "str r3, [r4, #8]",
+      "meaning": "stat mode at +8"
+    },
+    {
+      "address": "0xc33c508",
+      "bytes": "2362",
+      "instruction": "str r3, [r4, #0x20]",
+      "meaning": "stat size low at +32"
+    },
+    {
+      "address": "0xc33c50c",
+      "bytes": "6362",
+      "instruction": "str r3, [r4, #0x24]",
+      "meaning": "stat size high at +36"
+    }
+  ]
+}
