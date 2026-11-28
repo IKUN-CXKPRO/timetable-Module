@@ -1,4 +1,4 @@
--- 课程表 安装器（Watchface Lua Loader）
+-- 环间课程表 安装器（Watchface Lua Loader）
 --
 -- 由 build.py 从模板生成，不要手改生成物。
 -- 版式与交互遵循 Minecraft 安装器规范（标题 / 状态 / 单按钮 + 进度协程），
@@ -81,7 +81,7 @@ local function install(runner)
     runner.checkpoint("准备安装目录")
     execute("mkdir -p " .. CONFIG.data_dir)
 
-    runner.checkpoint("读取课程表模块")
+    runner.checkpoint("读取环间课程表模块")
     local module = read_all(SCRIPT_PATH .. target.module)
     if type(module) ~= "string" or #module < 512
         or module:sub(1, 4) ~= "\127ELF"
@@ -133,7 +133,7 @@ local function install(runner)
     local still_loaded = io.open(CONFIG.device, "rb")
     if still_loaded then still_loaded:close(); error("旧模块未卸载，请重启后安装", 0) end
 
-    runner.checkpoint("正在加载课程表")
+    runner.checkpoint("正在加载环间课程表")
     local loaded = execute("insmod " .. module_path .. " " .. CONFIG.token)
     if not (loaded == true or loaded == 0) then error("insmod 失败", 0) end
     local node = io.open(CONFIG.device, "rb")
@@ -162,7 +162,7 @@ local function install(runner)
         error(string.format("登记失败\n错误码：%d（阶段 %d）", code, phase), 0)
     end
 
-    return "安装完成\n请前往应用列表\n打开「课程表」\napp_id=" .. tostring(app_id)
+    return "安装完成\n请前往应用列表\n打开「环间课程表」\napp_id=" .. tostring(app_id)
 end
 
 local runner = progress.new(lvgl, function(text)

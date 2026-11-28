@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""课程表统一构建入口。
+"""环间课程表统一构建入口。
 
     python3 build.py --list-targets
     python3 build.py --target 10pro-3.101.043
@@ -577,7 +577,7 @@ def build_target(target: Target) -> None:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="课程表统一构建入口")
+    parser = argparse.ArgumentParser(description="环间课程表统一构建入口")
     parser.add_argument("--target", help="精确固件目标 ID，如 10pro-3.101.043")
     parser.add_argument("--device", help="机型，如 10pro")
     parser.add_argument("--all", action="store_true", help="构建全部已适配目标")

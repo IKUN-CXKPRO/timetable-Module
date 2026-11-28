@@ -150,7 +150,7 @@ def main():
         assert allocations[context-kind*abi['NOTIFY_CONTEXT_SIZE']]==7*abi['NOTIFY_CONTEXT_SIZE']
         assert bytes(m.u.mem_read(context,abi['NOTIFY_CONTEXT_SIZE']))==bytes(abi['NOTIFY_CONTEXT_SIZE'])
         assert string(word(p+12))==['插件同步成功','日程数据写入成功'][kind]
-        assert string(word(p+16))=='课程表'
+        assert string(word(p+16))=='环间课程表'
         assert '已' in string(word(p+20))
         assert word(p+12)!=struct.unpack_from('<I',raw,12)[0],'native firmware did not clone title'
         assert m.u.mem_read(p+abi['NOTIFY_REMINDER_OFFSET'],1)==b'\x01'

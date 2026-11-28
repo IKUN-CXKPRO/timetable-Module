@@ -6,6 +6,7 @@
 #include "firmware.h"
 #include "layout.h"
 #include "ui.h"
+#include "timetable.h"
 
 #ifndef TT_MODULE_VERSION
 #define TT_MODULE_VERSION "1.0.0"
@@ -146,7 +147,7 @@ static void build_about_content(void *content)
     load_device_and_fw(model_buf, sizeof(model_buf), fw_buf, sizeof(fw_buf));
     tt_ui_set_handler(on_about_row);
 
-    prev = tt_ui_row(content, "课程表", 0, ROW_NONE);
+    prev = tt_ui_row(content, TT_APP_NAME, 0, ROW_NONE);
     if (prev != 0) align(prev, TT_ALIGN_TOP_MID, 0, TT_CARD_TOP);
 
     row = tt_ui_row(content, "开发者", "IKUN_CXKPRO", ROW_NONE);
@@ -167,7 +168,7 @@ static void build_about_content(void *content)
         prev = row;
     }
 
-    row = tt_ui_row(content, "课程表模块版本", TT_MODULE_VERSION, ROW_VERSION);
+    row = tt_ui_row(content, TT_APP_NAME "版本", TT_MODULE_VERSION, ROW_VERSION);
     if (row != 0 && prev != 0) {
         align_to(row, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_ROW_GAP);
     }

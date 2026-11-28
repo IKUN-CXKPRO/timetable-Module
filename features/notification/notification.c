@@ -40,7 +40,7 @@ static void deliver(uint32_t kind)
     uint8_t *message = (uint8_t *)(void *)aligned;
     static const char *const titles[] = {"插件同步成功", "日程数据写入成功", "插件同步失败", "插件同步已取消", "日程数据写入失败", "日程写入已取消", "日程刷新失败"};
     static const char *const bodies[] = {
-        "课程表已接收并保存，可在课程表中查看。",
+        "课程表已接收并保存，可在环间课程表中查看。",
         "日程数据已保存，系统日程已刷新。",
         "课表传输失败或连接已中断，请重新连接后重试。",
         "已停止接收课表，未提交的数据不会替换原课表。",
@@ -54,7 +54,7 @@ static void deliver(uint32_t kind)
     put32(message+4, 0x54494d45u);
     put32(message+8, ++serial);
     put32(message+12, (uint32_t)(uintptr_t)titles[kind]);
-    put32(message+16, (uint32_t)(uintptr_t)"课程表");
+    put32(message+16, (uint32_t)(uintptr_t)"环间课程表");
     put32(message+20, (uint32_t)(uintptr_t)bodies[kind]);
     put32(message+28, (uint32_t)(uintptr_t)"/data/timetable/timetable_icon.bin");
     put32(message+32, (uint32_t)(uintptr_t)"/data/timetable/timetable_icon.bin");

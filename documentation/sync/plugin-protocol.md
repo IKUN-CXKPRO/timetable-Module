@@ -1,4 +1,4 @@
-# 课程表插件同步协议（TimetableConnect v1）
+# 环间课程表插件同步协议（TimetableConnect v1）
 
 设备端从 ChaosConnect 提取，使用独立包名 `TimetableConnect`，CCN1 帧保持兼容。
 当前载波适配 **Xiaomi Smart Band 10 Pro / 3.101.043** 与 **Xiaomi Smart Band 11（q66）/ 4.100.188**。模块独立加载，不依赖 Chaos 或 Canopus 的运行实例。
@@ -41,7 +41,7 @@ q66 使用原固件六参数缓冲回调、+17 数据区、+108 SAR MTU 和 88 �
 每次连接选择新的 16 位 session_prefix；请求 ID 为 16 位递增值，避免在途重复。
 设备应答保持完整 packet_id；事件使用同一 prefix、request_id=0。
 宿主的 type=0 订阅可能是通配，插件仍必须检查 type、包名、prefix、帧 CRC 和 req。
-旧 Chaos 插件使用 `ChaosConnect` 包名，需改为 `TimetableConnect` 才能连接课程表。
+旧 Chaos 插件使用 `ChaosConnect` 包名，需改为 `TimetableConnect` 才能连接环间课程表。
 
 ## CCN1 帧
 
@@ -144,6 +144,6 @@ python3 verification/probe_phone_sync.py /absolute/path/to/3.101.043/vela_ap.bin
 两目标构建与各19项产物检查通过。测试中的无线、AES primitive、timer调度、VFS/文件分发（分别在不同测试中）有明确替身。
 实体插件连接、触摸页面、无线传输和功耗仍须真机验收。
 
-升级通过课程表安装器进行：先写 `U` 到 `/dev/timetable`，每120ms检查16字节状态，phase=0x55且result=0后才卸载。
+升级通过环间课程表安装器进行：先写 `U` 到 `/dev/timetable`，每120ms检查16字节状态，phase=0x55且result=0后才卸载。
 两个 loop 在自身上下文关闭 timer，回调都完成后报告可卸载；若后加载的其他模块仍持有本模块RX回调，安装器拒绝继续卸载并提示重启。
 不要绕过这一步直接 rmmod 活跃的同步模块。旧版本对 U 返回未知命令（-4、phase=2），其页面 timer 也不能确认退出；安装器要求重启设备后安装，避免释放仍被回调引用的旧代码。

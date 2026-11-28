@@ -14,7 +14,7 @@
 #define TT_DATA_DIR "/data/timetable"
 #define TT_ICON_PATH TT_DATA_DIR "/timetable_icon.bin"
 #define TT_PKG_NAME "com.timetable.app"
-#define TT_APP_NAME "课程表"
+#define TT_APP_NAME "环间课程表"
 #define TT_DEV_PATH "/dev/timetable"
 #define TT_MODULE_NAME "timetable"
 

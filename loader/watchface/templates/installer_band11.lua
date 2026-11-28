@@ -1,9 +1,9 @@
--- 课程表 安装器（Band 11 / q66 Watchface Lua Loader）
+-- 环间课程表 安装器（Band 11 / q66 Watchface Lua Loader）
 --
 -- 由 build.py 从模板生成，不要手改生成物。
 -- Band 11 Lua 隐藏了 os.execute 并限制了 io.open，这里复用 Minecraft/Canopus
 -- 已验证的 pmain 恢复 + Umem bootstrap.bin 自举流程，加载 ET_REL 后通过
--- /dev/timetable 在 UI 线程登记「课程表」应用。
+-- /dev/timetable 在 UI 线程登记「环间课程表」应用。
 
 -- @CONFIG@
 -- @UI@
@@ -209,7 +209,7 @@ local native_loader = (function()
             check(word(mailbox) == 0x7ffffffe and word(code) == string.unpack("<I4", blob), "载荷偏移异常")
             store(code + profile.mailbox_offset, mailbox)
 
-            checkpoint("正在加载课程表")
+            checkpoint("正在加载环间课程表")
             for _, entry in ipairs({profile.cache_d_clean, profile.cache_barrier, profile.cache_i_invalidate, profile.cache_barrier}) do
                 run(string.format("exec 0x%08x", entry))
             end
@@ -255,10 +255,10 @@ if control_open then
     end
 end
 local ready = (execute ~= nil) and (control_open ~= nil) and (not already_loaded)
-local status_msg = already_loaded and "课程表已加载，无需重复安装" or (recovery_msg or recovery_res)
+local status_msg = already_loaded and "环间课程表已加载，无需重复安装" or (recovery_msg or recovery_res)
 local options = installer_ui.install_options(CONFIG.device_name, PROFILE.firmware_version, ready, status_msg)
 if already_loaded then
-    options.status = "课程表已加载\n请前往应用列表打开\n无需重复安装"
+    options.status = "环间课程表已加载\n请前往应用列表打开\n无需重复安装"
 end
 local view = installer_ui.new(lvgl, options)
 local busy = false
@@ -287,7 +287,7 @@ local function register_app(checkpoint)
     if rc ~= 0 or app_id == 0 then
         error(string.format("应用注册失败（rc=%d 阶段=%d）", rc, phase), 0)
     end
-    return string.format("安装完成\n请在应用列表打开「课程表」\n(app_id=0x%02X)", app_id)
+    return string.format("安装完成\n请在应用列表打开「环间课程表」\n(app_id=0x%02X)", app_id)
 end
 
 local runner = progress.new(lvgl, function(text) view:set_status(text) end, function(ok, msg)
@@ -305,7 +305,7 @@ view:on_click(function()
     if existing then
         pcall(existing.close, existing)
         ready = false
-        view:set_status("课程表已加载\n请前往应用列表打开\n无需重复安装")
+        view:set_status("环间课程表已加载\n请前往应用列表打开\n无需重复安装")
         return
     end
     busy = true

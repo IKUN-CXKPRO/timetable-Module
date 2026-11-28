@@ -1,4 +1,4 @@
--- 课程表安装器视图。
+-- 环间课程表安装器视图。
 --
 -- 版式取自 Minecraft 的 installer_ui.lua（同一套几何、字号与交互），
 -- 只把配色和文案换成本项目的。设备差异、加载与登记逻辑留在 main.lua。
@@ -16,7 +16,7 @@ local COLOR_ACCENT = 0x2F6BFF  -- 按钮（MC: 0x43812C 绿）
 function M.install_options(device, version, ready, message)
     local detail = tostring(device or "未知设备") .. " · " .. tostring(version or "未知固件")
     return {
-        title = "课程表",
+        title = "环间课程表",
         status = ready
             and (detail .. "\n准备安装\n请点击下方按钮")
             or ("暂时无法安装\n" .. tostring(message or "系统接口不可用")),
@@ -35,7 +35,7 @@ function M.new(lvgl, options)
     root:clear_flag(lvgl.FLAG.SCROLLABLE)
 
     local title = lvgl.Label(root, {
-        text = options.title or "课程表", text_color = COLOR_TEXT,
+        text = options.title or "环间课程表", text_color = COLOR_TEXT,
         text_font = lvgl.Font("MiSans-Demibold", narrow and 24 or 32),
         width = math.min(300, width - 24), height = 48,
         align = { type = lvgl.ALIGN.CENTER, x_ofs = 0, y_ofs = -120 },
@@ -54,7 +54,7 @@ function M.new(lvgl, options)
     button:add_flag(lvgl.FLAG.CLICKABLE)
     button:clear_flag(lvgl.FLAG.SCROLLABLE)
     local caption = lvgl.Label(button, {
-        text = "安装课程表", text_color = COLOR_TEXT,
+        text = "安装环间课程表", text_color = COLOR_TEXT,
         text_font = lvgl.Font("MiSans-Regular", narrow and 20 or 24),
         align = lvgl.ALIGN.CENTER,
     })

@@ -9,8 +9,9 @@
 #include "schedule_store.h"
 #include "ui.h"
 #include "sync.h"
+#include "timetable.h"
 
-#define TT_PAGE_TITLE "课程表"
+#define TT_PAGE_TITLE TT_APP_NAME
 #define ROW_DATE_CARD 0xFF00u
 #define ROW_SETTINGS  0xFF01u
 #define ROW_SYNC      0xFF03u
