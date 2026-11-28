@@ -246,8 +246,20 @@ if execute and type(debug.getupvalue) == "function" then
 end
 
 local lvgl = require("lvgl")
-local ready = (execute ~= nil) and (control_open ~= nil)
-local options = installer_ui.install_options(CONFIG.device_name, PROFILE.firmware_version, ready, recovery_msg or recovery_res)
+local already_loaded = false
+if control_open then
+    local existing = control_open(CONFIG.device, "rb")
+    if existing then
+        pcall(existing.close, existing)
+        already_loaded = true
+    end
+end
+local ready = (execute ~= nil) and (control_open ~= nil) and (not already_loaded)
+local status_msg = already_loaded and "课程表已加载，无需重复安装" or (recovery_msg or recovery_res)
+local options = installer_ui.install_options(CONFIG.device_name, PROFILE.firmware_version, ready, status_msg)
+if already_loaded then
+    options.status = "课程表已加载\n请前往应用列表打开\n无需重复安装"
+end
 local view = installer_ui.new(lvgl, options)
 local busy = false
 
@@ -289,6 +301,13 @@ end)
 
 view:on_click(function()
     if busy or not ready then return end
+    local existing = control_open(CONFIG.device, "rb")
+    if existing then
+        pcall(existing.close, existing)
+        ready = false
+        view:set_status("课程表已加载\n请前往应用列表打开\n无需重复安装")
+        return
+    end
     busy = true
     local ok, err = runner.start(function()
         native_loader.load(PROFILE, SCRIPT_PATH, execute, runner.checkpoint)

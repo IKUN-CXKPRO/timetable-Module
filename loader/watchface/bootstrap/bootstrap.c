@@ -176,8 +176,8 @@ int bootstrap_main(volatile int32_t *mailbox) {
     mailbox[0] = rc;
     if (!identity((const char *)FW_VERSION_ADDR, FW_EXPECTED_VERSION) ||
         !identity((const char *)FW_BUILD_ADDR, FW_EXPECTED_BUILD)) { rc = -201; goto done; }
-    fd = ((open_fn)(uintptr_t)FW_OPEN)(TT_DEV_PATH, 1);
-    if (fd >= 0) { ((close_fn)(uintptr_t)FW_CLOSE)(fd); fd = -1; rc = 0; goto done; }
+    fd = ((open_fn)(uintptr_t)FW_OPEN)(TT_DEV_PATH, 0);
+    if (fd >= 0) { ((close_fn)(uintptr_t)FW_CLOSE)(fd); fd = -1; rc = -515; goto done; }
     file = allocate(MODULE_SIZE);
     w = allocate(sizeof(*w));
     if (w) zero(w, sizeof(*w));
