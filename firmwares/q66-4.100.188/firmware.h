@@ -51,7 +51,7 @@
 #define FW_PAGE_BACK UINT32_C(0x0C6B22D1)
 
 /* ---- 通用 LVGL 原语 ---- */
-#define FW_LV_OBJ_CREATE UINT32_C(0x0C385E39)
+#define FW_LV_OBJ_CREATE UINT32_C(0x0C385E59) /* one-arg wrapper; 0x0C385E39 requires style-list arg */
 #define FW_LV_OBJ_ADD_FLAG UINT32_C(0x0C384965)
 #define FW_LV_OBJ_CLEAR_FLAG UINT32_C(0x0C3849F1)
 #define FW_LV_OBJ_ADD_EVENT_CB UINT32_C(0x0C380471)
