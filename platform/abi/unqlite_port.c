@@ -31,7 +31,9 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-#include "firmware.h"
+/* Select the build target include directory before this directory's legacy
+ * p67 firmware.h. Quoted inclusion silently bound q66 to p67 addresses. */
+#include <firmware.h>
 
 /* ---- 固件函数指针（地址见 platform/abi/firmware.h） ---- */
 typedef int (*fw_open_fn)(const char *, int, ...);
