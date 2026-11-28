@@ -50,6 +50,8 @@ uint32_t tt_ui_orig_start(void);
 
 void tt_ui_datetime_open(int is_end);
 int tt_ui_datetime_is_end(void);
+void tt_ui_home_date_open(uint16_t *py, uint8_t *pm, uint8_t *pd);
+int tt_ui_date_targets(uint16_t **py, uint8_t **pm, uint8_t **pd);
 
 /* 文本格式化帮手 */
 void tt_ui_time_text(char *buf, uint32_t hour, uint32_t minute);

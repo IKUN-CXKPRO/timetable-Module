@@ -23,6 +23,9 @@ static int s_edit_index = -1;
 static char s_orig_title[TT_NAME_MAX];
 static uint32_t s_orig_start;
 static int s_dt_is_end;
+static uint16_t *s_home_y;
+static uint8_t *s_home_m;
+static uint8_t *s_home_d;
 
 static char *s_kbd_buffer;
 static uint32_t s_kbd_capacity;
@@ -226,8 +229,30 @@ int tt_ui_edit_index(void) { return s_edit_index; }
 const char *tt_ui_orig_title(void) { return s_orig_title; }
 uint32_t tt_ui_orig_start(void) { return s_orig_start; }
 
-void tt_ui_datetime_open(int is_end) { s_dt_is_end = is_end; }
+void tt_ui_datetime_open(int is_end) { s_dt_is_end = is_end; s_home_y = 0; s_home_m = 0; s_home_d = 0; }
 int tt_ui_datetime_is_end(void) { return s_dt_is_end; }
+
+void tt_ui_home_date_open(uint16_t *py, uint8_t *pm, uint8_t *pd)
+{
+    s_dt_is_end = 2;
+    s_home_y = py;
+    s_home_m = pm;
+    s_home_d = pd;
+}
+
+int tt_ui_date_targets(uint16_t **py, uint8_t **pm, uint8_t **pd)
+{
+    if (s_dt_is_end == 2 && s_home_y != 0 && s_home_m != 0 && s_home_d != 0) {
+        *py = s_home_y; *pm = s_home_m; *pd = s_home_d;
+        return 1;
+    }
+    if (s_dt_is_end == 1) {
+        *py = &s_draft.end_year; *pm = &s_draft.end_month; *pd = &s_draft.end_day;
+        return 0;
+    }
+    *py = &s_draft.start_year; *pm = &s_draft.start_month; *pd = &s_draft.start_day;
+    return 0;
+}
 
 void tt_ui_time_text(char *buf, uint32_t hour, uint32_t minute)
 {

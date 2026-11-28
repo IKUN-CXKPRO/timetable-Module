@@ -1,5 +1,5 @@
 /*
- * home_page.c — 首页：当前教学周与今日课程列表 + 设置入口 + 测试入口
+ * home_page.c — 首页：当前教学周与今日课程列表（点击顶部卡片切下一天，长按选月日）+ 设置/测试入口
  */
 #include <stdint.h>
 
@@ -10,18 +10,58 @@
 #include "ui.h"
 
 #define TT_PAGE_TITLE "课程表"
-#define ROW_SETTINGS 0xFF01u
-#define ROW_TEST     0xFF02u
+#define ROW_DATE_CARD 0xFF00u
+#define ROW_SETTINGS  0xFF01u
+#define ROW_TEST      0xFF02u
 
 static void *s_root;
 static void *s_content;
+static void *s_timer;
+static uint32_t s_dirty;
+
+static uint16_t s_view_year;
+static uint8_t s_view_month;
+static uint8_t s_view_day;
+
+static uint8_t days_in_month(uint16_t y, uint8_t m)
+{
+    static const uint8_t dm[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    if (m < 1u || m > 12u) return 30u;
+    if (m == 2u && ((y % 4u == 0u && y % 100u != 0u) || (y % 400u == 0u))) return 29u;
+    return dm[m - 1u];
+}
+
+static void step_next_day(void)
+{
+    uint8_t maxd = days_in_month(s_view_year, s_view_month);
+    s_view_day++;
+    if (s_view_day > maxd) {
+        s_view_day = 1u;
+        s_view_month++;
+        if (s_view_month > 12u) {
+            s_view_month = 1u;
+            s_view_year++;
+        }
+    }
+}
 
 static void on_home_row(uint32_t index)
 {
-    if (index == ROW_SETTINGS) {
+    if (index == ROW_DATE_CARD) {
+        step_next_day();
+        s_dirty = 1u;
+    } else if (index == ROW_SETTINGS) {
         tt_ui_goto(TT_PAGE_SETTINGS);
     } else if (index == ROW_TEST) {
         tt_ui_goto(TT_PAGE_TEST);
+    }
+}
+
+static void on_home_long(uint32_t index)
+{
+    if (index == ROW_DATE_CARD) {
+        tt_ui_home_date_open(&s_view_year, &s_view_month, &s_view_day);
+        tt_ui_goto(TT_PAGE_DATE);
     }
 }
 
@@ -46,7 +86,7 @@ static int calc_dow(uint16_t y, uint8_t m, uint8_t d)
     static const int t[12] = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 };
     int yy = (int)y - (m < 3u ? 1 : 0);
     int w = (yy + yy / 4 - yy / 100 + yy / 400 + t[m - 1u] + (int)d) % 7;
-    return (w == 0) ? 7 : w; /* 1=周一 .. 7=周日 */
+    return (w == 0) ? 7 : w;
 }
 
 static void build_home_content(void *content)
@@ -57,20 +97,22 @@ static void build_home_content(void *content)
     align_to_fn align_to = (align_to_fn)(uintptr_t)FW_LV_OBJ_ALIGN_TO;
     static tt_course_table tbl;
     static const char *const dow_names[8] = { "", "周一", "周二", "周三", "周四", "周五", "周六", "周日" };
-    uint16_t ty;
-    uint8_t tm, td;
     int week, dow;
-    char head_title[32];
+    char head_title[40];
+    char head_sub[40];
     int at = 0;
     void *prev;
     void *row;
     uint8_t i;
     int shown = 0;
 
+    if (s_view_year == 0u) {
+        tt_clock_today(&s_view_year, &s_view_month, &s_view_day);
+    }
+
     (void)tt_course_table_load(&tbl);
-    tt_clock_today(&ty, &tm, &td);
-    week = tt_course_week_of(&tbl, ty, tm, td);
-    dow = calc_dow(ty, tm, td);
+    week = tt_course_week_of(&tbl, s_view_year, s_view_month, s_view_day);
+    dow = calc_dow(s_view_year, s_view_month, s_view_day);
 
     if (week >= 1 && week <= (int)tbl.total_weeks) {
         at = append_str(head_title, at, "第", sizeof(head_title));
@@ -82,8 +124,14 @@ static void build_home_content(void *content)
     at = append_str(head_title, at, dow_names[dow], sizeof(head_title));
     head_title[at] = '\0';
 
+    at = 0;
+    at = append_str(head_sub, at, tt_ui_date_text(s_view_year, s_view_month, s_view_day), sizeof(head_sub));
+    at = append_str(head_sub, at, " · 点击下天/长按选日", sizeof(head_sub));
+    head_sub[at] = '\0';
+
     tt_ui_set_handler(on_home_row);
-    prev = tt_ui_row(content, head_title, tbl.name[0] ? tbl.name : "课程表", 0u);
+    tt_ui_set_long_handler(on_home_long);
+    prev = tt_ui_row(content, head_title, head_sub, ROW_DATE_CARD);
     if (prev != 0) align(prev, TT_ALIGN_TOP_MID, 0, TT_CARD_TOP);
 
     if (week >= 1 && week <= (int)tbl.total_weeks) {
@@ -119,7 +167,7 @@ static void build_home_content(void *content)
     }
 
     if (shown == 0) {
-        row = tt_ui_row(content, "今日无课", "点击下方设置同步系统日程", 0u);
+        row = tt_ui_row(content, "当日无课", "点击顶部卡片切换日期", 0u);
         if (row != 0 && prev != 0) {
             align_to(row, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_ROW_GAP);
             prev = row;
@@ -138,6 +186,37 @@ static void build_home_content(void *content)
     }
 }
 
+static void rebuild_home(void)
+{
+    typedef void (*obj_del_fn)(void *obj);
+    typedef void *(*content_create_fn)(void *root);
+    typedef void (*set_size_fn)(void *obj, int32_t w, int32_t h);
+    typedef void (*align_fn)(void *obj, uint32_t align, int32_t x, int32_t y);
+    obj_del_fn obj_del = (obj_del_fn)(uintptr_t)FW_LVX_OBJECT_DELETE;
+    content_create_fn content_create = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
+    set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
+    align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
+
+    if (s_root == 0) return;
+    if (s_content != 0 && obj_del != 0) {
+        obj_del(s_content);
+        s_content = 0;
+    }
+    s_content = content_create(s_root);
+    if (s_content == 0) return;
+    set_size(s_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
+    align(s_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);
+    build_home_content(s_content);
+}
+
+static void home_timer_cb(void *timer)
+{
+    (void)timer;
+    if (!s_dirty || s_root == 0) return;
+    s_dirty = 0u;
+    rebuild_home();
+}
+
 int32_t tt_home_on_signal(uint32_t page, uint32_t event, uint32_t payload)
 {
     (void)page; (void)event; (void)payload;
@@ -150,15 +229,18 @@ int32_t tt_home_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     typedef void *(*content_create_fn)(void *root);
     typedef void (*set_size_fn)(void *obj, int32_t w, int32_t h);
     typedef void (*align_fn)(void *obj, uint32_t align, int32_t x, int32_t y);
+    typedef void *(*timer_create_fn)(void *cb, uint32_t period_ms, uint32_t user_data);
 
     title_create_fn title_create = (title_create_fn)(uintptr_t)FW_LVX_PAGE_TITLE_CREATE;
     content_create_fn content_create = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
     set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
+    timer_create_fn timer_create = (timer_create_fn)(uintptr_t)FW_LV_TIMER_CREATE;
 
     (void)page; (void)start_data;
     s_root = (void *)(uintptr_t)root;
     if (root == 0u) return -1;
+    s_dirty = 0u;
 
     (void)title_create(s_root, TT_PAGE_TITLE, 0u, 0, 0);
     s_content = content_create(s_root);
@@ -166,31 +248,17 @@ int32_t tt_home_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     set_size(s_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
     align(s_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);
     build_home_content(s_content);
+
+    if (s_timer == 0 && timer_create != 0) {
+        s_timer = timer_create((void *)home_timer_cb, 20u, 0u);
+    }
     return 0;
 }
 
 int32_t tt_home_on_resume(uint32_t page)
 {
-    typedef void (*obj_del_fn)(void *obj);
-    typedef void *(*content_create_fn)(void *root);
-    typedef void (*set_size_fn)(void *obj, int32_t w, int32_t h);
-    typedef void (*align_fn)(void *obj, uint32_t align, int32_t x, int32_t y);
-    obj_del_fn obj_del = (obj_del_fn)(uintptr_t)FW_LVX_OBJECT_DELETE;
-    content_create_fn content_create = (content_create_fn)(uintptr_t)FW_LVX_PAGE_CONTENT_CREATE;
-    set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
-    align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
-
     (void)page;
-    if (s_root == 0) return 0;
-    if (s_content != 0 && obj_del != 0) {
-        obj_del(s_content);
-        s_content = 0;
-    }
-    s_content = content_create(s_root);
-    if (s_content == 0) return 0;
-    set_size(s_content, TT_CONTENT_WIDTH, TT_CONTENT_HEIGHT);
-    align(s_content, TT_ALIGN_TOP_MID, 0, TT_CONTENT_TOP);
-    build_home_content(s_content);
+    rebuild_home();
     return 0;
 }
 
@@ -202,5 +270,6 @@ int32_t tt_home_on_ui_destroy(uint32_t page)
     (void)page;
     s_root = 0;
     s_content = 0;
+    s_dirty = 0u;
     return 0;
 }

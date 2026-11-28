@@ -216,23 +216,19 @@ static void *s_date_w2;
 static uint32_t on_date_confirm(uint32_t event)
 {
     event_get_fn get_code = (event_get_fn)(uintptr_t)FW_LV_EVENT_GET_CODE;
-    tt_schedule *d = tt_ui_draft();
+    uint16_t *py = 0;
+    uint8_t *pm = 0;
+    uint8_t *pd = 0;
     int32_t mo, da;
     uint8_t maxd;
     if (event == 0u || get_code(event) != FW_EVENT_CLICKED) return 0u;
+    (void)tt_ui_date_targets(&py, &pm, &pd);
     mo = read_picker_val(s_date_w1);
     da = read_picker_val(s_date_w2);
-    if (tt_ui_datetime_is_end()) {
-        if (mo >= 1 && mo <= 12) d->end_month = (uint8_t)mo;
-        if (da >= 1 && da <= 31) d->end_day = (uint8_t)da;
-        maxd = days_in_month(d->end_year, d->end_month);
-        if (d->end_day > maxd) d->end_day = maxd;
-    } else {
-        if (mo >= 1 && mo <= 12) d->start_month = (uint8_t)mo;
-        if (da >= 1 && da <= 31) d->start_day = (uint8_t)da;
-        maxd = days_in_month(d->start_year, d->start_month);
-        if (d->start_day > maxd) d->start_day = maxd;
-    }
+    if (mo >= 1 && mo <= 12) *pm = (uint8_t)mo;
+    if (da >= 1 && da <= 31) *pd = (uint8_t)da;
+    maxd = days_in_month(*py, *pm);
+    if (*pd > maxd) *pd = maxd;
     ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
     return 0u;
 }
@@ -252,14 +248,17 @@ int32_t tt_date_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     clear_state_fn clear_state = (clear_state_fn)(uintptr_t)FW_OBJ_CLEAR_STATE;
     void *sroot = (void *)(uintptr_t)root;
     void *content;
-    tt_schedule *d = tt_ui_draft();
-    int is_end = tt_ui_datetime_is_end();
-    int32_t mo = is_end ? (int32_t)d->end_month : (int32_t)d->start_month;
-    int32_t da = is_end ? (int32_t)d->end_day : (int32_t)d->start_day;
+    uint16_t *py = 0;
+    uint8_t *pm = 0;
+    uint8_t *pd = 0;
+    int is_home = tt_ui_date_targets(&py, &pm, &pd);
+    int32_t mo = (int32_t)(*pm);
+    int32_t da = (int32_t)(*pd);
+    const char *title = is_home ? "选择日期" : (tt_ui_datetime_is_end() ? "结束日期" : "开始日期");
 
     (void)page; (void)start_data;
     if (root == 0u) return -1;
-    (void)title_create(sroot, is_end ? "结束日期" : "开始日期", 0u, 0, 0);
+    (void)title_create(sroot, title, 0u, 0, 0);
     content = content_create(sroot);
     if (content == 0) return -1;
     set_size(content, 336, 480);
