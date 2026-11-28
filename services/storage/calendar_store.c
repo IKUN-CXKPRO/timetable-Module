@@ -29,6 +29,7 @@ static void ensure_cal_dir(void)
     typedef int (*mkdir_fn)(const char *, uint32_t);
     const mkdir_fn mk = (mkdir_fn)(uintptr_t)FW_MKDIR;
     if (mk == 0) return;
+    (void)mk("/data", 0755u);
     (void)mk("/data/app", 0755u);
     (void)mk("/data/app/calendar", 0755u);
 }
@@ -41,7 +42,8 @@ int cal_file_size(void)
     int fd;
     int64_t size;
 
-    fd = ((open_fn)(uintptr_t)FW_OPEN)(CAL_DB_PATH, 0);
+    /* NuttX O_RDONLY = 1 */
+    fd = ((open_fn)(uintptr_t)FW_OPEN)(CAL_DB_PATH, 1);
     if (fd < 0) return -1;
     size = ((lseek_fn)(uintptr_t)FW_LSEEK)(fd, 0, 2);
     (void)((close_fn)(uintptr_t)FW_CLOSE)(fd);
@@ -452,11 +454,12 @@ int cal_append(const cal_item *item)
         return -4;
     }
 
-    if (unqlite_kv_store(db, CAL_KEY, -1, s_buf, (unqlite_int64)w.len) == UNQLITE_OK) {
+    if (unqlite_kv_store(db, CAL_KEY, -1, s_buf, (unqlite_int64)w.len) == UNQLITE_OK
+        && unqlite_commit(db) == UNQLITE_OK) {
         rc = 0;
         s_last_error = 0;
     } else {
-        s_last_error = -30;   /* kv_store 失败 */
+        s_last_error = -30;   /* kv_store / commit 失败 */
     }
     unqlite_close(db);
     return rc;

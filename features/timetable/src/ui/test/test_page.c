@@ -12,10 +12,42 @@
 #define ROW_READ_CAL 0xFFFEu   /* 从系统日历库读取，不是普通条目 */
 
 static void *s_root;
+static void *s_cal_tip;
 
 /* 读取结果缓存：页面会重建，结果要跨重建保留 */
 static int s_cal_count = -1;
 static cal_item s_cal_first;
+
+static void format_cal_status(char *line)
+{
+    int at = 0;
+    int sz = cal_file_size();
+    int err = cal_last_error();
+    const char *n = (s_cal_count > 0) ? s_cal_first.title : "";
+    if (s_cal_count < 0) {
+        line[at++] = 'N'; line[at++] = '='; line[at++] = '-'; line[at++] = '1';
+    } else {
+        line[at++] = 'N'; line[at++] = '=';
+        if (s_cal_count >= 10) line[at++] = (char)('0' + (s_cal_count / 10) % 10);
+        line[at++] = (char)('0' + s_cal_count % 10);
+    }
+    line[at++] = ' '; line[at++] = 'S'; line[at++] = '=';
+    if (sz < 0) {
+        line[at++] = 'X';
+    } else if (sz == 0) {
+        line[at++] = '0';
+    } else {
+        char tmp[10];
+        int k = 0;
+        int v = sz;
+        while (v > 0 && k < 9) { tmp[k++] = (char)('0' + v % 10); v /= 10; }
+        while (k > 0) line[at++] = tmp[--k];
+    }
+    line[at++] = ' '; line[at++] = 'E'; line[at++] = (char)('0' + (err < 0 ? 1 : 0));
+    line[at++] = ' ';
+    while (at < 60 && *n != '\0') line[at++] = *n++;
+    line[at] = '\0';
+}
 
 static void on_test_row(uint32_t index)
 {
@@ -29,7 +61,12 @@ static void on_test_row(uint32_t index)
         int n = cal_load(items, 4);
         s_cal_count = n;
         if (n > 0) s_cal_first = items[0];
-        tt_ui_goto(TT_PAGE_TEST);
+        if (s_cal_tip != 0) {
+            char line[64];
+            format_cal_status(line);
+            tt_ui_label_set(s_cal_tip, line);
+            tt_ui_apply_font(s_cal_tip, 18);
+        }
     }
 }
 
@@ -86,38 +123,17 @@ int32_t tt_test_on_create(uint32_t page, uint32_t root, uint32_t start_data)
         prev = row;
     }
 
-    if (s_cal_count >= 0) {
+    {
         char line[64];
-        int at = 0;
-        const char *n = (s_cal_count > 0) ? s_cal_first.title : "\0";
-        int sz = cal_file_size();
-        int err = cal_last_error();
-        line[at++] = 'N';
-        line[at++] = '=';
-        if (s_cal_count < 0) { line[at++] = '-'; line[at++] = '1'; }
-        else line[at++] = (char)('0' + (s_cal_count > 9 ? 9 : s_cal_count));
-        line[at++] = ' ';
-        line[at++] = 'S';
-        line[at++] = '=';
-        if (sz < 0) { line[at++] = 'X'; }
-        else if (sz == 0) { line[at++] = '0'; }
-        else if (sz >= 1000) { line[at++] = (char)('0' + (sz / 1000) % 10); line[at++] = (char)('0' + (sz / 100) % 10); }
-        else { line[at++] = (char)('0' + (sz / 10) % 10); line[at++] = (char)('0' + sz % 10); }
-        line[at++] = ' ';
-        line[at++] = 'E';
-        line[at++] = (char)('0' + (err < 0 ? 1 : 0));
-        line[at++] = ' ';
-        /* 末尾带最近一次写入的错误码，方便真机排错 */
-        line[at++] = 'e';
-        line[at++] = (char)('0' + (cal_last_error() < 0 ? 1 : 0));
-        line[at++] = ' ';
-        while (at < 60 && *n != '\0') line[at++] = *n++;
-        line[at] = '\0';
-        {
-            void *tip = tt_ui_label_cn(content, line, 18);
-            if (tip != 0 && prev != 0) {
-                align_to(tip, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_LABEL_GAP);
-            }
+        if (s_cal_count >= 0) {
+            format_cal_status(line);
+        } else {
+            line[0] = '\0';
+        }
+        s_cal_tip = tt_ui_label_cn(content, line, 18);
+        if (s_cal_tip != 0 && prev != 0) {
+            align_to(s_cal_tip, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_LABEL_GAP);
+            prev = s_cal_tip;
         }
     }
 
@@ -168,5 +184,6 @@ int32_t tt_test_on_ui_destroy(uint32_t page)
 {
     (void)page;
     s_root = 0;
+    s_cal_tip = 0;
     return 0;
 }

@@ -44,12 +44,14 @@ extra_sources = [
 
 # 第三方源码用 freestanding 的最小 libc 头，并关掉它自己的告警
 vendor_sources = ["unqlite.c", "unqlite_port.c"]
+defines = ["UNQLITE_DISABLE_DIRSYNC"]
 
 # UnQLite 是单文件 amalgamation（含整套 Jx9 脚本引擎）。模块只用 KV 接口，
 # 链接期按这些锚点裁剪，190KB -> 约 41KB。
 link_anchors = [
   "unqlite_open",
   "unqlite_close",
+  "unqlite_commit",
   "unqlite_kv_store",
   "unqlite_kv_fetch",
   "unqlite_kv_delete",

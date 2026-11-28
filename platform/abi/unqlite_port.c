@@ -367,7 +367,7 @@ int stat(const char *path, struct stat *st)
     int fd;
     int64_t size;
     if (st == 0) return -1;
-    fd = open(path, 0);
+    fd = open(path, O_RDONLY);
     if (fd < 0) return -1;
     size = lseek(fd, 0, 2);
     close(fd);
@@ -384,9 +384,12 @@ int lstat(const char *path, struct stat *st)
 
 int fstat(int fd, struct stat *st)
 {
+    int64_t cur;
     int64_t size;
     if (st == 0) return -1;
+    cur = lseek(fd, 0, 1);
     size = lseek(fd, 0, 2);
+    if (cur >= 0) (void)lseek(fd, cur, 0);
     memset(st, 0, sizeof *st);
     st->st_mode = 0100644u;
     st->st_size = (size > 0) ? (uint64_t)size : 0u;
@@ -397,7 +400,7 @@ int access(const char *path, int mode)
 {
     int fd;
     (void)mode;
-    fd = open(path, 0);
+    fd = open(path, O_RDONLY);
     if (fd < 0) return -1;
     close(fd);
     return 0;
@@ -515,7 +518,23 @@ int32_t readlink(const char *p, char *b, uint32_t n) { (void)p; (void)b; (void)n
 int rmdir(const char *p) { (void)p; return -1; }
 int utime(const char *p, const struct utimbuf *u) { (void)p; (void)u; return -1; }
 char *realpath(const char *p, char *out) { (void)p; if (out) out[0] = '\0'; return 0; }
-int fcntl(int fd, int cmd, ...) { (void)fd; (void)cmd; return -1; }
+int fcntl(int fd, int cmd, ...)
+{
+    (void)fd;
+    if (cmd == F_GETLK) {
+        va_list ap;
+        struct flock *fl;
+        va_start(ap, cmd);
+        fl = va_arg(ap, struct flock *);
+        va_end(ap);
+        if (fl != 0) fl->l_type = F_UNLCK;
+        return 0;
+    }
+    if (cmd == F_SETLK || cmd == F_SETLKW || cmd == F_GETFD || cmd == F_SETFD) {
+        return 0;
+    }
+    return -1;
+}
 int flock(int fd, int op) { (void)fd; (void)op; return -1; }
 int truncate(const char *p, int64_t l) { (void)p; (void)l; return -1; }
 int statvfs(const char *p, struct statvfs *s) { (void)p; (void)s; return -1; }

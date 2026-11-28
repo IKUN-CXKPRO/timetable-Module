@@ -47,23 +47,8 @@ static void append_time(char *buf, int *at, uint32_t hour, uint32_t minute)
  * 地点/提醒/重复/闹钟在 calendar.db 里的字段号还没证实（真实样本里全是默认值），
  * 这里不猜，先保留在本模块自己的存储里；拿到一条参数非默认的样本后再接。
  */
-/* 探针：证明「保存」回调到底有没有被执行，以及在 UnQLite 前后停在哪。
- * 内容会写成 'S' + 结果字符（'0' 成功，'1'..'9' 是 cal_append 的负返回码）。
- * 完全不经过 UnQLite，用固件 open/write/close 直接落盘。 */
-static void save_probe(const char *text, uint32_t len)
-{
-    typedef int (*open_fn)(const char *, int, ...);
-    typedef int32_t (*write_fn)(int, const void *, uint32_t);
-    typedef int (*close_fn)(int);
-    int fd = ((open_fn)(uintptr_t)FW_OPEN)("/data/timetable/save_probe.txt", 0x0241, 0644);
-    if (fd < 0) return;
-    (void)((write_fn)(uintptr_t)FW_WRITE)(fd, text, len);
-    (void)((close_fn)(uintptr_t)FW_CLOSE)(fd);
-}
-
 static void save_schedule(const tt_schedule *d)
 {
-    char probe[2];
     cal_item it;
     uint32_t i;
 
@@ -85,16 +70,7 @@ static void save_schedule(const tt_schedule *d)
     it.end = cal_at(d->year, d->month, d->day, d->end_hour, d->end_min);
     if (it.end <= it.start) it.end = it.start + 60u;
 
-    probe[0] = 'S';
-    probe[1] = '-';
-    save_probe(probe, 2u);
-
-    {
-        int rc = cal_append(&it);
-        probe[0] = 'S';
-        probe[1] = (rc == 0) ? '0' : (char)('0' + (rc < 0 ? -rc : rc) % 10);
-        save_probe(probe, 2u);
-    }
+    (void)cal_append(&it);
     (void)tt_store_append(d);
 }
 

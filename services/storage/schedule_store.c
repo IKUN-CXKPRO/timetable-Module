@@ -67,6 +67,15 @@ static uint32_t parse_u32(const char *s, int *consumed)
     return value;
 }
 
+static void ensure_store_dir(void)
+{
+    typedef int (*mkdir_fn)(const char *, uint32_t);
+    const mkdir_fn mk = (mkdir_fn)(uintptr_t)FW_MKDIR;
+    if (mk == 0) return;
+    (void)mk("/data", 0755u);
+    (void)mk(TT_DATA_DIR, 0755u);
+}
+
 static uint32_t file_read_all(char *buf, uint32_t cap)
 {
     open_fn open_f = (open_fn)(uintptr_t)FW_OPEN;
@@ -76,7 +85,8 @@ static uint32_t file_read_all(char *buf, uint32_t cap)
     int got;
     uint32_t total = 0;
 
-    fd = open_f(STORE_PATH, 0 /* O_RDONLY */);
+    /* NuttX O_RDONLY = 1 */
+    fd = open_f(STORE_PATH, 1);
     if (fd < 0) return 0;
     while (total + 1 < cap) {
         got = read_f(fd, buf + total, cap - 1 - total);
@@ -96,8 +106,9 @@ static int file_write_all(const char *data, uint32_t len)
     int fd;
     int written;
 
-    /* 2 = O_RDWR, 0x200 = O_CREAT, 0x400 = O_TRUNC（NuttX 取值，与 Chaos 一致） */
-    fd = open_f(STORE_PATH, 2 | 0x200 | 0x400, 0666);
+    ensure_store_dir();
+    /* NuttX: O_WRONLY=2, O_CREAT=4, O_TRUNC=0x20 */
+    fd = open_f(STORE_PATH, 2 | 4 | 0x20, 0666);
     if (fd < 0) return -1;
     written = write_f(fd, data, len);
     (void)close_f(fd);
