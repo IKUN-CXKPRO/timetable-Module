@@ -52,3 +52,8 @@ void __aeabi_memclr(void *dest, uint32_t n)
 {
     __aeabi_memset(dest, n, 0);
 }
+
+void __aeabi_memclr4(void *dest, uint32_t n)
+{
+    __aeabi_memclr(dest, n);
+}

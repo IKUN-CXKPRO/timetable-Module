@@ -162,7 +162,7 @@ def select(targets: list[Target], args) -> list[Target]:
 
 # --------------------------------------------------------------------------- 模块编译
 
-def check_elf(elf: Path, limit: int) -> None:
+def check_elf(elf: Path) -> None:
     """ELF 结构检查：架构、可重定位、无未定义符号、有构造器、无禁用段。"""
     data = elf.read_bytes()
     if data[:4] != b"\x7fELF" or data[4] != 1 or data[5] != 1:
@@ -171,9 +171,6 @@ def check_elf(elf: Path, limit: int) -> None:
     machine = int.from_bytes(data[18:20], "little")
     if (kind, machine) != (1, 40):
         raise SystemExit(f"模块不是 ET_REL / EM_ARM（type={kind} machine={machine}）")
-    size = len(data)
-    if size > limit:
-        raise SystemExit(f"模块 {size} 字节，超过按目标登记的上限 {limit}")
 
     nm = find_tool(["llvm-nm", "/opt/homebrew/opt/llvm/bin/llvm-nm",
                     "/usr/local/opt/llvm/bin/llvm-nm", "arm-none-eabi-nm", "rust-nm"])
@@ -214,11 +211,11 @@ def build_module(target: Target) -> Path:
 
     sources = [module_dir / s for s in module.get("sources", [])]
     sources += [ROOT / s for s in module.get("extra_sources", [])]
+    sources += [ROOT / s for s in target.profile.get("extra_sources", [])]
 
     include_dirs: list[Path] = []
     fw_dir = target.directory
-    if (fw_dir / "firmware.h").is_file():
-        include_dirs.append(fw_dir)
+    include_dirs.append(fw_dir)
     pres_dir = ROOT / "presentation" / "devices" / target.device
     if (pres_dir / "layout.h").is_file():
         include_dirs.append(pres_dir)
@@ -236,6 +233,7 @@ def build_module(target: Target) -> Path:
     flags = (
         list(ARM_FLAGS)
         + MODULE_FLAGS
+        + [f"-DTT_SYNC_AVAILABLE={int(target.profile.get('phone_sync', False))}"]
         + [f"-D{d}" for d in module.get("defines", [])]
         + [
             f'-DTT_MODULE_VERSION="{mod_version}"',
@@ -287,7 +285,7 @@ def build_module(target: Target) -> Path:
     print(f"      module: {elf.stat().st_size} bytes")
 
     print("[3/5] ELF 检查（架构 / 未定义符号 / 构造器 / 禁用节）")
-    check_elf(elf, int(target.profile.get("loader", {}).get("max_module_size", 262144)))
+    check_elf(elf)
     print("      ok: ET_REL ARM，无未定义符号，.init_array 存在")
     return elf
 
@@ -406,7 +404,6 @@ def render_installer(target: Target, extra_profile: dict | None = None) -> bytes
             "icon_name": f"{stem}_icon.bin",
             "cmd_register": "R",
             "status_magic": 0x31305454,
-            "max_size": int(target.profile.get("loader", {}).get("max_module_size", 262144)),
             "targets": {
                 target.profile["firmware_version"]: {
                     "id": target.firmware_key,

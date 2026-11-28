@@ -32,6 +32,7 @@ sources = [
 
 # 页面实现属于 presentation 层，按功能目录放置，由模块统一编译。
 extra_sources = [
+  "features/phone_sync/sync.c",
   "features/timetable/src/ui/ui.c",
   "features/timetable/src/ui/home/home_page.c",
   "features/timetable/src/ui/home/course_detail_page.c",
@@ -64,6 +65,8 @@ link_anchors = [
 ]
 
 include_dirs = [
+  "features/phone_sync",
+  "features/phone_sync/protocol",
   "include",                          # timetable.h
   "features/timetable/src/ui",        # ui.h
   "features/timetable/src/ui/keyboard",  # pinyin_data.h

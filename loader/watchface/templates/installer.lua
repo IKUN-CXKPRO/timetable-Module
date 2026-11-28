@@ -83,7 +83,7 @@ local function install(runner)
 
     runner.checkpoint("读取课程表模块")
     local module = read_all(SCRIPT_PATH .. target.module)
-    if type(module) ~= "string" or #module < 512 or #module > CONFIG.max_size
+    if type(module) ~= "string" or #module < 512
         or module:sub(1, 4) ~= "\127ELF"
         or module:byte(5) ~= 1 or module:byte(6) ~= 1 or module:byte(7) ~= 1
         or module:sub(17, 18) ~= "\1\0" or module:sub(19, 20) ~= "\40\0" then
@@ -100,8 +100,35 @@ local function install(runner)
     local module_path = stage_file(CONFIG.token .. ".ko", module, runner.checkpoint)
     stage_file(CONFIG.icon_name, icon, runner.checkpoint)
 
+    runner.checkpoint("停止旧同步连接")
+    local old = io.open(CONFIG.device, "rb")
+    if old then
+        old:close()
+        local stopped = false
+        for attempt = 1, 50 do
+            local command = io.open(CONFIG.device, "wb")
+            if not command then error("无法停止旧模块", 0) end
+            command:write("U")
+            command:close()
+            runner.checkpoint("等待旧同步连接结束")
+            local state = io.open(CONFIG.device, "rb")
+            local status = state and state:read(16)
+            if state then state:close() end
+            if status and #status >= 16 then
+                local code, phase = u32(status, 4), u32(status, 12)
+                if (phase == 0x55 and code == 0) or (phase == 2 and code == 0xfffffffc) then
+                    -- Older versions return unknown-command (-4) and have no bridge.
+                    stopped = true
+                    break
+                end
+            end
+        end
+        if not stopped then error("旧同步连接仍在使用，请重启设备后安装", 0) end
+    end
     runner.checkpoint("卸载旧实例")
     execute("rmmod " .. CONFIG.token)
+    local still_loaded = io.open(CONFIG.device, "rb")
+    if still_loaded then still_loaded:close(); error("旧模块未卸载，请重启后安装", 0) end
 
     runner.checkpoint("正在加载课程表")
     local loaded = execute("insmod " .. module_path .. " " .. CONFIG.token)

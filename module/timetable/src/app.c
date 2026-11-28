@@ -16,6 +16,7 @@
 #include "firmware.h"
 #include "timetable.h"
 #include "ui.h"
+#include "sync.h"
 
 typedef void *(*fw_lookup_fn)(uint32_t app_id);
 typedef int32_t (*fw_install_fn)(const void *meta, const uint32_t *pages, uint32_t count);
@@ -158,6 +159,7 @@ int32_t tt_register_app(void)
 
     if (s_app_id != 0u) {
         /* 已注册：重复写命令时只刷新桌面图标，避免重复登记 */
+        tt_sync_start();
         tt_status_mark_app(s_app_id);
         tt_status_set(0, 40u);
         (void)launcher_add(s_app_id);
@@ -188,6 +190,7 @@ int32_t tt_register_app(void)
     }
 
     s_app_id = app_id;
+    tt_sync_start();
     tt_status_mark_app(app_id);
 
     tt_status_set(3, 14u);

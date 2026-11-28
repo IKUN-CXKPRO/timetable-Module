@@ -31,6 +31,7 @@ typedef struct {
 } tt_status;
 
 /* 命令字节（写 /dev/timetable 的第一个字节） */
+#define TT_CMD_PREPARE_UNLOAD 0x55u /* U: wait for sync owner/BT teardown. */
 #define TT_CMD_PING 0x01u    /* 只回报状态，不做动作 */
 #define TT_CMD_REGISTER 0x52u /* 注册原生应用并加入桌面 */
 
