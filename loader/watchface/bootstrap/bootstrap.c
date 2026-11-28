@@ -196,8 +196,17 @@ int bootstrap_main(volatile int32_t *mailbox) {
     struct work *w = 0;
     mailbox[0] = rc;
     __asm__ volatile("mrs %0, control\nmrs %1, ipsr" : "=r"(control), "=r"(ipsr));
-    if ((control & 1u) || ipsr || REG32(FW_MPU_TYPE) != FW_MPU_TYPE_EXPECTED ||
-        REG32(FW_MAIR0) != FW_MAIR0_EXPECTED) { rc = -302; goto done; }
+    uint32_t mpu_ctrl = REG32(FW_MPU_TYPE);
+    uint32_t mair0 = REG32(FW_MAIR0);
+    if ((control & 1u) || ipsr || mpu_ctrl != FW_MPU_TYPE_EXPECTED ||
+        mair0 != FW_MAIR0_EXPECTED) {
+        mailbox[1] = (int32_t)control;
+        mailbox[2] = (int32_t)ipsr;
+        mailbox[3] = (int32_t)mpu_ctrl;
+        mailbox[4] = (int32_t)mair0;
+        rc = -302;
+        goto done;
+    }
     if (!identity((const char *)FW_VERSION_ADDR, FW_EXPECTED_VERSION) ||
         !identity((const char *)FW_BUILD_ADDR, FW_EXPECTED_BUILD)) { rc = -201; goto done; }
     fd = ((open_fn)(uintptr_t)FW_OPEN)(TT_DEV_PATH, 1);

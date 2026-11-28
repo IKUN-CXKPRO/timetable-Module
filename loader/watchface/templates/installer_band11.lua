@@ -231,6 +231,10 @@ local native_loader = (function()
                 (code - profile.mem_code_alias_delta) | 1, CONFIG.data_dir))
             local result = word(mailbox)
             if result >= 0x80000000 then result = result - 0x100000000 end
+            if result == -302 then
+                error(string.format("加载器返回错误 -302\nctl=%08x ipsr=%08x\nmpu=%08x mair=%08x",
+                    word(mailbox + 4), word(mailbox + 8), word(mailbox + 12), word(mailbox + 16)), 0)
+            end
             check(result == 0, "加载器返回错误 " .. result)
             check(ok == true or ok == 0, "NSH exec 未完成")
         end
