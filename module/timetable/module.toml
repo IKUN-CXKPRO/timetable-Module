@@ -12,6 +12,11 @@ version_code = 1
 lifecycle = "removable"          # 可由 Supervisor 卸载
 language = "c"
 
+# 表盘容器身份（安装器以表盘形式分发）。
+# watchface_id 必须是 12 位十进制、首位非 0，且不得占用官方商店前缀 1209。
+watchface_id = "979820261128"
+watchface_name = "课程表安装器 10Pro 3.101.043"
+
 sources = [
   "src/timetable.c",
 ]

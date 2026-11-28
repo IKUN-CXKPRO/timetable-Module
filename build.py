@@ -35,6 +35,10 @@ BUILD = ROOT / "build"
 DIST = ROOT / "dist"
 CARGO_TARGET = BUILD / "tools" / "cargo"
 
+# 表盘容器打包器（取自 Chaos-Module tools/p67_pack.py）
+sys.path.insert(0, str(ROOT / "toolchain" / "packaging"))
+import watchface_container as container_module  # noqa: E402
+
 ARM_FLAGS = [
     "--target=arm-none-eabi",
     "-mcpu=cortex-m33",
@@ -123,6 +127,11 @@ class Target:
     @property
     def supervisor(self) -> dict:
         return self.profile.get("supervisor", {})
+
+    @property
+    def display(self) -> dict:
+        path = ROOT / "devices" / self.device / "display.toml"
+        return tomllib.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
 def load_module() -> dict:
@@ -461,8 +470,10 @@ def package_target(target: Target, module_elf: Path, supervisor: Path, icon: Pat
     installer = target.out / "installer"
     if installer.exists():
         shutil.rmtree(installer)
-    installer.mkdir(parents=True)
+    lua_dir = installer / "_lua" / target.canopus_id
+    lua_dir.mkdir(parents=True)
 
+    # 容器内资源与 main.lua 同目录：运行时的 SCRIPT_PATH 就是这个 _lua/<target>/ 目录。
     resources = {
         "main.lua": render_installer(target, icon, supervisor),
         f"canopus_supervisor-{target.target_id}.bin": supervisor.read_bytes(),
@@ -472,23 +483,53 @@ def package_target(target: Target, module_elf: Path, supervisor: Path, icon: Pat
         "manager_icon.bin": (ROOT / "loader" / "watchface" / "assets" / "manager_icon.bin").read_bytes(),
     }
     for name, data in resources.items():
-        (installer / name).write_bytes(data)
+        (lua_dir / name).write_bytes(data)
+
+    # 生成物先过 Lua 语法检查，避免容器打好了才在设备上文本解析失败。
+    luac = find_tool(["luac", "/opt/homebrew/bin/luac"])
+    if luac:
+        run([luac, "-p", str(lua_dir / "main.lua")], "校验安装器 Lua 语法")
+    else:
+        print("  ! 未找到 luac：跳过安装器 Lua 语法检查")
+
+    print("      生成表盘预览块")
+    preview = target.out / "preview.block"
+    width = int(target.display.get("width", 336))
+    height = int(target.display.get("height", 480))
+    run([sys.executable, str(ROOT / "toolchain" / "packaging" / "make_preview.py"), str(preview),
+         "--width", str(width), "--height", str(height)], "生成预览块")
+
+    spec = {
+        "id": module["watchface_id"],
+        "name": module["watchface_name"],
+        "style_name": module["display_name"],
+        "version": module["version"],
+        "preview": str(preview),
+        "preview_size": (width, height),
+        "entry_index": 0,
+        "files": [
+            {"name": f"_lua/{target.canopus_id}/{name}", "path": str(lua_dir / name)}
+            for name in resources
+        ],
+    }
+    spec_path = target.out / "container-spec.json"
+    spec_path.write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
 
     target.dist.mkdir(parents=True, exist_ok=True)
     for stale in target.dist.iterdir():
         if stale.is_file():
             stale.unlink()
+    container = target.dist / f"{stem}-installer.bin"
+    info = container_module.build(spec, container)
+    problems = container_module.verify(container, spec)
+    if problems:
+        raise SystemExit("表盘容器回读校验失败：" + "；".join(problems))
+    print(f"      容器：{container.name} v{module['version']} id={module['watchface_id']} "
+          f"({info['size']} bytes, {len(resources)} 个资源)")
+
     (target.dist / f"{stem}.elf").write_bytes(module_elf.read_bytes())
     (target.dist / f"{stem}.ko").write_bytes(module_elf.read_bytes())
     (target.dist / "canopus_supervisor.elf").write_bytes(supervisor.read_bytes())
-
-    archive = target.dist / f"{stem}-installer.zip"
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
-        for name, data in resources.items():
-            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
-            info.external_attr = 0o644 << 16
-            info.compress_type = zipfile.ZIP_DEFLATED
-            bundle.writestr(info, data)
 
     manifest = {
         "target_id": target.target_id,
@@ -499,19 +540,22 @@ def package_target(target: Target, module_elf: Path, supervisor: Path, icon: Pat
         "module_id": stem,
         "module_version": module["version"],
         "version_code": module["version_code"],
+        "watchface_id": module["watchface_id"],
+        "container": {"file": container.name, "size": info["size"],
+                      "version_word": container_module.version_word(module["version"])},
         "artifacts": {
             path.name: {"size": path.stat().st_size, "sha256": sha256_file(path)}
             for path in sorted(target.dist.iterdir()) if path.is_file()
         },
         "installer_resources": {
-            name: {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+            f"_lua/{target.canopus_id}/{name}": {
+                "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
             for name, data in resources.items()
         },
         "device_status": "NOT_PROBED",
     }
     (target.dist / "build-info.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"      安装包：{archive} ({archive.stat().st_size} bytes, {len(resources)} 个资源)")
 
 
 # --------------------------------------------------------------------------- 主流程
