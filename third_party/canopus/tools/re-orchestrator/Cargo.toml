@@ -1,0 +1,20 @@
+[package]
+name = "canopus-re"
+description = "RE orchestrator — task/evidence store, read-only IDA MCP adapter, evidence workflows (Phase 9)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+canopus-core.workspace = true
+canopus-package.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,19 @@
+[package]
+name = "canopus-elf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Canopus module ELF verifier: zero-import, relocation and firmware-address checks"
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+canopus-core.workspace = true
+object.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
