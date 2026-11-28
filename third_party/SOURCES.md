@@ -65,3 +65,11 @@ Chaos 与 Canopus 均为 AGPL-3.0-only。本项目沿用 AGPL-3.0-only（见根�
 也不导出 `lv_freetype_font_create`。因此模块在运行期用 `style_get_text_font`
 （`0x0C4BF87C`，Chaos 在 043 真机验证过）从系统样式表里按行高挑一个中文字体，
 再用 `lv_obj_set_style_text_font`（`0x0C588E79`）套到自己的标签上。
+
+## TimetableConnect（从 ChaosConnect 提取）
+
+- 来源：Chaos-Module `supervisor/bridge/{chaos_connect.*,chaos_files.c,chaos_io.*,bridge.c}`，AGPL-3.0-only。
+- 位置：`features/phone_sync/protocol/`、`platform/backends/chaos_connect/`、`firmwares/10pro-3.101.043/sync_abi.h`。
+- 复用 CCN1 帧/CRC、WearPacket 封装、文件事务、心跳租约、认证小米载波与双 owner 队列。
+- 改动：独立 TimetableConnect namespace；插件连接与权限默认开放；剔除 Android SPP、NSH、Chaos 设置与资源包安装；课程表提交通知；按目标编译及卸载清理。
+- 原始研究资料保持不变，许可证见 `LICENSES/AGPL-3.0-only.txt`。
