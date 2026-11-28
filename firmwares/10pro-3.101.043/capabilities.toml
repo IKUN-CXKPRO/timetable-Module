@@ -1,6 +1,6 @@
 # 10pro-3.101.043 固件能力声明
 #
-# 这里只记录“该固件能做什么”，不记录地址。地址永远在 canopus/ 的 symbol 与生成绑定里。
+# 这里只记录“该固件能做什么”，不记录地址。地址永远在 platform/abi/firmware.h。
 # 平台后端按此表决定是否注册某个平台模块，业务代码不直接判断固件版本。
 
 schema = 1
@@ -18,13 +18,10 @@ launcher_entry = true
 ui_dispatch = true
 app_unregister_reboot_required = true
 
-[system]
-char_device_register = true
-control_abi = true
-identity_guard = true
-
-[clock]
-gettime = true
+[driver]
+# register_driver 可建字符设备：这是把 Lua 动作搬到 UI 线程的唯一上行通道
+register = true
+char_device = true
 
 [not_yet]
 # 课程表后续功能依赖、但当前固件资料尚未落实的能力。

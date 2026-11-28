@@ -1,0 +1,139 @@
+/*
+ * app.c — 原生应用注册
+ *
+ * 固件登记流程（取自 Chaos 对 app_install / app_lookup 的逐字段分析）：
+ *   1. app_lookup(id) == 0  说明该 app_id 空闲
+ *   2. 填页面描述符（116B/页）与应用描述符（64B）
+ *   3. app_install(meta, pages, count)
+ *   4. app_lookup(id) != 0  证明登记生效
+ *   5. app_launcher_add(id) 把图标放到桌面
+ *
+ * 全程在 /dev/timetable 的 write 回调里执行 —— 该回调由 Lua 触发，落在 UI 线程，
+ * 与固件自己的 app_install 同线程。构造函数（insmod 上下文）里不做这些事。
+ */
+#include <stdint.h>
+
+#include "firmware.h"
+#include "home_page.h"
+#include "timetable.h"
+
+typedef void *(*fw_lookup_fn)(uint32_t app_id);
+typedef int32_t (*fw_install_fn)(const void *meta, const uint32_t *pages, uint32_t count);
+typedef void *(*fw_launcher_add_fn)(uint32_t app_id);
+
+/* 描述符必须常驻：固件在页面生命周期里反复回传同一个页面描述符指针。 */
+static uint8_t s_page[FW_PAGE_SIZE] __attribute__((aligned(4)));
+static uint8_t s_meta[FW_APP_META_SIZE] __attribute__((aligned(4)));
+static uint32_t s_app_id;
+
+static const char s_pkg_name[] = TT_PKG_NAME;
+static const char s_icon_path[] = TT_ICON_PATH;
+static const char s_page_name[] = "timetable_home";
+
+/* 候选 app_id：逐个用 app_lookup 探空，第一个空的就用。
+ * 0xC8 已被 Chaos 占用，从 0xC9 起找。 */
+static const uint32_t s_id_pool[] = {
+    UINT32_C(0xC9), UINT32_C(0xCA), UINT32_C(0xCB), UINT32_C(0xCC),
+    UINT32_C(0xCD), UINT32_C(0xCE), UINT32_C(0xCF), UINT32_C(0xD0),
+};
+
+/* 固件通过应用描述符 +0x1C 调它取显示名。返回值必须常驻。 */
+static const char *tt_display_name(void)
+{
+    return TT_APP_NAME;
+}
+
+uint32_t tt_registered_app_id(void)
+{
+    return s_app_id;
+}
+
+static void zero(void *base, uint32_t size)
+{
+    uint8_t *p = (uint8_t *)base;
+    uint32_t i;
+    for (i = 0; i < size; i++) {
+        p[i] = 0;
+    }
+}
+
+static void build_page(uint32_t app_id)
+{
+    zero(s_page, FW_PAGE_SIZE);
+    fw_put32(s_page, FW_PAGE_OFF_NAME, (uint32_t)(uintptr_t)s_page_name);
+    /* +0x14 = app_id << 16 | page_index */
+    fw_put32(s_page, FW_PAGE_OFF_ID, (app_id << 16) | 0u);
+    fw_put32(s_page, FW_PAGE_OFF_ON_SIGNAL, (uint32_t)(uintptr_t)tt_home_on_signal);
+    fw_put32(s_page, FW_PAGE_OFF_ON_CREATE, (uint32_t)(uintptr_t)tt_home_on_create);
+    fw_put32(s_page, FW_PAGE_OFF_ON_RESUME, (uint32_t)(uintptr_t)tt_home_on_resume);
+    fw_put32(s_page, FW_PAGE_OFF_ON_PAUSE, (uint32_t)(uintptr_t)tt_home_on_pause);
+    fw_put32(s_page, FW_PAGE_OFF_ON_DESTROY, (uint32_t)(uintptr_t)tt_home_on_destroy);
+    fw_put32(s_page, FW_PAGE_OFF_ON_UI_DESTROY, (uint32_t)(uintptr_t)tt_home_on_ui_destroy);
+}
+
+static void build_meta(uint32_t app_id)
+{
+    zero(s_meta, FW_APP_META_SIZE);
+    fw_put32(s_meta, FW_APP_OFF_PKG, (uint32_t)(uintptr_t)s_pkg_name);
+    fw_put32(s_meta, FW_APP_OFF_ICON, (uint32_t)(uintptr_t)s_icon_path);
+    fw_put16(s_meta, FW_APP_OFF_ID, (uint16_t)app_id);
+    /* +0x1C 是函数指针，不能放字符串指针：固件会 blx 它 */
+    fw_put32(s_meta, FW_APP_OFF_NAME_CB, (uint32_t)(uintptr_t)tt_display_name);
+}
+
+static uint32_t pick_free_id(fw_lookup_fn lookup)
+{
+    uint32_t i;
+    for (i = 0; i < sizeof(s_id_pool) / sizeof(s_id_pool[0]); i++) {
+        if (lookup(s_id_pool[i]) == 0) {
+            return s_id_pool[i];
+        }
+    }
+    return 0;
+}
+
+int32_t tt_register_app(void)
+{
+    fw_lookup_fn lookup = (fw_lookup_fn)(uintptr_t)FW_APP_LOOKUP;
+    fw_install_fn install = (fw_install_fn)(uintptr_t)FW_APP_INSTALL;
+    fw_launcher_add_fn launcher_add = (fw_launcher_add_fn)(uintptr_t)FW_APP_LAUNCHER_ADD;
+    uint32_t pages[1];
+    uint32_t app_id;
+
+    if (s_app_id != 0u) {
+        /* 已注册：重复写命令时只刷新桌面图标，避免重复登记 */
+        tt_status_mark_app(s_app_id);
+        tt_status_set(0, 40u);
+        (void)launcher_add(s_app_id);
+        return 0;
+    }
+
+    tt_status_set(1, 10u);
+    app_id = pick_free_id(lookup);
+    if (app_id == 0u) {
+        tt_status_set(-2, 11u); /* 候选 id 全被占 */
+        return -2;
+    }
+
+    build_page(app_id);
+    build_meta(app_id);
+
+    pages[0] = (uint32_t)(uintptr_t)s_page;
+
+    tt_status_set(2, 12u);
+    (void)install(s_meta, pages, 1u);
+
+    /* 用 lookup 验证是否真的进了注册表，而不是相信 install 的返回值 */
+    if (lookup(app_id) == 0) {
+        tt_status_set(-3, 13u);
+        return -3;
+    }
+
+    s_app_id = app_id;
+    tt_status_mark_app(app_id);
+
+    tt_status_set(3, 14u);
+    (void)launcher_add(app_id);
+    tt_status_set(0, 15u);
+    return 0;
+}

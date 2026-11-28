@@ -1,0 +1,101 @@
+/*
+ * firmware.h — Xiaomi Smart Band 10 Pro / 3.101.043（p67tc）固件 ABI 与地址表
+ *
+ * 地址来源：Chaos-Module 已审计符号包 `symbol/10p-3.101.043/firmware.h`。
+ * 全部条目与 Canopus 目标包 `generated/canopus_veneer.h` 交叉核对一致（两套独立
+ * 参考实现给出同一地址），因此这里不再重复逆向。
+ *
+ * 结构体偏移来源：
+ *   - file_operations：Canopus 目标包 types/file_operations.json（48B，逐槽取证）
+ *   - 页面描述符 / 应用描述符：Chaos supervisor/src/ipc.rs 的 build_structures()
+ *     与 app_lookup / app_install 的逐字段分析
+ *
+ * 换固件 = 换本文件，业务代码与页面代码不动。
+ */
+#ifndef TIMETABLE_FIRMWARE_H
+#define TIMETABLE_FIRMWARE_H
+
+#include <stdint.h>
+
+#define FW_ID "10p-3.101.043"
+#define FW_VERSION "3.101.043"
+#define FW_AP_SHA256 "519307675665e4866d722a8119a98589c397b614ac3294cb87bfc86de45756ec"
+
+/* ---- 应用注册 / 桌面 ---- */
+#define FW_APP_INSTALL UINT32_C(0x0CA6A30D)         /* int(app_meta*, page_desc**, count) */
+#define FW_APP_LAUNCHER_ADD UINT32_C(0x0C513A45)    /* void*(app_id) —— 加入/刷新桌面图标 */
+#define FW_APP_LAUNCHER_DEL UINT32_C(0x0C513B2D)    /* 摘掉桌面图标（不动注册表） */
+#define FW_APP_LOOKUP UINT32_C(0x0CA69935)          /* void*(app_id) —— 0 表示该 id 空闲 */
+
+/* ---- 设备节点 ---- */
+#define FW_REGISTER_DRIVER UINT32_C(0x0C1AFF61)     /* u32(path, fops, mode, priv) */
+#define FW_UNREGISTER_DRIVER UINT32_C(0x0C1B002D)
+
+/* ---- 页面 / LVGL(lvx) ---- */
+#define FW_LVX_PAGE_TITLE_CREATE UINT32_C(0x0C4CA6C5)
+#define FW_LVX_PAGE_CONTENT_CREATE UINT32_C(0x0CA67245)
+#define FW_LVX_LIST_ROW_CREATE UINT32_C(0x0C54CA3D)
+#define FW_LVX_LIST_ROW_TRAILING UINT32_C(0x0C4C8C61)
+#define FW_LVX_LABEL_CREATE UINT32_C(0x0C588F31)
+#define FW_LVX_LABEL_SET_TEXT UINT32_C(0x0C589491)
+#define FW_LVX_OBJECT_SET_SIZE UINT32_C(0x0C588629)
+#define FW_LVX_OBJECT_ALIGN UINT32_C(0x0C589189)
+#define FW_LV_OBJ_ALIGN_TO UINT32_C(0x0C588EF1)
+#define FW_PAGE_GOTO UINT32_C(0x0CA6C359)
+#define FW_PAGE_FINISH UINT32_C(0x0CA6B9E9)
+
+/* ---- 文件 IO（脚本侧装载用） ---- */
+#define FW_OPEN UINT32_C(0x0C1D0A29)
+#define FW_CLOSE UINT32_C(0x0C1B9D81)
+#define FW_WRITE UINT32_C(0x0C1D2641)
+#define FW_READ UINT32_C(0x0C1D129D)
+
+/* ======================================================================== */
+/* file_operations：48B，前 6 槽为 open/close/read/write/lseek/ioctl          */
+/* ======================================================================== */
+struct fw_file_operations {
+    void *open;
+    void *close;
+    void *read;
+    void *write;
+    void *lseek;
+    void *ioctl;
+    uint32_t reserved[6];
+};
+
+/* ======================================================================== */
+/* 页面描述符：116B                                                          */
+/* 固件在 on_create(page_desc, root, start_data) 里把本页描述符传回。          */
+/* +0x14 打包 (app_id << 16 | page_index)，注册时写入。                       */
+/* ======================================================================== */
+#define FW_PAGE_SIZE 116
+#define FW_PAGE_OFF_NAME UINT32_C(0x10)
+#define FW_PAGE_OFF_ID UINT32_C(0x14)
+#define FW_PAGE_OFF_ON_SIGNAL UINT32_C(0x34)
+#define FW_PAGE_OFF_ON_CREATE UINT32_C(0x4C)
+#define FW_PAGE_OFF_ON_RESUME UINT32_C(0x50)
+#define FW_PAGE_OFF_ON_PAUSE UINT32_C(0x58)
+#define FW_PAGE_OFF_ON_DESTROY UINT32_C(0x5C)
+#define FW_PAGE_OFF_ON_UI_DESTROY UINT32_C(0x60)
+
+/* ======================================================================== */
+/* 应用描述符：64B（固件 app_install 的第一个参数）                            */
+/* ======================================================================== */
+#define FW_APP_META_SIZE 64
+#define FW_APP_OFF_PKG UINT32_C(0x08)       /* 包名 */
+#define FW_APP_OFF_ICON UINT32_C(0x0C)      /* 图标路径（LVGL 图片 bin） */
+#define FW_APP_OFF_ID UINT32_C(0x10)        /* u16 app_id（低 16 位） */
+#define FW_APP_OFF_NAME_CB UINT32_C(0x1C)   /* const char*(void) 显示名回调 */
+
+/* ---- 读写结构体字段的小工具（严格按偏移写，禁止改成结构体强转） ---- */
+static inline void fw_put32(void *base, uint32_t offset, uint32_t value)
+{
+    *(volatile uint32_t *)((uint8_t *)base + offset) = value;
+}
+
+static inline void fw_put16(void *base, uint32_t offset, uint16_t value)
+{
+    *(volatile uint16_t *)((uint8_t *)base + offset) = value;
+}
+
+#endif /* TIMETABLE_FIRMWARE_H */

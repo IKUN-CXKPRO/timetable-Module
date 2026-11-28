@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""产物自检：只做当前阶段真正有用的检查，不做形式化验证体系。
+"""产物自检：只做当前阶段真正有用的检查。
 
     python3 verification/check_artifacts.py                 # 检查全部已构建目标
     python3 verification/check_artifacts.py 10pro-3.101.043
 
 检查项：
   1. 模块 ELF 是 ELF32 little-endian ARM 可重定位对象（ET_REL / EM_ARM）
-  2. Supervisor ELF 同格式，且不超过该目标的体积预算
-  3. CMI2 回执与 ELF 长度、SHA-256、模块 ID、目标 ID、固件 SHA-256 全部匹配
-  4. 安装包资源齐全，且内嵌的 ELF 与 dist/ 中的一致（防止旧产物混入）
-  5. 安装器 main.lua 引用的目标固件与 profile 一致
+  2. 无未定义符号（modlib 不会替模块解析导入）；存在 .init_array（构造器入口）
+  3. 无加载器不支持的节（.got / .tdata / .eh_frame 等）
+  4. 表盘容器魔数、版本字、12 位表盘 ID、预览尺寸
+  5. 容器资源齐全，全部位于 _lua/<firmware_key>/ 下，内嵌 ELF 与 dist 一致
+  6. 安装器 main.lua 引用的固件版本与 profile 一致
 """
 from __future__ import annotations
 
@@ -23,9 +24,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 
-# 表盘容器解析器（打包器同源）
 sys.path.insert(0, str(ROOT / "toolchain" / "packaging"))
 import watchface_container as container_module  # noqa: E402
+
+FORBIDDEN_SECTIONS = (b".got\0", b".got.plt\0", b".tdata\0", b".tbss\0",
+                      b".eh_frame\0", b".eh_frame_hdr\0")
 
 failures: list[str] = []
 checks = 0
@@ -47,89 +50,68 @@ def elf_header(data: bytes) -> tuple[int, int]:
     return struct.unpack_from("<HH", data, 16)
 
 
-def load_profile(target_id: str) -> dict:
-    path = ROOT / "firmwares" / target_id / "profile.toml"
-    return tomllib.loads(path.read_text(encoding="utf-8"))
-
-
 def check_target(target_id: str) -> None:
     print(f"\n== {target_id} ==")
-    profile = load_profile(target_id)
+    profile = tomllib.loads((ROOT / "firmwares" / target_id / "profile.toml").read_text(encoding="utf-8"))
+    module_manifest = tomllib.loads(
+        next((ROOT / "module").glob("*/module.toml")).read_text(encoding="utf-8"))
+    stem = module_manifest["module_id"]
+    firmware_key = profile["firmware_key"]
+
     out = DIST / target_id
     if not out.is_dir():
         check(False, f"{target_id} dist 目录存在")
         return
-    module_manifest = tomllib.loads(
-        next((ROOT / "module").glob("*/module.toml")).read_text(encoding="utf-8"))
-    stem = module_manifest["module_id"]
 
     module_elf = (out / f"{stem}.elf").read_bytes()
     kind, machine = elf_header(module_elf)
     check((kind, machine) == (1, 40), "模块 ELF 为 ELF32 ET_REL / EM_ARM",
           f"type={kind} machine={machine}")
-
-    supervisor = (out / "canopus_supervisor.elf").read_bytes()
-    kind, machine = elf_header(supervisor)
-    check((kind, machine) == (1, 40), "Supervisor ELF 为 ELF32 ET_REL / EM_ARM",
-          f"type={kind} machine={machine}")
-    budget = int(profile.get("supervisor", {}).get("max_size", 0) or 0)
-    check(not budget or len(supervisor) <= budget, "Supervisor 未超体积预算",
-          f"{len(supervisor)} > {budget}")
+    check((out / f"{stem}.ko").read_bytes() == module_elf, ".ko 与 .elf 内容一致")
+    check(b".init_array\0" in module_elf, "模块含 .init_array（modlib 构造器入口）")
+    check(not any(name in module_elf for name in FORBIDDEN_SECTIONS),
+          "无加载器不支持的节（.got/.tdata/.eh_frame）")
 
     container = out / f"{stem}-installer.bin"
-    packed_bytes = container.read_bytes()
-    info_container = container_module.inspect(container)
-    check(packed_bytes[:4] == b"\x5a\xa5\x34\x12", "表盘容器魔数为 5A A5 34 12")
-    check(info_container["magic"] == container_module.MAGIC, "容器主头魔数正确")
-    check(info_container["version"] == container_module.version_word(module_manifest["version"]),
-          "容器版本号与模块版本一致", f"{info_container['version']:#x}")
-    check(info_container["id"] == module_manifest["watchface_id"]
-          and len(info_container["id"]) == 12 and info_container["id"].isdigit()
-          and not info_container["id"].startswith("1209"),
-          "表盘 ID 为 12 位自建 ID", info_container["id"])
-    display = tomllib.loads((ROOT / "devices" / profile["device"] / "display.toml").read_text(encoding="utf-8"))
-    check(tuple(info_container["preview"]) == (display["width"], display["height"]),
-          "预览块尺寸与机型一致", str(info_container["preview"]))
+    raw = container.read_bytes()
+    info = container_module.inspect(container)
+    check(raw[:4] == b"\x5a\xa5\x34\x12", "表盘容器魔数为 5A A5 34 12")
+    check(info["magic"] == container_module.MAGIC, "容器主头魔数正确")
+    check(info["version"] == container_module.version_word(module_manifest["version"]),
+          "容器版本号与模块版本一致", f"{info['version']:#x}")
+    check(info["id"] == module_manifest["watchface_id"] and len(info["id"]) == 12
+          and info["id"].isdigit() and not info["id"].startswith("1209"),
+          "表盘 ID 为 12 位自建 ID", info["id"])
+    display = tomllib.loads(
+        (ROOT / "devices" / profile["device"] / "display.toml").read_text(encoding="utf-8"))
+    check(tuple(info["preview"]) == (display["width"], display["height"]),
+          "预览块尺寸与机型一致", str(info["preview"]))
 
-    prefix = f"_lua/{profile['canopus_target_id']}/"
-    packed = {item["name"]: item for item in info_container["files"]}
-    expected = {
-        prefix + "main.lua",
-        prefix + f"canopus_supervisor-{target_id}.bin",
-        prefix + f"{stem}-{profile['canopus_target_id']}.bin",
-        prefix + f"{stem}-{profile['canopus_target_id']}.cmi.bin",
-        prefix + f"{stem}_icon.bin",
-        prefix + "manager_icon.bin",
-    }
+    prefix = f"_lua/{firmware_key}/"
+    packed = {item["name"]: item for item in info["files"]}
+    expected = {prefix + "main.lua", prefix + f"{stem}-{firmware_key}.bin",
+                prefix + f"{stem}_icon.bin"}
     check(expected <= set(packed), "容器资源齐全", str(sorted(expected - set(packed))))
-    check(all(name.startswith(prefix) for name in packed), "全部资源位于 _lua/<target>/ 目录")
+    check(all(name.startswith(prefix) for name in packed), "全部资源位于 _lua/<fw>/ 目录")
 
-    # 从容器里把资源原样取回，做字节级比对。
-    raw = packed_bytes
-    offsets = {item["name"]: item["offset"] for item in info_container["files"]}
-    payload = {name: container_module.read_block(raw, offsets[name])["data"]
-               for name in expected if name in offsets}
-    packed_elf = payload[prefix + f"{stem}-{profile['canopus_target_id']}.bin"]
-    check(packed_elf == module_elf, "容器内嵌 ELF 与 dist 一致")
-    check(payload[prefix + f"canopus_supervisor-{target_id}.bin"] == supervisor,
-          "容器内嵌 Supervisor 与 dist 一致")
-    receipt = payload[prefix + f"{stem}-{profile['canopus_target_id']}.cmi.bin"]
+    payload = {name: container_module.read_block(raw, packed[name]["offset"])["data"]
+               for name in expected if name in packed}
+    check(payload[prefix + f"{stem}-{firmware_key}.bin"] == module_elf, "容器内嵌 ELF 与 dist 一致")
+    icon = payload[prefix + f"{stem}_icon.bin"]
+    check(icon[:1] == b"\x19" and len(icon) == 12 + struct.unpack_from("<H", icon, 6)[0]
+          * struct.unpack_from("<H", icon, 8)[0], "应用图标为合法 LVGL 图片 bin")
+
     main_lua = payload[prefix + "main.lua"].decode("utf-8", "replace")
-    check(hashlib.sha256(packed_elf).digest() == receipt[144:176], "回执 SHA-256 与 ELF 匹配")
-    check(struct.unpack_from("<I", receipt, 24)[0] == len(packed_elf), "回执记录长度与 ELF 匹配")
-    check(receipt[32:64].split(b"\0")[0].decode() == stem, "回执模块 ID 正确")
-    check(receipt[64:112].split(b"\0")[0].decode() == profile["canopus_target_id"],
-          "回执目标 ID 正确")
-    check(receipt[112:144].hex() == profile["firmware_sha256"], "回执固件 SHA-256 与 profile 一致")
-    check(profile["firmware_version"] in main_lua and profile["firmware_sha256"] in main_lua,
-          "安装器内置当前固件版本与哈希")
+    check(profile["firmware_version"] in main_lua, "安装器内置当前固件版本")
+    check(f"/dev/{stem}" in main_lua and f"/data/{stem}" in main_lua,
+          "安装器使用本模块自己的设备节点与数据目录")
 
-    info = json.loads((out / "build-info.json").read_text(encoding="utf-8"))
-    for name, record in info["artifacts"].items():
+    recorded = json.loads((out / "build-info.json").read_text(encoding="utf-8"))
+    for name, record in recorded["artifacts"].items():
         path = out / name
         check(path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == record["sha256"],
               f"build-info 记录的 {name} 未变化")
-    check(info["device_status"] == "NOT_PROBED", "真机状态如实标记为未验证")
+    check(recorded["device_status"] == "NOT_PROBED", "真机状态如实标记为未验证")
 
 
 def main(argv: list[str]) -> int:

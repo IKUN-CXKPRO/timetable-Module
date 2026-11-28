@@ -1,18 +1,22 @@
 /*
  * home_page.h — 课程表首页（原生页面）
  *
- * 页面只描述“显示什么”，不包含任何固件地址：所有 LVGL 调用都经
- * 目标固件生成的 canopus_fw_lvx_* 封装（firmwares/<target>/canopus/generated）。
+ * 页面只描述“显示什么”，固件地址全部来自 platform/abi/firmware.h。
  */
 #ifndef TIMETABLE_HOME_PAGE_H
 #define TIMETABLE_HOME_PAGE_H
 
 #include <stdint.h>
 
-/* 取出当前固件页面描述符（供 launcher 注册使用）。 */
-struct firmware_page_descriptor *timetable_home_page(void);
+/* 页面标题（UTF-8） */
+#define TT_PAGE_TITLE "课程表"
 
-/* 页面标题（UTF-8）。 */
-#define TIMETABLE_PAGE_TITLE "课程表"
+/* 固件页面回调。page = 本页描述符地址，root = 本页根对象。 */
+int32_t tt_home_on_create(uint32_t page, uint32_t root, uint32_t start_data);
+int32_t tt_home_on_resume(uint32_t page);
+int32_t tt_home_on_pause(uint32_t page);
+int32_t tt_home_on_destroy(uint32_t page);
+int32_t tt_home_on_ui_destroy(uint32_t page);
+int32_t tt_home_on_signal(uint32_t page, uint32_t event, uint32_t payload);
 
 #endif /* TIMETABLE_HOME_PAGE_H */

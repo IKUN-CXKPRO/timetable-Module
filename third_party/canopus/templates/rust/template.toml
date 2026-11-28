@@ -1,3 +1,0 @@
-description = "no_std Rust module: lifecycle callbacks, one log line and a status record"
-language = "rust"
-sources = ["Cargo.toml"]

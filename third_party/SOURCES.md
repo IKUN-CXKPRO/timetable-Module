@@ -1,42 +1,34 @@
 # 第三方组件来源
 
-本项目的设备端框架、原生 UI 封装、固件 Symbol / ABI 数据与打包工具，均直接复用
-`REFERENCES.MD` 登记的参考项目。此处按组件记录来源，不逐个函数登记。
+本项目**不依赖**任何第三方运行时或 Supervisor：设备端模块由本项目源码编译，直接调用固件函数。
+这里记录的是「数据、ABI 结论与工具」的来源，按组件登记，不逐个函数登记。
 
-## Canopus（`third_party/canopus/`）
+## Chaos-Module（AGPL-3.0-only）
 
-- 来源：AstralSightStudios/Canopus（本地副本 `Research/Canopus`）
-- 许可证：AGPL-3.0-only（`third_party/canopus/LICENSE`），原文见 `LICENSES/`。
-- 复用的部分：
-  - `sdk/c`、`sdk/rust/c_shim` — 模块 ABI 头文件、入口宏、零导入所需 mem 辅助
-  - `runtime/`、`manager/`、`third_party/sha256` — Supervisor 控制面、服务表、模块注册、原生应用注册、UI 分发
-  - `cli/`、`tools/`（canopus-core / elf-verifier / package-builder / re-orchestrator / fw-match）— `canopus` 校验器与打包工具链
-  - `scripts/` — 目标配置头生成、Supervisor 段布局与构建脚本
-  - `templates/` — 模块工程模板（当前未使用，保留以便新增模块）
-- 复用的数据（已拷入 `firmwares/10pro-3.101.043/canopus/`）：
-  - `target.toml`、`generated/canopus_veneer.h`、`generated/canopus_target_config.h`
-  - `symbols/`（441 个已审计符号）、`types/`（结构体布局）
-  - `evidence/l2-sram-probe.json`、`evidence/boot-persistence.json` — Supervisor 构建所需的精确地址证据
-- 改动：无。`third_party/canopus` 保持原样，构建过程只读；目标包以只读挂载方式进入
-  `build/canopus-root/`。
+来源：`Research/Chaos-Module`（本地副本）。
 
-## Chaos-Module（`toolchain/packaging/` 内的 Python 派生实现）
+| 用途 | 复用的内容 | 本项目落点 |
+|---|---|---|
+| 固件地址表 | `symbol/10p-3.101.043/firmware.h`（已审计符号包，含 app_install / app_launcher_add / app_lookup / register_driver / lvx_* 等） | `platform/abi/firmware.h` |
+| 应用登记 ABI | `supervisor/src/ipc.rs` 的 `build_structures()` / `cmd_install()`：页面描述符 116B 的字段偏移、应用描述符 64B 的 +0x08/+0x0C/+0x10/+0x1C、`app_id` 探空与 `init_buffer` 顺序 | `module/timetable/src/app.c` |
+| 设备节点做法 | `supervisor/src/lib.rs` 构造器：fops 四件套 + `register_driver(path, fops, 0x1B6, 0)` | `module/timetable/src/entry.c` |
+| 表盘容器格式 | `tools/p67_pack.py` → `toolchain/packaging/watchface_container.py`（派生：版本显式传入、新增 `verify()` 回读） | 打包 |
+| 预览块格式 | `tools/gen_preview.py` 的还原结论 → `toolchain/packaging/make_preview.py`（重写：不依赖 PIL、不画文字、编解码回环校验） | 打包 |
+| 应用图标 | `chaos_icon.bin`（从官方安装包中取出，96×96 ARGB8888） | `resources/icons/timetable_icon.bin`（**临时**，后续替换） |
 
-- 来源：Chaos-Module（本地副本 `Research/Chaos-Module`）
-- 许可证：AGPL-3.0-only
-- 复用的部分（**源码级派生，已按本项目调整**）：
-  - `tools/p67_pack.py` → `toolchain/packaging/watchface_container.py`
-    （表盘容器打包/解析；改动：版本号改为显式传入、新增 `verify()` 回读校验、
-    去掉对 supervisor/Cargo.toml 的依赖）
-  - `tools/gen_preview.py` 的格式还原结论 → `toolchain/packaging/make_preview.py`
-    （预览块 + 小米 RLE 压缩；重写：不依赖 PIL、不绘制文字，纯像素生成并做编解码回环校验）
-- 未复制：Chaos 的安装器 Lua、supervisor、Rust UI 与业务代码。
+未复制：Chaos 的 supervisor 二进制、Rust UI、安装器 Lua、任何业务代码。
 
-## 参考项目中未直接纳入本仓库的资料
+## Canopus（AGPL-3.0-only）
 
-- `Research/Firmware/10p-p67/3.101.043/` — 固件镜像，仅用于核对 `firmware_sha256`，不提交。
+仅作为**地址交叉核对**来源使用，仓库内已不再引入任何 Canopus 文件。
 
-## 许可义务提醒
+核对方式：`targets/xiaomi-band-10-pro-3.101.043/generated/canopus_veneer.h` 与 Chaos 符号包逐条比对，
+两者对 `lvx_page_title_create` / `lvx_page_content_create` / `lvx_list_row_create` / `lvx_label_create` /
+`lvx_object_align` / `page_goto` 等给出完全相同的地址。两套独立参考实现一致，故本项目直接采用。
 
-`Runtime/Manager` 与 SDK 属 AGPL 组件。把它们放进 `third_party/` 并不免除 AGPL 义务：
-对外分发本项目的二进制或安装包时，必须同时满足 AGPL-3.0 的源码提供要求。
+`file_operations` 的 48B 布局取自 Canopus 目标包的 `types/file_operations.json`（逐槽取证）。
+
+## 许可义务
+
+Chaos 与 Canopus 均为 AGPL-3.0-only。本项目沿用 AGPL-3.0-only（见根目录 `LICENSE`），
+对外分发时必须提供完整对应源码。
