@@ -34,6 +34,7 @@ sources = [
 extra_sources = [
   "features/timetable/src/ui/ui.c",
   "features/timetable/src/ui/home/home_page.c",
+  "features/timetable/src/ui/home/course_detail_page.c",
   "features/timetable/src/ui/test/test_page.c",
   "features/timetable/src/ui/test/form_page.c",
   "features/timetable/src/ui/test/sub_pages.c",

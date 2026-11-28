@@ -29,6 +29,8 @@ static uint8_t *s_home_d;
 
 static char *s_kbd_buffer;
 static uint32_t s_kbd_capacity;
+static tt_course s_detail_course;
+static const tt_course_table *s_detail_tbl;
 
 static uint32_t on_row_event(uint32_t event)
 {
@@ -378,3 +380,21 @@ void tt_ui_keyboard_open(char *buffer, uint32_t capacity)
 
 char *tt_ui_keyboard_buffer(void) { return s_kbd_buffer; }
 uint32_t tt_ui_keyboard_capacity(void) { return s_kbd_capacity; }
+
+void tt_ui_highlight_card(void *obj)
+{
+    typedef void *(*style_color_fn)(void *obj, uint32_t rgb, uint32_t a);
+    style_color_fn set_color = (style_color_fn)(uintptr_t)FW_LVX_OBJ_STYLE_COLOR;
+    if (obj != 0 && set_color != 0) {
+        (void)set_color(obj, UINT32_C(0x1D4ED8), 0u);
+    }
+}
+
+void tt_ui_course_detail_open(const tt_course *cr, const tt_course_table *tbl)
+{
+    if (cr != 0) s_detail_course = *cr;
+    s_detail_tbl = tbl;
+}
+
+const tt_course *tt_ui_course_detail_course(void) { return &s_detail_course; }
+const tt_course_table *tt_ui_course_detail_table(void) { return s_detail_tbl; }

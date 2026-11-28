@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include "firmware.h"
+#include "course_table.h"
 #include "schedule_store.h"
 
 /* 页面索引，必须与 app.c 的描述符顺序一致 */
@@ -19,7 +20,8 @@
 #define TT_PAGE_REMIND 6u
 #define TT_PAGE_DATE 7u
 #define TT_PAGE_SETTINGS 8u
-#define TT_PAGE_COUNT 9u
+#define TT_PAGE_COURSE_DETAIL 9u
+#define TT_PAGE_COUNT 10u
 
 /* LVGL v8/v9 对齐枚举（已按固件取值换算） */
 #define TT_ALIGN_TOP_LEFT 1u
@@ -39,6 +41,11 @@ void *tt_ui_label_cn(void *parent, const char *text, int px);
 void tt_ui_apply_font(void *obj, int want_px);
 void *tt_ui_font_for(int want_px);
 void tt_ui_label_set(void *label, const char *text);
+void tt_ui_highlight_card(void *obj);
+
+void tt_ui_course_detail_open(const tt_course *cr, const tt_course_table *tbl);
+const tt_course *tt_ui_course_detail_course(void);
+const tt_course_table *tt_ui_course_detail_table(void);
 
 /* 草稿与编辑态 */
 tt_schedule *tt_ui_draft(void);
@@ -131,5 +138,12 @@ int32_t tt_settings_on_pause(uint32_t page);
 int32_t tt_settings_on_destroy(uint32_t page);
 int32_t tt_settings_on_ui_destroy(uint32_t page);
 int32_t tt_settings_on_signal(uint32_t page, uint32_t event, uint32_t payload);
+
+int32_t tt_cd_on_create(uint32_t page, uint32_t root, uint32_t start_data);
+int32_t tt_cd_on_resume(uint32_t page);
+int32_t tt_cd_on_pause(uint32_t page);
+int32_t tt_cd_on_destroy(uint32_t page);
+int32_t tt_cd_on_ui_destroy(uint32_t page);
+int32_t tt_cd_on_signal(uint32_t page, uint32_t event, uint32_t payload);
 
 #endif /* TIMETABLE_UI_H */

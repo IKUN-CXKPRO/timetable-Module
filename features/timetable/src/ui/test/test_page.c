@@ -123,7 +123,7 @@ static void build_test_content(void *content)
     typedef void (*set_size_fn)(void *obj, int32_t w, int32_t h);
     align_to_fn align_to = (align_to_fn)(uintptr_t)FW_LV_OBJ_ALIGN_TO;
     set_size_fn set_size = (set_size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE;
-    void *prev;
+    void *prev = 0;
     void *row;
     int i;
     char time_text[8];
@@ -131,9 +131,19 @@ static void build_test_content(void *content)
     tt_ui_set_handler(on_test_row);
     tt_ui_set_long_handler(on_test_long);
 
+    row = tt_ui_row(content, "高亮卡片预览", "上课中 · 08:00-09:40 教学楼101", 0xFFFDu);
+    if (row != 0) {
+        tt_ui_highlight_card(row);
+        align_to(row, content, TT_ALIGN_TOP_MID, 0, TT_CARD_TOP);
+        prev = row;
+    }
+
     row = tt_ui_row(content, "新增日程", "点开设置并保存", 0u);
-    if (row != 0) align_to(row, content, TT_ALIGN_TOP_MID, 0, TT_CARD_TOP);
-    prev = row;
+    if (row != 0) {
+        if (prev != 0) align_to(row, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_ROW_GAP);
+        else align_to(row, content, TT_ALIGN_TOP_MID, 0, TT_CARD_TOP);
+        prev = row;
+    }
 
     row = tt_ui_row(content, "读取系统日历", "从 calendar.db 读", ROW_READ_CAL);
     if (row != 0) {

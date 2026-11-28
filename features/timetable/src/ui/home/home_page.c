@@ -45,6 +45,8 @@ static void step_next_day(void)
     }
 }
 
+static tt_course_table s_tbl;
+
 static void on_home_row(uint32_t index)
 {
     if (index == ROW_DATE_CARD) {
@@ -54,6 +56,9 @@ static void on_home_row(uint32_t index)
         tt_ui_goto(TT_PAGE_SETTINGS);
     } else if (index == ROW_TEST) {
         tt_ui_goto(TT_PAGE_TEST);
+    } else if (index >= 1u && index <= (uint32_t)s_tbl.course_count) {
+        tt_ui_course_detail_open(&s_tbl.courses[index - 1u], &s_tbl);
+        tt_ui_goto(TT_PAGE_COURSE_DETAIL);
     }
 }
 
@@ -95,8 +100,11 @@ static void build_home_content(void *content)
     typedef void (*align_to_fn)(void *obj, void *base, uint32_t align, int32_t x, int32_t y);
     align_fn align = (align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN;
     align_to_fn align_to = (align_to_fn)(uintptr_t)FW_LV_OBJ_ALIGN_TO;
-    static tt_course_table tbl;
     static const char *const dow_names[8] = { "", "周一", "周二", "周三", "周四", "周五", "周六", "周日" };
+    uint16_t ty;
+    uint8_t tm, td, nh, nm;
+    int is_today;
+    int now_mins;
     int week, dow;
     char head_title[40];
     char head_sub[40];
@@ -106,15 +114,19 @@ static void build_home_content(void *content)
     uint8_t i;
     int shown = 0;
 
+    tt_clock_today(&ty, &tm, &td);
+    tt_clock_now(&nh, &nm);
     if (s_view_year == 0u) {
-        tt_clock_today(&s_view_year, &s_view_month, &s_view_day);
+        s_view_year = ty; s_view_month = tm; s_view_day = td;
     }
+    is_today = (s_view_year == ty && s_view_month == tm && s_view_day == td);
+    now_mins = (int)nh * 60 + (int)nm;
 
-    (void)tt_course_table_load(&tbl);
-    week = tt_course_week_of(&tbl, s_view_year, s_view_month, s_view_day);
+    (void)tt_course_table_load(&s_tbl);
+    week = tt_course_week_of(&s_tbl, s_view_year, s_view_month, s_view_day);
     dow = calc_dow(s_view_year, s_view_month, s_view_day);
 
-    if (week >= 1 && week <= (int)tbl.total_weeks) {
+    if (week >= 1 && week <= (int)s_tbl.total_weeks) {
         at = append_str(head_title, at, "第", sizeof(head_title));
         at = append_num(head_title, at, week);
         at = append_str(head_title, at, "周 · ", sizeof(head_title));
@@ -134,20 +146,25 @@ static void build_home_content(void *content)
     prev = tt_ui_row(content, head_title, head_sub, ROW_DATE_CARD);
     if (prev != 0) align(prev, TT_ALIGN_TOP_MID, 0, TT_CARD_TOP);
 
-    if (week >= 1 && week <= (int)tbl.total_weeks) {
-        for (i = 0; i < tbl.course_count; i++) {
-            const tt_course *cr = &tbl.courses[i];
+    if (week >= 1 && week <= (int)s_tbl.total_weeks) {
+        for (i = 0; i < s_tbl.course_count; i++) {
+            const tt_course *cr = &s_tbl.courses[i];
             uint8_t sh = 8, sm = 0, eh = 9, em = 0, dh, dm;
             char t1[8], t2[8];
-            char sub[48];
+            char sub[56];
             int sat = 0;
+            int active;
             if ((int)cr->day != dow) continue;
             if (week <= 32 && (cr->weeks_mask & (UINT32_C(1) << (week - 1))) == 0u) continue;
-            if (tt_course_period_time(&tbl, cr->from, &sh, &sm, &dh, &dm) != 0) continue;
-            if (tt_course_period_time(&tbl, cr->to, &dh, &dm, &eh, &em) != 0) continue;
+            if (tt_course_period_time(&s_tbl, cr->from, &sh, &sm, &dh, &dm) != 0) continue;
+            if (tt_course_period_time(&s_tbl, cr->to, &dh, &dm, &eh, &em) != 0) continue;
+
+            active = is_today && (now_mins >= ((int)sh * 60 + (int)sm))
+                              && (now_mins < ((int)eh * 60 + (int)em));
 
             tt_ui_time_text(t1, sh, sm);
             tt_ui_time_text(t2, eh, em);
+            if (active) sat = append_str(sub, sat, "上课中 · ", sizeof(sub));
             sat = append_str(sub, sat, t1, sizeof(sub));
             sat = append_str(sub, sat, "-", sizeof(sub));
             sat = append_str(sub, sat, t2, sizeof(sub));
@@ -159,6 +176,7 @@ static void build_home_content(void *content)
 
             row = tt_ui_row(content, cr->name, sub, (uint32_t)(i + 1u));
             if (row != 0 && prev != 0) {
+                if (active) tt_ui_highlight_card(row);
                 align_to(row, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_ROW_GAP);
                 prev = row;
                 shown++;
