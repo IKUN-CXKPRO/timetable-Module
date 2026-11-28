@@ -95,11 +95,21 @@ static void *s_key_labels[36];
 static uint32_t s_key_codes[36];
 static uint32_t s_key_count;
 static void *s_cand_labels[CAND_BAR];
+static void *s_action_labels[5];
 static void *s_cand_bar;
 static void *s_action_keys[5];
 static void *s_panel;
 static void *s_panel_labels[GRID_COLS * GRID_ROWS];
 static void *s_last_label;   /* make_key 里刚创建的标签，供调用方记录句柄 */
+
+static int has_non_ascii(const char *s)
+{
+    while (*s != '\0') {
+        if ((uint8_t)*s >= 0x80u) return 1;
+        s++;
+    }
+    return 0;
+}
 static char *s_target;       /* 键盘写回的目标缓冲（表单字段） */
 static uint32_t s_target_cap;
 
@@ -251,6 +261,13 @@ static void refresh_candidates(void)
     uint32_t i;
 
     fill_candidates();
+    /* 没有候选时整条隐藏，否则一进来就顶着一排空格（真机截图里的第一行） */
+    if (s_cand_bar != 0) {
+        const flag_fn set_flag = (flag_fn)(uintptr_t)FW_LV_OBJ_ADD_FLAG;
+        const flag_fn clear_flag = (flag_fn)(uintptr_t)FW_LV_OBJ_CLEAR_FLAG;
+        if (s_cand_count > 0) (void)clear_flag(s_cand_bar, FW_OBJ_FLAG_HIDDEN);
+        else (void)set_flag(s_cand_bar, FW_OBJ_FLAG_HIDDEN);
+    }
     for (i = 0; i < CAND_BAR; i++) {
         if (s_cand_labels[i] != 0) {
             label_set(s_cand_labels[i], i < s_cand_count ? s_cand[i] : " ");
@@ -347,6 +364,17 @@ static void refresh_keys(void)
         tmp[0] = key_char(s_key_codes[i], i);
         tmp[1] = '\0';
         label_set(s_key_labels[i], tmp[0] == ' ' ? " " : tmp);
+    }
+    /* 动作条文案按 Chaos 的规则切换 */
+    if (s_action_labels[0] != 0) {
+        if (s_chinese) label_set(s_action_labels[0], s_uppercase ? "EN" : "拼");
+        else label_set(s_action_labels[0], s_uppercase ? "ABC" : "abc");
+    }
+    if (s_action_labels[1] != 0) {
+        label_set(s_action_labels[1], s_chinese ? "En" : "中");
+    }
+    if (s_action_labels[2] != 0) {
+        label_set(s_action_labels[2], s_symbols ? "abc" : "SYM");
     }
 }
 
@@ -492,7 +520,7 @@ static void *make_key(void *parent, int32_t w, int32_t h, int32_t x, int32_t y,
     (void)clear_flag(key, FW_OBJ_FLAG_SCROLLABLE);
     (void)add_flag(key, FW_OBJ_FLAG_CLICKABLE);
     align(key, TT_ALIGN_TOP_LEFT, x, y);
-    label = tt_ui_label(key, text);
+    label = has_non_ascii(text) ? tt_ui_label_cn(key, text, 22) : tt_ui_label(key, text);
     if (label != 0) align(label, TT_ALIGN_CENTER, 0, 0);
     s_last_label = label;
     (void)add_event(key, (void *)on_key_event, FW_EVENT_CLICKED, keycode);
@@ -576,18 +604,34 @@ int32_t tt_kbd_on_create(uint32_t page, uint32_t root, uint32_t start_data)
         }
     }
 
+    /* 键盘板初始滚动到最左，否则一进来就停在中间（真机截图里正是这个问题） */
+    {
+        typedef void (*scroll_to_x_fn)(void *obj, int32_t x, uint32_t anim);
+        if (s_panel != 0) {
+            ((scroll_to_x_fn)(uintptr_t)FW_LV_OBJ_SCROLL_TO_X)(s_panel, 0, 0u);
+        }
+    }
+
     /* 动作条：Shift / 中英 / 符号 / 删除 / 完成 */
     {
         int32_t x = 2;
-        s_action_keys[0] = make_key(content, 62, ACTION_HEIGHT, x, ACTION_TOP_PLAIN, "Shift", KEY_SHIFT);
+        s_action_keys[0] = make_key(content, 62, ACTION_HEIGHT, x, ACTION_TOP_PLAIN, "abc", KEY_SHIFT);
+        s_action_labels[0] = s_last_label;
         x += 64;
-        s_action_keys[1] = make_key(content, 62, ACTION_HEIGHT, x, ACTION_TOP_PLAIN, "中/EN", KEY_CHINESE);
+        s_action_keys[1] = make_key(content, 62, ACTION_HEIGHT, x, ACTION_TOP_PLAIN, "中", KEY_CHINESE);
+        s_action_labels[1] = s_last_label;
         x += 64;
-        s_action_keys[2] = make_key(content, 62, ACTION_HEIGHT, x, ACTION_TOP_PLAIN, "符号", KEY_SYMBOLS);
+        s_action_keys[2] = make_key(content, 62, ACTION_HEIGHT, x, ACTION_TOP_PLAIN, "SYM", KEY_SYMBOLS);
+        s_action_labels[2] = s_last_label;
         x += 64;
-        s_action_keys[3] = make_key(content, 62, ACTION_HEIGHT, x, ACTION_TOP_PLAIN, "删除", KEY_BACKSPACE);
+        s_action_keys[3] = make_key(content, 62, ACTION_HEIGHT, x, ACTION_TOP_PLAIN, "<", KEY_BACKSPACE);
+        s_action_labels[3] = s_last_label;
         x += 64;
-        s_action_keys[4] = make_key(content, 62, ACTION_HEIGHT, x, ACTION_TOP_PLAIN, "完成", KEY_DONE);
+        s_action_keys[4] = make_key(content, 62, ACTION_HEIGHT, x, ACTION_TOP_PLAIN, "OK", KEY_DONE);
+        s_action_labels[4] = s_last_label;
+        /* 这五个键的文案会在 abc/ABC/拼/中/En 之间切换，统一套中文字体，
+         * 否则切到中文时那一个键会变成方框 */
+        for (i = 0; i < 5u; i++) tt_ui_apply_font(s_action_labels[i], 20);
     }
 
     /* 候选条：6 格 + 更多 */
@@ -601,6 +645,7 @@ int32_t tt_kbd_on_create(uint32_t page, uint32_t root, uint32_t start_data)
                                  CAND_BAR_X + (int32_t)i * CAND_BAR_STEP, 0, " ",
                                  KEY_CANDIDATE + i);
             s_cand_labels[i] = (key != 0) ? s_last_label : 0;
+            tt_ui_apply_font(s_cand_labels[i], 22);
         }
         (void)make_key(s_cand_bar, CAND_MORE_W, CAND_BAR_HEIGHT,
                        CAND_BAR_X + (int32_t)CAND_BAR * CAND_BAR_STEP, 0, "更多", KEY_MORE);

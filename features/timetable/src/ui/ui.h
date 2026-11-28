@@ -36,6 +36,11 @@ void *tt_ui_row(void *parent, const char *title, const char *value, uint32_t ind
 /* 创建一个普通标签 */
 void *tt_ui_label(void *parent, const char *text);
 
+/* 中文标签：固件默认字体只有 ASCII，中文必须从系统样式表借字体 */
+void *tt_ui_label_cn(void *parent, const char *text, int px);
+void tt_ui_apply_font(void *obj, int want_px);
+void *tt_ui_font_for(int want_px);
+
 /* 更新标签文字 */
 void tt_ui_label_set(void *label, const char *text);
 
@@ -44,6 +49,9 @@ tt_schedule *tt_ui_draft(void);
 
 /* 文本帮手：HH:MM / 提醒 / 重复 / 闹钟 的显示名 */
 void tt_ui_time_text(char *buf, uint32_t hour, uint32_t minute);
+
+/* "2026-11-28" */
+const char *tt_ui_date_text(uint32_t year, uint32_t month, uint32_t day);
 const char *tt_ui_remind_text(uint8_t remind);
 const char *tt_ui_repeat_text(uint8_t repeat);
 const char *tt_ui_alarm_text(uint8_t alarm);

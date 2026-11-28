@@ -37,8 +37,15 @@ int cal_load(cal_item *out, int max);
 /* 追加一条，成功返回 0 */
 int cal_append(const cal_item *item);
 
-/* 今天本地 hour:minute 对应的 Unix 时间戳（用固件 localtime_r 反推当天零点，
- * 不依赖时区设置） */
+/* 指定本地日期时间对应的 Unix 时间戳（用固件 localtime_r 反推今天零点，
+ * 再按日差偏移，不依赖时区设置） */
+/* 最近一次 cal_append 的返回值（0 成功，负值是内部错误码），供测试页排错 */
+int cal_last_error(void);
+
+uint32_t cal_at(uint32_t year, uint32_t month, uint32_t day,
+                uint32_t hour, uint32_t minute);
+
+/* 今天的 hour:minute（兼容旧调用） */
 uint32_t cal_today_at(uint32_t hour, uint32_t minute);
 
 /* 库路径（装配期由 build.py 注入宏 TT_CAL_DB_PATH 时以其为准） */

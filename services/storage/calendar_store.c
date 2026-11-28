@@ -40,6 +40,48 @@ static void str_copy(char *dst, uint32_t cap, const char *src)
     dst[i] = '\0';
 }
 
+/* Howard Hinnant 的 days_from_civil */
+static int32_t days_from_civil(int32_t y, int32_t m, int32_t d)
+{
+    int32_t era, yoe, doy, doe;
+    y -= (m <= 2) ? 1 : 0;
+    era = (y >= 0 ? y : y - 399) / 400;
+    yoe = y - era * 400;
+    doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + doe - 719468;
+}
+
+uint32_t cal_at(uint32_t year, uint32_t month, uint32_t day,
+                uint32_t hour, uint32_t minute)
+{
+    typedef int (*clock_gettime_fn)(uint32_t, void *);
+    typedef int32_t *(*localtime_r_fn)(const void *, int32_t *);
+    struct {
+        int64_t sec;
+        int32_t nsec;
+    } ts;
+    int32_t tm[11];
+    uint32_t i;
+    uint32_t now;
+    uint32_t day0;
+    int32_t delta;
+
+    ts.sec = 0;
+    ts.nsec = 0;
+    for (i = 0; i < 11u; i++) tm[i] = 0;
+    if (((clock_gettime_fn)(uintptr_t)FW_CLOCK_GETTIME)(0u, &ts) != 0) return 0;
+    now = (uint32_t)ts.sec;
+    if (((localtime_r_fn)(uintptr_t)FW_LOCALTIME_R)(&ts, tm) == 0) return now;
+
+    /* tm[0]=sec tm[1]=min tm[2]=hour tm[3]=mday tm[4]=mon(0 基) tm[5]=year(1900 基) */
+    day0 = now - (uint32_t)(tm[2] * 3600 + tm[1] * 60 + tm[0]);
+    delta = days_from_civil((int32_t)year, (int32_t)month, (int32_t)day)
+          - days_from_civil(tm[5] + 1900, tm[4] + 1, tm[3]);
+    return (uint32_t)((int64_t)day0 + (int64_t)delta * 86400
+                      + (int64_t)hour * 3600 + (int64_t)minute * 60);
+}
+
 uint32_t cal_today_at(uint32_t hour, uint32_t minute)
 {
     typedef int (*clock_gettime_fn)(uint32_t, void *);
@@ -313,6 +355,13 @@ static int load_db(unqlite *db, int *count)
     return 0;
 }
 
+static int s_last_error;
+
+int cal_last_error(void)
+{
+    return s_last_error;
+}
+
 int cal_load(cal_item *out, int max)
 {
     unqlite *db = 0;
@@ -320,10 +369,16 @@ int cal_load(cal_item *out, int max)
     int i;
     int rc;
 
-    if (unqlite_open(&db, CAL_DB_PATH, UNQLITE_OPEN_CREATE) != UNQLITE_OK) return -1;
+    if (unqlite_open(&db, CAL_DB_PATH, UNQLITE_OPEN_CREATE) != UNQLITE_OK) {
+        s_last_error = -10;
+        return -1;
+    }
     rc = load_db(db, &count);
     unqlite_close(db);
-    if (rc != 0) return -1;
+    if (rc != 0) {
+        s_last_error = -11;
+        return -1;
+    }
 
     if (count > max) count = max;
     for (i = 0; i < count; i++) out[i] = s_items[i];
@@ -338,10 +393,14 @@ int cal_append(const cal_item *item)
     pb_writer w;
     int rc = -1;
 
-    if (unqlite_open(&db, CAL_DB_PATH, UNQLITE_OPEN_CREATE) != UNQLITE_OK) return -1;
+    if (unqlite_open(&db, CAL_DB_PATH, UNQLITE_OPEN_CREATE) != UNQLITE_OK) {
+        s_last_error = -20;
+        return -1;
+    }
 
     if (load_db(db, &count) != 0) {
         unqlite_close(db);
+        s_last_error = -21;
         return -2;
     }
     if (count >= CAL_MAX_ITEMS_IN_DB) {
@@ -365,6 +424,8 @@ int cal_append(const cal_item *item)
 
     if (unqlite_kv_store(db, CAL_KEY, -1, s_buf, (unqlite_int64)w.len) == UNQLITE_OK) {
         rc = 0;
+    } else {
+        s_last_error = -30;
     }
     unqlite_close(db);
     return rc;

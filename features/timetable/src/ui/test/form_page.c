@@ -16,10 +16,13 @@
 #define ROW_PLACE 1u
 #define ROW_START 2u
 #define ROW_END 3u
-#define ROW_REMIND 4u
-#define ROW_REPEAT 5u
-#define ROW_ALARM 6u
-#define ROW_SAVE 7u
+#define ROW_YEAR 4u
+#define ROW_MONTH 5u
+#define ROW_DAY 6u
+#define ROW_REMIND 7u
+#define ROW_REPEAT 8u
+#define ROW_ALARM 9u
+#define ROW_SAVE 10u
 
 static void *s_root;
 static void *s_detail;
@@ -63,8 +66,8 @@ static void save_schedule(const tt_schedule *d)
     for (i = 0; i + 1u < CAL_TITLE_MAX && d->name[i] != '\0'; i++) it.title[i] = d->name[i];
     it.title[i] = '\0';
 
-    it.start = cal_today_at(d->start_hour, d->start_min);
-    it.end = cal_today_at(d->end_hour, d->end_min);
+    it.start = cal_at(d->year, d->month, d->day, d->start_hour, d->start_min);
+    it.end = cal_at(d->year, d->month, d->day, d->end_hour, d->end_min);
     if (it.end <= it.start) it.end = it.start + 60u;
 
     (void)cal_append(&it);
@@ -86,6 +89,8 @@ static void refresh_detail(void)
     append_time(buf, &at, d->start_hour, d->start_min);
     append_text(buf, &at, " - ");
     append_time(buf, &at, d->end_hour, d->end_min);
+    append_text(buf, &at, "\n");
+    append_text(buf, &at, tt_ui_date_text(d->year, d->month, d->day));
     append_text(buf, &at, "\n提醒 ");
     append_text(buf, &at, tt_ui_remind_text(d->remind));
     append_text(buf, &at, "  重复 ");
@@ -123,6 +128,15 @@ static void on_form_row(uint32_t index)
         break;
     case ROW_END:
         step_minute(&d->end_hour, &d->end_min);
+        break;
+    case ROW_YEAR:
+        d->year = (uint16_t)((d->year >= 2099u) ? 2026u : d->year + 1u);
+        break;
+    case ROW_MONTH:
+        d->month = (uint8_t)((d->month >= 12u) ? 1u : d->month + 1u);
+        break;
+    case ROW_DAY:
+        d->day = (uint8_t)((d->day >= 28u) ? 1u : d->day + 1u);
         break;
     case ROW_REMIND:
         d->remind = (d->remind == 0u) ? 5u : (d->remind == 5u ? 10u : 0u);
@@ -170,10 +184,11 @@ int32_t tt_form_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     uint32_t i;
 
     static const char *const titles[ROW_SAVE] = {
-        "名称", "地点", "开始", "结束", "提醒", "重复", "闹钟提醒",
+        "名称", "地点", "开始", "结束", "年", "月", "日", "提醒", "重复", "闹钟提醒",
     };
     static const char *const values[ROW_SAVE] = {
-        "点击输入", "点击输入", "+1 分钟", "+1 分钟", "切换", "切换", "切换",
+        "点击输入", "点击输入", "+1 分钟", "+1 分钟",
+        "+1 年", "+1 月", "+1 天", "切换", "切换", "切换",
     };
 
     (void)page;

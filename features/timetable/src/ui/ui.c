@@ -59,6 +59,88 @@ void *tt_ui_row(void *parent, const char *title, const char *value, uint32_t ind
     return row;
 }
 
+/* 从系统样式表里按行高挑一个中文字体。
+ *
+ * 固件的中文字体是 freetype 在开机时按字号建好、挂在 lv_style_t 上的，
+ * 没有静态 lv_font_t 可直接用。这里遍历 0x2010CD00 起、步长 0x0C 的样式数组
+ * （Chaos 在同一固件上确认过这是可读样式区），用 style_get_text_font 取 face，
+ * 再按 lv_font_t.line_height 挑最接近目标字号的一个。
+ */
+typedef void *(*style_get_font_fn)(uint32_t style);
+typedef void *(*set_text_font_fn)(void *obj, void *face, uint32_t sel);
+
+#define CN_STYLE_BASE UINT32_C(0x2010CD00)
+#define CN_STYLE_STEP UINT32_C(0x0C)
+#define CN_STYLE_COUNT 130u
+
+static void *s_font_cache[4];   /* 0: 小 1: 中 2: 大 3: 已探测标记 */
+static int s_font_probed;
+
+static int face_line_height(void *face)
+{
+    const uint8_t *p = (const uint8_t *)face;
+    int lh = *(const int16_t *)(const void *)(p + 12);   /* LVGL v9: dsc 之后 */
+    if (lh < 6 || lh > 200) {
+        lh = *(const int16_t *)(const void *)(p + 8);    /* v8 布局兜底 */
+    }
+    if (lh < 6 || lh > 200) return 0;
+    return lh;
+}
+
+void *tt_ui_font_for(int want_px)
+{
+    const style_get_font_fn get_font = (style_get_font_fn)(uintptr_t)FW_STYLE_GET_TEXT_FONT;
+    void *best = 0;
+    int best_diff = 1000;
+    uint32_t i;
+
+    if (want_px <= 0) return 0;
+    /* 先读一个 Chaos 在 043 真机上验证过的样式。取不到说明固件不匹配，
+     * 这时直接放弃，绝不盲遍历 130 条样式（踩到野指针就是崩）。 */
+    if (get_font(FW_STYLE_CLOCK_FACE) == 0) return 0;
+    for (i = 0; i < CN_STYLE_COUNT; i++) {
+        void *face = get_font(CN_STYLE_BASE + i * CN_STYLE_STEP);
+        int lh;
+        int diff;
+        if (face == 0) continue;
+        lh = face_line_height(face);
+        if (lh == 0) continue;
+        diff = (lh > want_px) ? (lh - want_px) : (want_px - lh);
+        if (diff < best_diff) {
+            best_diff = diff;
+            best = face;
+        }
+    }
+    return best;
+}
+
+/* 给对象套上中文（含字形）的字体；拿不到就保持原样，不写野指针 */
+void tt_ui_apply_font(void *obj, int want_px)
+{
+    const set_text_font_fn set_font = (set_text_font_fn)(uintptr_t)FW_OBJ_SET_STYLE_TEXT_FONT;
+    void *face;
+
+    if (obj == 0 || want_px <= 0) return;
+    if (!s_font_probed) {
+        s_font_probed = 1;
+        s_font_cache[0] = tt_ui_font_for(18);
+        s_font_cache[1] = tt_ui_font_for(22);
+        s_font_cache[2] = tt_ui_font_for(32);
+    }
+    face = s_font_cache[want_px <= 20 ? 0 : (want_px <= 26 ? 1 : 2)];
+    if (face == 0) face = tt_ui_font_for(want_px);
+    if (face != 0 && set_font != 0) (void)set_font(obj, face, 0u);
+}
+
+static int label_has_cjk(const char *s)
+{
+    while (*s != '\0') {
+        if ((uint8_t)*s >= 0x80u) return 1;
+        s++;
+    }
+    return 0;
+}
+
 void *tt_ui_label(void *parent, const char *text)
 {
     const label_create_fn label_create = (label_create_fn)(uintptr_t)FW_LVX_LABEL_CREATE;
@@ -70,6 +152,19 @@ void *tt_ui_label(void *parent, const char *text)
     if (label != 0 && label_set != 0) {
         label_set(label, text);
     }
+    /* 固件默认字体只有 ASCII（MONTSERRAT_14），中文必须换成系统样式里的字体，
+     * 否则整串变成方框。 */
+    if (label != 0 && text != 0 && label_has_cjk(text)) {
+        tt_ui_apply_font(label, 20);
+    }
+    return label;
+}
+
+/* 建一个带中文字形的标签 */
+void *tt_ui_label_cn(void *parent, const char *text, int px)
+{
+    void *label = tt_ui_label(parent, text);
+    if (label != 0) tt_ui_apply_font(label, px);
     return label;
 }
 
@@ -129,4 +224,26 @@ char *tt_ui_keyboard_buffer(void)
 uint32_t tt_ui_keyboard_capacity(void)
 {
     return s_kbd_capacity;
+}
+
+const char *tt_ui_date_text(uint32_t year, uint32_t month, uint32_t day)
+{
+    static char s_buf[12];
+    int at = 0;
+    uint32_t v[3];
+    int i;
+
+    v[0] = year; v[1] = month; v[2] = day;
+    for (i = 0; i < 3; i++) {
+        uint32_t n = v[i];
+        char tmp[6];
+        int k = 0;
+        if (n == 0) tmp[k++] = '0';
+        while (n > 0) { tmp[k++] = (char)('0' + n % 10u); n /= 10u; }
+        if (i > 0 && k < 2) tmp[k++] = '0';
+        while (k > 0) s_buf[at++] = tmp[--k];
+        if (i < 2) s_buf[at++] = '-';
+    }
+    s_buf[at] = '\0';
+    return s_buf;
 }

@@ -27,6 +27,9 @@ typedef struct {
     uint8_t remind;   /* 0 = 开始时, 5 / 10 = 提前分钟 */
     uint8_t repeat;   /* 0 = 不重复, 1 = 每天, 2 = 工作日 */
     uint8_t alarm;    /* 0 = 关, 1 = 开（闹钟提醒） */
+    uint16_t year;    /* 触发日期；为 0 表示老数据，按今天处理 */
+    uint8_t month;
+    uint8_t day;
 } tt_schedule;
 
 /* 读取全部条目，返回条数；文件不存在返回 0。 */
@@ -40,6 +43,8 @@ int tt_store_append(const tt_schedule *item);
 
 /* 当前本地时间（时/分）。取不到时返回 0 并写 0。 */
 void tt_clock_now(uint8_t *hour, uint8_t *minute);
+/* 设备本地日期 */
+void tt_clock_today(uint16_t *year, uint8_t *month, uint8_t *day);
 
 /* 套用默认预设：名称 test，开始 = 现在 +1 分钟，结束 = 开始 +1 分钟，
  * 提醒 = 开始时，闹钟 = 关。 */

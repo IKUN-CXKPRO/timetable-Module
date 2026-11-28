@@ -130,7 +130,7 @@ int tt_store_load(tt_schedule *out, int capacity)
         }
         *line_end = '\0';
 
-        while (*p != '\0' && field < 9) {
+        while (*p != '\0' && field < 12) {
             char *sep = p;
             int consumed;
             while (*sep != '\0' && *sep != '|') sep++;
@@ -145,6 +145,9 @@ int tt_store_load(tt_schedule *out, int capacity)
             case 6: item.remind = (uint8_t)parse_u32(p, &consumed); break;
             case 7: item.repeat = (uint8_t)parse_u32(p, &consumed); break;
             case 8: item.alarm = (uint8_t)parse_u32(p, &consumed); break;
+            case 9: item.year = (uint16_t)parse_u32(p, &consumed); break;
+            case 10: item.month = (uint8_t)parse_u32(p, &consumed); break;
+            case 11: item.day = (uint8_t)parse_u32(p, &consumed); break;
             default: break;
             }
             field++;
@@ -152,6 +155,26 @@ int tt_store_load(tt_schedule *out, int capacity)
         }
         if (item.name[0] != '\0') out[count++] = item;
         pos = (uint32_t)(line_end - raw) + 1;
+    }
+    /* 老版本存的数据没有日期字段，按今天补上 */
+    {
+        int i;
+        uint16_t y;
+        uint8_t mo, d;
+        int need = 0;
+        for (i = 0; i < count; i++) {
+            if (out[i].year == 0u) { need = 1; break; }
+        }
+        if (need) {
+            tt_clock_today(&y, &mo, &d);
+            for (i = 0; i < count; i++) {
+                if (out[i].year == 0u) {
+                    out[i].year = y;
+                    out[i].month = mo;
+                    out[i].day = d;
+                }
+            }
+        }
     }
     return count;
 }
@@ -180,7 +203,10 @@ int tt_store_save(const tt_schedule *items, int count)
         at = append_u32(buf, at, it->end_min);      buf[at++] = '|';
         at = append_u32(buf, at, it->remind);       buf[at++] = '|';
         at = append_u32(buf, at, it->repeat);       buf[at++] = '|';
-        at = append_u32(buf, at, it->alarm);        buf[at++] = '\n';
+        at = append_u32(buf, at, it->alarm);        buf[at++] = '|';
+        at = append_u32(buf, at, it->year);         buf[at++] = '|';
+        at = append_u32(buf, at, it->month);        buf[at++] = '|';
+        at = append_u32(buf, at, it->day);          buf[at++] = '\n';
     }
     return file_write_all(buf, (uint32_t)at);
 }
@@ -213,6 +239,26 @@ void tt_clock_now(uint8_t *hour, uint8_t *minute)
     if (minute) *minute = (uint8_t)(tm[1] & 0xFF);
 }
 
+void tt_clock_today(uint16_t *year, uint8_t *month, uint8_t *day)
+{
+    clock_gettime_fn gettime_f = (clock_gettime_fn)(uintptr_t)FW_CLOCK_GETTIME;
+    localtime_r_fn localtime_f = (localtime_r_fn)(uintptr_t)FW_LOCALTIME_R;
+    uint64_t ts[2] = {0, 0};
+    int32_t tm[11];
+    uint32_t i;
+
+    if (year) *year = 2026;
+    if (month) *month = 1;
+    if (day) *day = 1;
+    for (i = 0; i < 11u; i++) tm[i] = 0;
+    if (gettime_f(0u, ts) != 0) return;
+    if (localtime_f((const uint8_t *)ts, tm) == 0) return;
+    /* tm[3]=mday tm[4]=mon(0 基) tm[5]=year(1900 基) */
+    if (year) *year = (uint16_t)(tm[5] + 1900);
+    if (month) *month = (uint8_t)(tm[4] + 1);
+    if (day) *day = (uint8_t)tm[3];
+}
+
 void tt_schedule_preset(tt_schedule *item)
 {
     uint8_t hour;
@@ -221,6 +267,7 @@ void tt_schedule_preset(tt_schedule *item)
     if (item == 0) return;
     zero(item, sizeof(*item));
     str_copy(item->name, "test", TT_NAME_MAX);
+    tt_clock_today(&item->year, &item->month, &item->day);
     tt_clock_now(&hour, &minute);
     minute = (uint8_t)(minute + 1);
     if (minute >= 60) {

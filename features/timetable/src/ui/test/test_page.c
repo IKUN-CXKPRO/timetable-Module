@@ -4,17 +4,32 @@
 #include <stdint.h>
 
 #include "firmware.h"
+#include "calendar_store.h"
 #include "layout.h"
 #include "schedule_store.h"
 #include "ui.h"
 
+#define ROW_READ_CAL 0xFFFEu   /* 从系统日历库读取，不是普通条目 */
+
 static void *s_root;
+
+/* 读取结果缓存：页面会重建，结果要跨重建保留 */
+static int s_cal_count = -1;
+static cal_item s_cal_first;
 
 static void on_test_row(uint32_t index)
 {
     if (index == 0u) {
         tt_schedule_preset(tt_ui_draft());
         tt_ui_goto(TT_PAGE_FORM);
+        return;
+    }
+    if (index == ROW_READ_CAL) {
+        cal_item items[4];
+        int n = cal_load(items, 4);
+        s_cal_count = n;
+        if (n > 0) s_cal_first = items[0];
+        tt_ui_goto(TT_PAGE_TEST);
     }
 }
 
@@ -63,6 +78,35 @@ int32_t tt_test_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     row = tt_ui_row(content, "新增日程", "点开设置并保存", 0u);
     if (row != 0) align_to(row, content, TT_ALIGN_TOP_MID, 0, TT_CARD_TOP);
     prev = row;
+
+    /* 读取系统日历库（/data/app/calendar/calendar.db） */
+    row = tt_ui_row(content, "读取系统日历", "从 calendar.db 读", ROW_READ_CAL);
+    if (row != 0) {
+        if (prev != 0) align_to(row, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_ROW_GAP);
+        prev = row;
+    }
+
+    if (s_cal_count >= 0) {
+        char line[64];
+        int at = 0;
+        const char *n = (s_cal_count > 0) ? s_cal_first.title : "\0";
+        line[at++] = 'N';
+        line[at++] = '=';
+        line[at++] = (char)('0' + (s_cal_count > 9 ? 9 : s_cal_count));
+        line[at++] = ' ';
+        /* 末尾带最近一次写入的错误码，方便真机排错 */
+        line[at++] = 'e';
+        line[at++] = (char)('0' + (cal_last_error() < 0 ? 1 : 0));
+        line[at++] = ' ';
+        while (at < 60 && *n != '\0') line[at++] = *n++;
+        line[at] = '\0';
+        {
+            void *tip = tt_ui_label_cn(content, line, 18);
+            if (tip != 0 && prev != 0) {
+                align_to(tip, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_LABEL_GAP);
+            }
+        }
+    }
 
     count = tt_store_load(items, TT_MAX_SCHEDULES);
     for (i = 0; i < count; i++) {

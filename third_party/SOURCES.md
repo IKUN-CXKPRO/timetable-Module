@@ -57,3 +57,11 @@ Chaos 与 Canopus 均为 AGPL-3.0-only。本项目沿用 AGPL-3.0-only（见根�
 - `platform/abi/softfp.c` 为自写的精简实现（就近偶数舍入，denormal 置零），
   覆盖 `__aeabi_d*` 与 `__aeabi_*divmod`；主机对拍 465 万次 0 失败。
 - 参考了 GCC libgcc 的 ARM `ieee754-df.S` 与 ARM RTABI 的调用约定，未复制其代码。
+
+## 字体说明（无法用第三方库解决）
+
+固件默认字体是 `MONTSERRAT_14`（纯 ASCII），中文字体由 freetype 在开机时按字号建好、挂在
+`lv_style_t` 上（`/resource/font/MiSans-*.ttf`），没有静态 `lv_font_t` 可直接引用，
+也不导出 `lv_freetype_font_create`。因此模块在运行期用 `style_get_text_font`
+（`0x0C4BF87C`，Chaos 在 043 真机验证过）从系统样式表里按行高挑一个中文字体，
+再用 `lv_obj_set_style_text_font`（`0x0C588E79`）套到自己的标签上。
