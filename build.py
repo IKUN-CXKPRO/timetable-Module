@@ -251,11 +251,15 @@ def render_installer(target: Target) -> bytes:
         raise SystemExit(f"缺少设备族钩子：device-{family}.lua")
     template = (ROOT / "loader" / "watchface" / "templates" / "installer.lua").read_text(encoding="utf-8")
     progress = (ROOT / "loader" / "watchface" / "lua" / "progress.lua").read_text(encoding="utf-8")
+    ui = (ROOT / "loader" / "watchface" / "lua" / "installer_ui.lua").read_text(encoding="utf-8")
+    device_meta = tomllib.loads(
+        (ROOT / "devices" / target.device / "device.toml").read_text(encoding="utf-8"))
 
     stem = module["module_id"]
     config = {
         "token": stem,
         "title": f"{module['display_name']} 安装器",
+        "device_name": device_meta.get("device_model", target.device),
         "data_dir": f"/data/{stem}",
         "device": f"/dev/{stem}",
         "icon_name": f"{stem}_icon.bin",
@@ -273,6 +277,7 @@ def render_installer(target: Target) -> bytes:
     source = template
     replacements = {
         "-- @CONFIG@": "local CONFIG = " + lua_value(config),
+        "-- @UI@": "local installer_ui = (function()\n" + ui + "\nend)()",
         "-- @PROGRESS@": "local progress = (function()\n" + progress + "\nend)()",
         "-- @DEVICE@": device_hook.read_text(encoding="utf-8").rstrip("\n"),
     }

@@ -33,7 +33,7 @@ dist/10pro-3.101.043/
 ## 模块怎么工作
 
 ```text
-安装器 Lua（UI 线程）
+安装表盘（点击「安装课程表」按钮）
    │  mkdir /data/timetable → 写 .ko 与图标（逐字节回读）
    │  insmod /data/timetable/timetable.ko timetable
    │  写 "R" 到 /dev/timetable
@@ -45,6 +45,10 @@ dist/10pro-3.101.043/
    ▼
 桌面出现「课程表」；点击 → 固件调本模块的 on_create → 建原生卡片
 ```
+
+安装器界面遵循 Minecraft 安装器规范（居中标题 / 状态区 / 单个主按钮 + 进度协程），
+版式与字号照搬，仅换配色（深蓝底 `0x1B2130` + 蓝按钮 `0x2F6BFF`）。
+`loader/watchface/lua/installer_ui.lua` 是视图，`templates/installer.lua` 是流程，构建时内联。
 
 关键点：`app_install` 与页面对象创建**必须在 UI 线程**。insmod 在 shell 上下文，所以构造器只做 `register_driver`，真正的登记推迟到 Lua 写设备节点时 —— 这是 Chaos 的同款做法。
 

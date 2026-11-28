@@ -18,6 +18,16 @@
 
 未复制：Chaos 的 supervisor 二进制、Rust UI、安装器 Lua、任何业务代码。
 
+## Minecraft（AGPL-3.0-only）
+
+来源：`Research/Minecraft`（本地副本）。
+
+| 用途 | 复用的内容 | 本项目落点 |
+|---|---|---|
+| 安装器界面规范 | `WatchFace/scripts/lua/installer_ui.lua` 的版式、字号与交互（居中标题 / 状态区 / 单按钮 / `set_action` / `on_click`） | `loader/watchface/lua/installer_ui.lua`（几何照搬，配色与文案改为课程表） |
+
+未复制：MC 的游戏负载、native loader、CPC2 管理面板与业务逻辑。
+
 ## Canopus（AGPL-3.0-only）
 
 仅作为**地址交叉核对**来源使用，仓库内已不再引入任何 Canopus 文件。
