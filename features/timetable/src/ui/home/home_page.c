@@ -8,16 +8,19 @@
 #include "layout.h"
 #include "schedule_store.h"
 #include "ui.h"
+#include "sync.h"
 
 #define TT_PAGE_TITLE "课程表"
 #define ROW_DATE_CARD 0xFF00u
 #define ROW_SETTINGS  0xFF01u
+#define ROW_SYNC      0xFF03u
 #define ROW_ABOUT     0xFF02u
 
 static void *s_root;
 static void *s_content;
 static void *s_timer;
 static uint32_t s_dirty;
+static uint32_t s_active,s_sync_revision;
 
 static uint16_t s_view_year;
 static uint8_t s_view_month;
@@ -54,6 +57,8 @@ static void on_home_row(uint32_t index)
         s_dirty = 1u;
     } else if (index == ROW_SETTINGS) {
         tt_ui_goto(TT_PAGE_SETTINGS);
+    } else if (index == ROW_SYNC) {
+        tt_ui_goto(TT_PAGE_SYNC);
     } else if (index == ROW_ABOUT) {
         tt_ui_goto(TT_PAGE_ABOUT);
     } else if (index >= 1u && index <= (uint32_t)s_tbl.course_count) {
@@ -123,6 +128,7 @@ static void build_home_content(void *content)
     now_mins = (int)nh * 60 + (int)nm;
 
     (void)tt_course_table_load(&s_tbl);
+    s_sync_revision=tt_sync_revision();
     week = tt_course_week_of(&s_tbl, s_view_year, s_view_month, s_view_day);
     dow = calc_dow(s_view_year, s_view_month, s_view_day);
 
@@ -192,6 +198,12 @@ static void build_home_content(void *content)
         }
     }
 
+    row = tt_ui_row(content, "同步", "连接手机插件同步课表", ROW_SYNC);
+    if (row != 0 && prev != 0) {
+        align_to(row, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_ROW_GAP + 6);
+        prev = row;
+    }
+
     row = tt_ui_row(content, "设置", "日程同步与课表信息", ROW_SETTINGS);
     if (row != 0 && prev != 0) {
         align_to(row, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_ROW_GAP + 6);
@@ -228,7 +240,9 @@ static void rebuild_home(void)
 static void home_timer_cb(void *timer)
 {
     (void)timer;
-    if (!s_dirty || s_root == 0) return;
+    if (!s_active || s_root == 0) return;
+    if (s_sync_revision != tt_sync_revision()) s_dirty = 1u;
+    if (!s_dirty) return;
     s_dirty = 0u;
     rebuild_home();
 }
@@ -253,6 +267,7 @@ int32_t tt_home_on_create(uint32_t page, uint32_t root, uint32_t start_data)
 
     (void)page; (void)start_data;
     s_root = (void *)(uintptr_t)root;
+    s_active = 1u;
     if (root == 0u) return -1;
     s_dirty = 0u;
 
@@ -272,18 +287,28 @@ int32_t tt_home_on_create(uint32_t page, uint32_t root, uint32_t start_data)
 int32_t tt_home_on_resume(uint32_t page)
 {
     (void)page;
+    s_active = 1u;
     rebuild_home();
     return 0;
 }
 
-int32_t tt_home_on_pause(uint32_t page) { (void)page; return 0; }
+int32_t tt_home_on_pause(uint32_t page) { (void)page; s_active=0u; return 0; }
 int32_t tt_home_on_destroy(uint32_t page) { (void)page; return 0; }
 
 int32_t tt_home_on_ui_destroy(uint32_t page)
 {
     (void)page;
+    s_active=0u;
     s_root = 0;
     s_content = 0;
     s_dirty = 0u;
     return 0;
+}
+
+void tt_home_stop_timer(void)
+{
+#ifdef FW_LV_TIMER_DELETE
+    if(s_timer)((void (*)(void *))(uintptr_t)FW_LV_TIMER_DELETE)(s_timer);
+    s_timer=0;
+#endif
 }

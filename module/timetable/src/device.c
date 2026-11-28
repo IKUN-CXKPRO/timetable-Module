@@ -10,6 +10,7 @@
 #include "firmware.h"
 #include "timetable.h"
 #include "sync.h"
+#include "ui.h"
 
 static volatile tt_status s_status;
 static volatile uint8_t s_busy;
@@ -87,6 +88,7 @@ static int tt_write(void *file, const void *buf, uint32_t len)
 
     switch (cmd[0]) {
     case TT_CMD_PREPARE_UNLOAD:
+        tt_ui_stop_timers();
         tt_status_set(tt_sync_prepare_unload(), 0x55u);
         break;
     case TT_CMD_REGISTER:

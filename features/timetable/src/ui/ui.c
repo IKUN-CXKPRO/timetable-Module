@@ -493,3 +493,11 @@ void tt_ui_course_detail_open(const tt_course *cr, const tt_course_table *tbl)
 
 const tt_course *tt_ui_course_detail_course(void) { return &s_detail_course; }
 const tt_course_table *tt_ui_course_detail_table(void) { return s_detail_tbl; }
+
+void tt_ui_stop_timers(void)
+{
+    extern void tt_home_stop_timer(void),tt_settings_stop_timer(void);
+    extern void tt_form_stop_timer(void),tt_kbd_stop_timer(void);
+    tt_home_stop_timer();tt_settings_stop_timer();tt_form_stop_timer();tt_kbd_stop_timer();
+    tt_sync_ui_stop_timer();
+}

@@ -164,3 +164,11 @@ int32_t tt_settings_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     if (s_timer == 0 && tcr != 0) s_timer = tcr((void *)settings_timer_cb, 20u, 0u);
     return 0;
 }
+
+void tt_settings_stop_timer(void)
+{
+#ifdef FW_LV_TIMER_DELETE
+    if(s_timer)((void (*)(void *))(uintptr_t)FW_LV_TIMER_DELETE)(s_timer);
+    s_timer=0;
+#endif
+}

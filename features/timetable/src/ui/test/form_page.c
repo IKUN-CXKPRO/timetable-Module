@@ -313,3 +313,11 @@ int32_t tt_form_on_ui_destroy(uint32_t page)
     s_dirty = 0u;
     return 0;
 }
+
+void tt_form_stop_timer(void)
+{
+#ifdef FW_LV_TIMER_DELETE
+    if(s_timer)((void (*)(void *))(uintptr_t)FW_LV_TIMER_DELETE)(s_timer);
+    s_timer=0;
+#endif
+}
