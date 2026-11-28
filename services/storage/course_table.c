@@ -497,6 +497,19 @@ int tt_course_sync_to_calendar(const tt_course_table *tbl)
         }
     }
 
+    /* The native calendar prepends decoded entries, displaying the last
+     * stored item first. Publish latest first so its list reads earliest
+     * first. Sort actual timestamps: imported courses need not be ordered. */
+    for (int i = 1; i < count; i++) {
+        cal_item item = batch[i];
+        int j = i;
+        while (j > 0 && batch[j - 1].start < item.start) {
+            batch[j] = batch[j - 1];
+            j--;
+        }
+        batch[j] = item;
+    }
+
     if (cal_sync_batch(batch, count) != 0) return -2;
     return count;
 }

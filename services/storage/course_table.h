@@ -51,7 +51,8 @@ int tt_course_week_of(const tt_course_table *tbl, uint16_t y, uint8_t m, uint8_t
 int tt_course_period_time(const tt_course_table *tbl, uint8_t period,
                           uint8_t *sh, uint8_t *sm, uint8_t *eh, uint8_t *em);
 
-/* 将未来 7 天内的课程同步到 /data/app/calendar/calendar.db 并刷新系统日历；返回同步条数或负错误码。 */
+/* 将未来 7 天内的课程按开始时间从晚到早写入系统日历，使原生列表从早到晚显示。
+ * 返回同步条数或负错误码。 */
 int tt_course_sync_to_calendar(const tt_course_table *tbl);
 
 #endif /* TIMETABLE_COURSE_TABLE_H */
