@@ -44,6 +44,19 @@ static void format_cal_status(char *line)
         while (k > 0) line[at++] = tmp[--k];
     }
     line[at++] = ' '; line[at++] = 'E'; line[at++] = (char)('0' + (err < 0 ? 1 : 0));
+    if (s_cal_count > 0 && s_cal_first.start > 0u) {
+        typedef int32_t *(*localtime_r_fn)(const void *, int32_t *);
+        int64_t ts = (int64_t)s_cal_first.start;
+        int32_t tm[11];
+        int k;
+        for (k = 0; k < 11; k++) tm[k] = 0;
+        if (((localtime_r_fn)(uintptr_t)FW_LOCALTIME_R)(&ts, tm) != 0) {
+            char hm[8];
+            tt_ui_time_text(hm, (uint32_t)tm[2], (uint32_t)tm[1]);
+            line[at++] = ' ';
+            for (k = 0; hm[k] != '\0' && at < 60; k++) line[at++] = hm[k];
+        }
+    }
     line[at++] = ' ';
     while (at < 60 && *n != '\0') line[at++] = *n++;
     line[at] = '\0';

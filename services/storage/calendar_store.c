@@ -462,5 +462,10 @@ int cal_append(const cal_item *item)
         s_last_error = -30;   /* kv_store / commit 失败 */
     }
     unqlite_close(db);
+    if (rc == 0) {
+        /* 通知系统日历重读 /data/app/calendar/calendar.db 到内存链表并刷新提醒 */
+        typedef void (*cal_reload_fn)(void);
+        ((cal_reload_fn)(uintptr_t)FW_CALENDAR_RELOAD)();
+    }
     return rc;
 }

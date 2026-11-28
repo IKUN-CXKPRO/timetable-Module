@@ -65,6 +65,9 @@ static void save_schedule(const tt_schedule *d)
 
     for (i = 0; i + 1u < CAL_TITLE_MAX && d->name[i] != '\0'; i++) it.title[i] = d->name[i];
     it.title[i] = '\0';
+    for (i = 0; i + 1u < CAL_TEXT_MAX && d->place[i] != '\0'; i++) it.field2[i] = d->place[i];
+    it.field2[i] = '\0';
+    it.field7 = d->remind;
 
     it.start = cal_at(d->year, d->month, d->day, d->start_hour, d->start_min);
     it.end = cal_at(d->year, d->month, d->day, d->end_hour, d->end_min);
@@ -219,9 +222,12 @@ int32_t tt_form_on_create(uint32_t page, uint32_t root, uint32_t start_data)
         prev = row;
     }
 
-    s_detail = tt_ui_label(content, "");
-    if (s_detail != 0 && prev != 0) {
-        align_to(s_detail, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_LABEL_GAP + 6);
+    s_detail = tt_ui_label_cn(content, " ", 20);
+    if (s_detail != 0) {
+        set_size(s_detail, TT_CONTENT_WIDTH - 24, 140);
+        if (prev != 0) {
+            align_to(s_detail, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_LABEL_GAP + 6);
+        }
     }
     refresh_detail();
     return 0;

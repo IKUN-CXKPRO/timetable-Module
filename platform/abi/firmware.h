@@ -85,6 +85,9 @@
 #define FW_CLOCK_GETTIME UINT32_C(0x0C201FE1)   /* int(clockid, {i64 sec, i32 nsec}) */
 #define FW_LOCALTIME_R UINT32_C(0x0C1F49AD)     /* tm*(const time_t*, i32 tm[11]) */
 
+/* ---- 系统日历（calendar） ---- */
+#define FW_CALENDAR_RELOAD UINT32_C(0x0C4E4719) /* void(void) 重读 calendar.db 到内存链表并注册提醒 */
+
 /* ---- 文件 IO（脚本侧装载用） ---- */
 #define FW_OPEN UINT32_C(0x0C1D0A29)
 #define FW_CLOSE UINT32_C(0x0C1B9D81)
