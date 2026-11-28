@@ -15,6 +15,14 @@ instruction_set = "thumb2"
 float_abi = "soft"
 module_loader = "band11-bootstrap-elf32-rel"
 
+phone_sync = true
+extra_sources = [
+  "features/phone_sync/protocol/chaos_connect.c",
+  "features/phone_sync/protocol/chaos_files.c",
+  "platform/backends/chaos_connect/chaos_io.c",
+  "platform/backends/chaos_connect/bridge.c",
+]
+
 [loader]
 elf_type = "ET_REL"
 loader_family = "band11-bootstrap"

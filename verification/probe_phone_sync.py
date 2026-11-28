@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Execute production ARM bridge/codec using exact .043 crypto instructions.
+"""Execute production ARM bridge/codec using exact-target crypto instructions.
 Adapted from Chaos probe_chaos_connect.py (AGPL-3.0-only).
 AES primitive, timers, file dispatch and radio are explicit test seams.
 """
 from pathlib import Path
-import argparse, hashlib, shutil, struct, subprocess, tempfile
+import argparse, hashlib, shutil, struct, subprocess, tempfile, re
 from elftools.elf.elffile import ELFFile
 from unicorn.arm_const import *
 from phone_sync.machine import Machine, RETURN
@@ -13,16 +13,19 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('image',type=Path)
-    image=parser.parse_args().image.read_bytes()
-    assert hashlib.sha256(image).hexdigest()=='519307675665e4866d722a8119a98589c397b614ac3294cb87bfc86de45756ec'
-    m=Machine(image)
+    parser.add_argument('--target',default='10pro-3.101.043',choices=['10pro-3.101.043','q66-4.100.188'])
+    args=parser.parse_args();image=args.image.read_bytes();q66=args.target.startswith('q66-')
+    expected='d8c517e3e9a7414876492e940e3e9d5b19de35619ceace1c079e3e097499e325' if q66 else '519307675665e4866d722a8119a98589c397b614ac3294cb87bfc86de45756ec'
+    assert hashlib.sha256(image).hexdigest()==expected
+    abi={k:int(v,0) for k,v in re.findall(r'#define (\w+) (0x[0-9a-fA-F]+|[0-9]+)u?',(ROOT/'firmwares'/args.target/'sync_abi.h').read_text())}
+    m=Machine(image,initialize_data=not q66)
     with tempfile.TemporaryDirectory() as tmp:
         tmp=Path(tmp);objects=[]
         for name in ['platform/backends/chaos_connect/bridge.c','features/phone_sync/protocol/chaos_connect.c','verification/phone_sync/arm.c','platform/abi/aeabi_mem.c']:
             obj=tmp/(Path(name).stem+'.o');objects.append(str(obj))
             subprocess.run(['clang','--target=arm-none-eabi','-mcpu=cortex-m33','-mthumb','-mfloat-abi=soft',
                 '-ffreestanding','-fno-builtin','-ffunction-sections','-fdata-sections','-Os','-Wall','-Wextra','-Werror',
-                '-I'+str(ROOT/'features/phone_sync/protocol'),'-I'+str(ROOT/'firmwares/10pro-3.101.043'),
+                '-I'+str(ROOT/'features/phone_sync/protocol'),'-I'+str(ROOT/'firmwares'/args.target),
                 '-c',str(ROOT/name),'-o',str(obj)],check=True)
         elf=tmp/'probe.elf';ld=shutil.which('ld.lld') or '/opt/homebrew/bin/ld.lld'
         subprocess.run([ld,'-Ttext=0x10000000','--entry=chaos_bridge_start',*objects,'-o',str(elf)],check=True)
@@ -42,25 +45,59 @@ def main():
             assert m.u.reg_read(UC_ARM_REG_PC)==RETURN
             return m.u.reg_read(UC_ARM_REG_R0)
         def word(addr):return struct.unpack('<I',m.u.mem_read(addr,4))[0]
-        h=0x123;session=[0x20058000];crypto=0x20059000;head=0x200e16b8;node=0x2005a000;conn=0x2005b000;buf=0x20060000
+        h=0x123;session=[0x20058000];crypto=0x20059000;head=abi['L2_CONNECTIONS'];node=0x2005a000;conn=0x2005b000;buf=0x20060000
         m.put(head,0,node);m.put(node,head,head,0,conn);m.put(conn+12,0x20017001)
-        m.u.mem_write(conn+6,struct.pack('<H',h));m.u.mem_write(conn+0x52,struct.pack('<H',4096))
-        m.put(0x20125700,0x2005c000);m.put(0x201259e4,0x2005d000)
-        m.hooks[0xc7d7e94]=lambda u:session[0] if u.reg_read(UC_ARM_REG_R0)==h else 0
-        for addr in [0xc588128,0xc2e3994,0xc2e3b84]:m.hooks[addr]=lambda u:0
-        m.hooks[0xc587ed0]=lambda u:0x2005e000
+        m.u.mem_write(conn+6,struct.pack('<H',h));m.u.mem_write(conn+abi['L2_MTU_OFFSET'],struct.pack('<H',4096))
+        m.put(abi['OWNER_LOOP'],0x2005c000);m.put(abi['BT_LOOP'],0x2005d000)
+        if q66:
+            # Execute the exact native lookup: sessions and SAR connections
+            # use distinct lists, even though both contain a handle field.
+            session_head=0x200a525c
+            m.put(session_head,session[0],session[0]);m.put(session[0],session_head,session_head)
+            m.u.mem_write(session[0]+14,struct.pack('<H',h))
+            assert call(abi['L2_SESSION'],h)==session[0]
+            assert call(abi['L2_SESSION'],h+1)==0
+            # Native timer init writes the .188 header on an owner loop.
+            loop=0x2005c000;native_timer=0x20061000
+            m.put(loop+8,loop+8,loop+8)
+            m.u.mem_write(native_timer,bytes(88)+b'guard88!')
+            assert call(abi['TIMER_INIT'],loop,native_timer)==0
+            assert word(native_timer+4)==loop and m.u.mem_read(native_timer+8,1)==b'\x0d'
+            assert word(native_timer+44)==8
+            assert bytes(m.u.mem_read(native_timer+88,8))==b'guard88!'
+        m.hooks[abi['L2_SESSION']&~1]=lambda u:session[0] if u.reg_read(UC_ARM_REG_R0)==h else 0
+        for addr in [abi['L2_TIMER_DELETE']&~1,abi['TIMER_INIT']&~1,abi['TIMER_START']&~1]:m.hooks[addr]=lambda u:0
+        m.hooks[abi['L2_TIMER']&~1]=lambda u:0x2005e000
         closes=[]
-        m.hooks[0xc2db874]=lambda u:closes.append((u.reg_read(UC_ARM_REG_R0),u.reg_read(UC_ARM_REG_R1))) or 0
+        m.hooks[abi['UV_CLOSE']&~1]=lambda u:closes.append((u.reg_read(UC_ARM_REG_R0),u.reg_read(UC_ARM_REG_R1))) or 0
         original=[]
-        m.hooks[0xc7d6e6c]=lambda u:original.append(bytes(m.u.mem_read(u.reg_read(UC_ARM_REG_R3),word(u.reg_read(UC_ARM_REG_SP))))) or 0
-        m.hooks[0x20017000]=m.hooks[0xc7d6e6c] # pre-existing hook must be chained
-        m.hooks[0xc7d05b4]=lambda u:crypto
+        def passthrough(u):
+            p=u.reg_read(UC_ARM_REG_R3);sp=u.reg_read(UC_ARM_REG_SP)
+            if q66:
+                offset=word(sp);n=word(sp+4)
+                assert offset==2 and p==buf
+                p+=17+offset
+            else:n=word(sp)
+            original.append(bytes(m.u.mem_read(p,n)));return 0
+        m.hooks[abi['L2_RX']&~1]=passthrough
+        m.hooks[0x20017000]=passthrough # pre-existing hook must be chained
+        m.hooks[0xc9918d8 if q66 else 0xc7d05b4]=lambda u:crypto
         m.u.mem_write(crypto,bytes(range(64))+b'\x01'+bytes(15));before=bytes(m.u.mem_read(crypto,64))
-        for addr in [0xc702828,0xc702850,0xc240de8,0xc240e4c,0xc240df8]:m.hooks[addr]=lambda u:0
+        for addr in ([0xc7fe44c,0xc7fe19c,0xc36db60,0xc36db8c,0xc36e334] if q66 else [0xc702828,0xc702850,0xc240de8,0xc240e4c,0xc240df8]):m.hooks[addr]=lambda u:0
+        if q66:
+            def memcpy(u):
+                dst=u.reg_read(UC_ARM_REG_R0);src=u.reg_read(UC_ARM_REG_R1);n=u.reg_read(UC_ARM_REG_R2)
+                if n:m.u.mem_write(dst,bytes(m.u.mem_read(src,n)))
+                return dst
+            def memset(u):
+                dst=u.reg_read(UC_ARM_REG_R0);value=u.reg_read(UC_ARM_REG_R1)&255;n=u.reg_read(UC_ARM_REG_R2)
+                if n:m.u.mem_write(dst,bytes([value])*n)
+                return dst
+            m.hooks[0xc721100]=memcpy;m.hooks[0xc721458]=memset
         def aes(u):
             n=u.reg_read(UC_ARM_REG_R1);sp=u.reg_read(UC_ARM_REG_SP);src=word(sp+4);dst=word(sp+8)
             m.u.mem_write(dst,bytes(x^0xa5 for x in m.u.mem_read(src,n)));m.u.mem_write(u.reg_read(UC_ARM_REG_R3),bytes(16));return 0
-        m.hooks[0xc242650]=aes
+        m.hooks[0xc36e2b2 if q66 else 0xc242650]=aes
         attempts=[];fail=[True]
         def send(u):
             p=u.reg_read(UC_ARM_REG_R1);n=struct.unpack('<H',m.u.mem_read(p+8,2))[0];payload=word(p+4)
@@ -68,7 +105,7 @@ def main():
             plain=bytes(m.u.mem_read(payload,n));m.u.mem_write(payload,bytes(x^0xa5 for x in plain));attempts.append(plain)
             if fail[0]:fail[0]=False;return 0xffffffff
             return 0
-        m.hooks[0xc7d719c]=send
+        m.hooks[abi['L2_SEND']&~1]=send
         # A loaded module is silent until the receive action opens the gate.
         assert call('chaos_bridge_enabled')==0
         assert call('chaos_bridge_start')==0xffffffff
@@ -83,14 +120,22 @@ def main():
         def packet(f,pid,namespace=b'TimetableConnect'):
             basic=blob(1,namespace)+blob(2,b'')
             return b'\x08\x00\x10'+v(pid)+blob(22,blob(9,blob(1,basic)+blob(2,f)))
-        def rx(f,pid=0x12340001,namespace=b'TimetableConnect',ch=1):
-            encrypted=bytes(x^0xa5 for x in packet(f,pid,namespace));m.u.mem_write(buf,encrypted)
+        def rx(f,pid=0x12340001,namespace=b'TimetableConnect',ch=1,capacity=None):
+            encrypted=bytes(x^0xa5 for x in packet(f,pid,namespace))
+            if q66:
+                m.u.mem_write(buf,bytes(19)+encrypted)
+                m.u.mem_write(buf+12,struct.pack('<HH',len(encrypted)+2 if capacity is None else capacity,len(encrypted)+2))
+            else:m.u.mem_write(buf,encrypted)
             for reg,value in zip((UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R2,UC_ARM_REG_R3),(h,ch,2,buf)):m.u.reg_write(reg,value)
-            m.put(0x2001e000,len(encrypted));m.u.reg_write(UC_ARM_REG_SP,0x2001e000);m.u.reg_write(UC_ARM_REG_LR,RETURN|1)
+            m.put(0x2001e000,*((2,len(encrypted)) if q66 else (len(encrypted),)));m.u.reg_write(UC_ARM_REG_SP,0x2001e000);m.u.reg_write(UC_ARM_REG_LR,RETURN|1)
             m.u.emu_start(receive|1,RETURN,count=4000000);assert m.u.reg_read(UC_ARM_REG_PC)==RETURN
             return encrypted
         for ns in (b'ChaosConnect',b'OtherApp'):
             wire=rx(frame(1),namespace=ns);assert original[-1]==wire
+        if q66:
+            old=len(original);wire=rx(frame(1),capacity=0)
+            assert len(original)==old+1 and original[-1]==wire
+            call('owner_tick');assert word(syms['test_dispatches'])==0
         assert bytes(m.u.mem_read(crypto,64))==before
         rx(frame(1));call('owner_tick');assert word(syms['test_dispatches'])==1
         assert word(syms['test_chunk'])==2048
@@ -141,7 +186,7 @@ def main():
         for handle,callback in closes:call(callback,handle)
         assert call('chaos_bridge_prepare_unload')==0
         assert call('chaos_bridge_start')==0xffffffff
-        print('PASS ARM: idle gate, cancel/reopen and stale-frame rejection, namespace passthrough, real crypto wrapper, handshake/prefix, immutable send retry, lost session, eight-frame window, hook chaining/unload guard, asynchronous unload')
+        print(args.target, 'PASS ARM: idle gate, cancel/reopen and stale-frame rejection, namespace passthrough, real crypto wrapper, handshake/prefix, immutable send retry, lost session, eight-frame window, hook chaining/unload guard, asynchronous unload')
         print('Firmware instruction/host evidence only; physical plugin and Bluetooth remain untested.')
 
 if __name__=='__main__':main()

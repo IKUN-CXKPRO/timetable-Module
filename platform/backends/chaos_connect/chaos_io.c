@@ -1,4 +1,4 @@
-/* Exact p67/3.101.043 VFS entry points. */
+/* Target-selected NuttX VFS entry points (sync_abi.h). */
 #include "chaos_io.h"
 #include <stddef.h>
 #define NUTTX_O_RDONLY 1u

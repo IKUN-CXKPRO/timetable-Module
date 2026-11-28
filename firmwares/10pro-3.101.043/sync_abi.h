@@ -6,6 +6,7 @@
 #define L2_SEND 0x0c7d719du
 #define L2_SESSION 0x0c7d7e95u
 #define L2_CRYPTO 0x0c7d46a5u
+#define L2_MTU_OFFSET 0x52u
 #define L2_CONNECTIONS 0x200e16b8u
 #define L2_TIMER 0x0c587ed1u
 #define L2_TIMER_DELETE 0x0c588129u

@@ -4,12 +4,12 @@ from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE
 from unicorn.arm_const import *
 FLASH=0x0C0C0000; DATA=0x2C0C0000; RETURN=0x2001F000
 class Machine:
-    def __init__(self, image):
+    def __init__(self, image, initialize_data=True):
         self.u=Uc(UC_ARCH_ARM,UC_MODE_THUMB|UC_MODE_MCLASS)
         for base in (FLASH,DATA):
             self.u.mem_map(base,(len(image)+4095)&~4095); self.u.mem_write(base,image)
         self.u.mem_map(0x20000000,0x200000)
-        for table,alias in ((0xAA8,0x1FE00000),(0xB20,0x20000000)):
+        for table,alias in (((0xAA8,0x1FE00000),(0xB20,0x20000000)) if initialize_data else ()):
             source,destination,end=struct.unpack_from('<3I',image,table)
             start=destination-alias; length=end-source
             page=start&~4095; size=((start-page+length+4095)&~4095)

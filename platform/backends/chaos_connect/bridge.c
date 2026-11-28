@@ -10,8 +10,16 @@ extern uint32_t chaos_connect_now_ms(void);
 #define TX_SLOTS (CC_WINDOW*2u)
 #define FN(a,t) ((t)(uintptr_t)(a))
 struct l2_packet {uint8_t channel,opcode;uint16_t reserved;void *payload;uint16_t len,padding;void *complete,*complete_cookie,*sent,*sent_cookie;};
-_Static_assert(sizeof(struct l2_packet)==28,"p67 L2 packet ABI");
+_Static_assert(sizeof(struct l2_packet)==28,"L2 packet ABI");
+#if L2_RX_BUFFERED
+#define RX_LENGTH_ARGS uint16_t offset,uint16_t n
+#define RX_LENGTH_PASS offset,n
+typedef void (*rx_fn)(uint16_t,uint8_t,uint8_t,void *,uint16_t,uint16_t);
+#else
+#define RX_LENGTH_ARGS uint16_t n
+#define RX_LENGTH_PASS n
 typedef void (*rx_fn)(uint16_t,uint8_t,uint8_t,void *,uint16_t);
+#endif
 typedef void *(*session_fn)(uint16_t);
 typedef int (*crypto_fn)(void *,int,uint16_t,const void *,void *);
 typedef int (*send_fn)(void *,const struct l2_packet *);
@@ -49,10 +57,10 @@ static void barrier(void){__asm__ volatile("dmb":::"memory");}
 static int ptr(uint32_t p){return !(p&3)&&((p>=0x20000000&&p<=0x2400ffff)||(p>=0x30000000&&p<=0x3fffffff));}
 static void copy(void *d,const void *s,uint32_t n){uint8_t *a=d;const uint8_t *b=s;for(uint32_t i=0;i<n;i++)a[i]=b[i];}
 uint32_t chaos_bridge_enabled(void){return wanted&&started;}
-static void original(uint16_t h,uint8_t ch,uint8_t op,void *p,uint16_t n){
+static void original(uint16_t h,uint8_t ch,uint8_t op,void *p,RX_LENGTH_ARGS){
     uint32_t callback=L2_RX;
     for(unsigned i=0;i<16;i++)if(hooks[i].conn&&hooks[i].handle==h){callback=hooks[i].previous;break;}
-    FN(callback,rx_fn)(h,ch,op,p,n);
+    FN(callback,rx_fn)(h,ch,op,p,RX_LENGTH_PASS);
 }
 /* UI-safe gate: no timer, LVGL, VFS, or radio calls from the switch callback. */
 void chaos_bridge_set_enabled(uint32_t enabled){
@@ -63,13 +71,19 @@ void chaos_bridge_set_enabled(uint32_t enabled){
     }
     unlock(mask);
 }
-static void receive(uint16_t h,uint8_t ch,uint8_t op,void *p,uint16_t n){
-    if(!wanted||!started||ch!=1||op!=2||!p||n>CC_MAX_WIRE){original(h,ch,op,p,n);return;}
+static void receive(uint16_t h,uint8_t ch,uint8_t op,void *p,RX_LENGTH_ARGS){
+    if(!wanted||!started||ch!=1||op!=2||!p||n>CC_MAX_WIRE){original(h,ch,op,p,RX_LENGTH_PASS);return;}
+    const void *encrypted=p;
+#if L2_RX_BUFFERED
+    uint32_t capacity=*(const uint16_t *)((const uint8_t *)p+L2_BUFFER_CAPACITY_OFFSET);
+    if((uint32_t)offset+n>capacity){original(h,ch,op,p,RX_LENGTH_PASS);return;}
+    encrypted=(const uint8_t *)p+L2_BUFFER_DATA_OFFSET+offset;
+#endif
     uint32_t received_epoch=epoch;
     void *s=FN(L2_SESSION,session_fn)(h);const uint8_t *frame;uint32_t size,id;
-    /* 0x0c7025e8 copies the IV to its stack: probing does not advance the
+    /* The exact-target CTR wrapper copies its IV to the stack: probing does not advance the
      * session cipher. Unrelated encrypted traffic is forwarded byte-for-byte. */
-    if(!s||FN(L2_CRYPTO,crypto_fn)(s,0,n,p,probe)!=0||cc_pb_unwrap(probe,n,&frame,&size,&id)!=1){original(h,ch,op,p,n);return;}
+    if(!s||FN(L2_CRYPTO,crypto_fn)(s,0,n,encrypted,probe)!=0||cc_pb_unwrap(probe,n,&frame,&size,&id)!=1){original(h,ch,op,p,RX_LENGTH_PASS);return;}
     struct cc_frame f;if(cc_decode(frame,size,&f)||f.flags||f.status||f.req!=(id&0xffffu))return;
     uint32_t mask=lock(),slot=rx_write;
     if(!wanted||!started||received_epoch!=epoch){unlock(mask);return;}
@@ -115,7 +129,7 @@ static uint16_t native_chunk(uint16_t h){
     for(unsigned i=0;i<64&&ptr(node)&&node!=L2_CONNECTIONS;i++){
         volatile uint32_t *list=(void *)(uintptr_t)node;uint32_t c=list[3];
         if(ptr(c)&&*(volatile uint16_t *)(uintptr_t)(c+6)==h){
-            uint32_t mtu=*(volatile uint16_t *)(uintptr_t)(c+0x52);
+            uint32_t mtu=*(volatile uint16_t *)(uintptr_t)(c+L2_MTU_OFFSET);
             /* SAR submit rejects len+1 >= negotiated mtu. Leave envelope/headroom. */
             if(mtu<=256)return 0;uint32_t n=mtu-128;return n>CC_CHUNK?CC_CHUNK:(uint16_t)n;
         }node=list[1];
