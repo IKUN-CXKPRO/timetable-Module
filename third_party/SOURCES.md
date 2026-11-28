@@ -68,8 +68,10 @@ Chaos 与 Canopus 均为 AGPL-3.0-only。本项目沿用 AGPL-3.0-only（见根�
 
 ## TimetableConnect（从 ChaosConnect 提取）
 
-- 来源：Chaos-Module `supervisor/bridge/{chaos_connect.*,chaos_files.c,chaos_io.*,bridge.c}`，AGPL-3.0-only。
+- 来源：Chaos-Module（commit `6135c49a1a9cc84da4ccb2e6e69d73d962163971`）`supervisor/bridge/{chaos_connect.*,chaos_files.c,chaos_io.*,bridge.c}`，AGPL-3.0-only。
 - 位置：`features/phone_sync/protocol/`、`platform/backends/chaos_connect/`、`firmwares/10pro-3.101.043/sync_abi.h`。
 - 复用 CCN1 帧/CRC、WearPacket 封装、文件事务、心跳租约、认证小米载波与双 owner 队列。
 - 改动：独立 TimetableConnect namespace；插件连接与权限默认开放；剔除 Android SPP、NSH、Chaos 设置与资源包安装；课程表提交通知；按目标编译及卸载清理。
 - 原始研究资料保持不变，许可证见 `LICENSES/AGPL-3.0-only.txt`。
+
+- 同步验证复用了 Chaos `chaos_connect_host.c`、`chaos_connect_arm.c`、`test_chaos_connect.py` 与 ARM probe 的相关代码，存放于 `verification/phone_sync/` 及 `verification/*phone_sync.py`，沿用 AGPL-3.0-only。
