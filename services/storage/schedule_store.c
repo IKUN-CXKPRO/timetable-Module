@@ -137,8 +137,10 @@ int tt_store_load(tt_schedule *out, int capacity)
         while (*p != '\0' && field < 22) {
             char *sep = p;
             int consumed;
+            int has_more;
             while (*sep != '\0' && *sep != '|') sep++;
-            if (*sep == '|') *sep = '\0';
+            has_more = (*sep == '|');
+            if (has_more) *sep = '\0';
             switch (field) {
             case 0: str_copy(item.name, p, TT_NAME_MAX); break;
             case 1: str_copy(item.place, p, TT_PLACE_MAX); break;
@@ -165,7 +167,8 @@ int tt_store_load(tt_schedule *out, int capacity)
             default: break;
             }
             field++;
-            p = (*sep == '\0') ? sep : sep + 1;
+            if (!has_more) break;
+            p = sep + 1;
         }
         if (item.repeat_interval == 0u) item.repeat_interval = 1u;
         if (item.end_year == 0u) {
