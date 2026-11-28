@@ -57,7 +57,7 @@ static void on_test_row(uint32_t index)
         return;
     }
     if (index == ROW_READ_CAL) {
-        cal_item items[4];
+        static cal_item items[4];
         int n = cal_load(items, 4);
         s_cal_count = n;
         if (n > 0) s_cal_first = items[0];

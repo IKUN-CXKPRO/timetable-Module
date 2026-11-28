@@ -49,7 +49,7 @@ static void append_time(char *buf, int *at, uint32_t hour, uint32_t minute)
  */
 static void save_schedule(const tt_schedule *d)
 {
-    cal_item it;
+    static cal_item it;
     uint32_t i;
 
     it.title[0] = '\0';

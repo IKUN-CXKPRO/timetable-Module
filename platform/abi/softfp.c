@@ -416,7 +416,7 @@ double __aeabi_ul2d(uint64_t v)
     return r.d;
 }
 
-/* ---- 64 位除法：按 ARM RTABI 用 __value_in_regs 结构返回 ---- */
+/* ---- 64 位除法：严格按 ARM RTABI 在 r0:r1 返回 quot、r2:r3 返回 rem ---- */
 
 typedef struct {
     uint64_t quot;
@@ -428,7 +428,7 @@ typedef struct {
     int64_t rem;
 } sdivmod_t;
 
-static uint64_t udiv64(uint64_t n, uint64_t d, uint64_t *rem)
+static uint64_t __attribute__((used)) udiv64(uint64_t n, uint64_t d, uint64_t *rem)
 {
     uint64_t q = 0;
     uint64_t r = 0;
@@ -448,6 +448,51 @@ static uint64_t udiv64(uint64_t n, uint64_t d, uint64_t *rem)
     return q;
 }
 
+static int64_t __attribute__((used)) sdiv64(int64_t a, int64_t b, int64_t *rem_out)
+{
+    int sa = a < 0, sb = b < 0;
+    uint64_t ua = sa ? (uint64_t)(-a) : (uint64_t)a;
+    uint64_t ub = sb ? (uint64_t)(-b) : (uint64_t)b;
+    uint64_t rem = 0;
+    uint64_t q = udiv64(ua, ub, &rem);
+    if (rem_out) *rem_out = sa ? -(int64_t)rem : (int64_t)rem;
+    return (sa ^ sb) ? -(int64_t)q : (int64_t)q;
+}
+
+#if defined(__arm__) || defined(__thumb__)
+/*
+ * Clang 不支持 ARMCC 的 __value_in_regs，直接返回 16B 结构体会被编译成 sret（r0=输出指针），
+ * 导致调用方按 RTABI 传 r0:r1=a, r2:r3=b 时被解引用为指针而瞬间崩溃。
+ * 用 naked 包装严格按 RTABI 在 r0:r1 返回 quot，r2:r3 返回 rem。
+ */
+__attribute__((naked)) void __aeabi_uldivmod(void)
+{
+    __asm__ volatile(
+        "push {r4, lr}\n"
+        "sub sp, #16\n"
+        "add r4, sp, #8\n"
+        "str r4, [sp, #0]\n"
+        "bl udiv64\n"
+        "ldrd r2, r3, [sp, #8]\n"
+        "add sp, #16\n"
+        "pop {r4, pc}\n"
+    );
+}
+
+__attribute__((naked)) void __aeabi_ldivmod(void)
+{
+    __asm__ volatile(
+        "push {r4, lr}\n"
+        "sub sp, #16\n"
+        "add r4, sp, #8\n"
+        "str r4, [sp, #0]\n"
+        "bl sdiv64\n"
+        "ldrd r2, r3, [sp, #8]\n"
+        "add sp, #16\n"
+        "pop {r4, pc}\n"
+    );
+}
+#else
 udivmod_t __aeabi_uldivmod(uint64_t a, uint64_t b)
 {
     udivmod_t r;
@@ -458,12 +503,7 @@ udivmod_t __aeabi_uldivmod(uint64_t a, uint64_t b)
 sdivmod_t __aeabi_ldivmod(int64_t a, int64_t b)
 {
     sdivmod_t out;
-    int sa = a < 0, sb = b < 0;
-    uint64_t ua = sa ? (uint64_t)(-a) : (uint64_t)a;
-    uint64_t ub = sb ? (uint64_t)(-b) : (uint64_t)b;
-    uint64_t rem = 0;
-    uint64_t q = udiv64(ua, ub, &rem);
-    out.quot = (sa ^ sb) ? -(int64_t)q : (int64_t)q;
-    out.rem = sa ? -(int64_t)rem : (int64_t)rem;
+    out.quot = sdiv64(a, b, &out.rem);
     return out;
 }
+#endif
