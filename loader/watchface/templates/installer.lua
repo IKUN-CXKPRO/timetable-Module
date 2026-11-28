@@ -116,8 +116,11 @@ local function install(runner)
             if state then state:close() end
             if status and #status >= 16 then
                 local code, phase = u32(status, 4), u32(status, 12)
-                if (phase == 0x55 and code == 0) or (phase == 2 and code == 0xfffffffc) then
-                    -- Older versions return unknown-command (-4) and have no bridge.
+                if phase == 2 and code == 0xfffffffc then
+                    -- Older pages retained UI timers and cannot acknowledge teardown.
+                    error("旧版本不支持安全退出，请重启设备后安装", 0)
+                end
+                if phase == 0x55 and code == 0 then
                     stopped = true
                     break
                 end
