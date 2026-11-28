@@ -38,7 +38,7 @@
       "entry": "0xc3ac8f0",
       "entry_32_bytes": "80b5044a00af904202d008b1a0f716fa80bd00bf44d30b20b0b5064d04460146"
     },
-    "CAL_TOPIC_NOTIFY": {
+    "CAL_EVENT_PUBLISH": {
       "callable": "0xc8f379d",
       "entry": "0xc8f379c",
       "entry_32_bytes": "2de9f041804600af0c200e4615465df6bbf70446e8b10023c0e900868360d5b9"
@@ -50,6 +50,7 @@
     }
   },
   "globals": {
+    "CAL_DATA_CHANGED_EVENT": "0x1b0001",
     "CAL_PB_FIELDS": "0x2cc4addc",
     "CAL_LIST": "0x20085330",
     "CAL_LOADED": "0x200c3d6d",

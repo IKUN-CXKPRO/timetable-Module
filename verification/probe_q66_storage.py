@@ -203,7 +203,7 @@ def main():
         assert (cstr(reg(u, 0)), cstr(reg(u, 1))) == ('com.xiaomi.miwear.calendar', 'cal_calendar_data')
         notifications.append('model'); return 0
     def topic_notify(u):
-        assert (cstr(reg(u, 0)), reg(u, 1), reg(u, 2)) == ('cal_calendar_data', 0, 1)
+        assert (reg(u, 0), reg(u, 1), reg(u, 2)) == (0x001b0001, 0, 1)
         notifications.append('topic'); return 0
     m.put(0x20085330, 56, 0, 0)
     m.put(0x20084ec4+28, 0x20072000); m.put(0x20072000+0xbc, 0x20017301)

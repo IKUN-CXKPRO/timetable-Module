@@ -79,8 +79,8 @@ int tt_platform_calendar_reload(const uint8_t *data, uint32_t len)
         if (notify) ((void (*)(const char *, const char *))(uintptr_t)notify)(
             (const char *)(uintptr_t)CAL_APP_NAME, (const char *)(uintptr_t)CAL_TOPIC_NAME);
     }
-    ((void (*)(const char *, uint32_t, uint32_t))(uintptr_t)CAL_TOPIC_NOTIFY)(
-        (const char *)(uintptr_t)CAL_TOPIC_NAME, 0u, 1u);
+    ((void (*)(uint32_t, const void *, uint32_t))(uintptr_t)CAL_EVENT_PUBLISH)(
+        CAL_DATA_CHANGED_EVENT, 0, 1u);
     ((void_fn)(uintptr_t)CAL_UI_REFRESH)();
     return 0;
 }
