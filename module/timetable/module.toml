@@ -1,0 +1,30 @@
+# 课程表设备端模块清单
+#
+# build.py 读取本文件决定模块身份、源文件与头文件目录。
+# 目标（机型 + 固件）不在这里选，由 --target / --all 决定。
+
+schema = 1
+
+module_id = "timetable"          # ^[a-z][a-z0-9_]{0,15}$（ADR-CAN-003）
+display_name = "课程表"
+version = "1.0.0"
+version_code = 1
+lifecycle = "removable"          # 可由 Supervisor 卸载
+language = "c"
+
+sources = [
+  "src/timetable.c",
+]
+
+# 页面实现属于 presentation 层，按功能目录放置，由模块统一编译。
+extra_sources = [
+  "features/timetable/src/ui/home/home_page.c",
+]
+
+include_dirs = [
+  "include",
+  "features/timetable/src/ui/home",
+  "presentation/devices/10pro",
+]
+
+defines = []
