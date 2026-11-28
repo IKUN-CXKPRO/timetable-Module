@@ -1,8 +1,9 @@
 # 课程表插件同步协议（TimetableConnect v1）
 
 设备端从 ChaosConnect 提取，使用独立包名 `TimetableConnect`，CCN1 帧保持兼容。
-当前载波仅适配 **Xiaomi Smart Band 10 Pro / 3.101.043**。模块独立加载，不依赖 Chaos 或 Canopus 的运行实例。
-Band 11 / 4.100.188 保留正常构建，同步页显示“此固件暂不支持插件同步”，不调用 p67 地址。
+当前载波适配 **Xiaomi Smart Band 10 Pro / 3.101.043** 与 **Xiaomi Smart Band 11（q66）/ 4.100.188**。模块独立加载，不依赖 Chaos 或 Canopus 的运行实例。
+两目标共用帧格式、权限、文件事务及手机插件；底层地址与接收 ABI 分别由各自 `sync_abi.h` 选择。
+q66 使用原固件六参数缓冲回调、+17 数据区、+108 SAR MTU 和 88 字节 libuv 定时器，详见 [q66 ABI 证据](../../firmwares/q66-4.100.188/connect-abi.md)。
 
 本次提供设备端和协议资料，手机插件由调用方制作。尚未进行实体手机插件与手环的无线联调。
 
