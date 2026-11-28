@@ -11,14 +11,16 @@
 #include <dirent.h>
 #include <errno.h>
 static uint8_t replies[32][CC_MAX_FRAME];static unsigned lengths[32],used;
-static uint32_t now_ms=100,service_enabled=1,sync_error;
+static uint32_t now_ms=100,service_enabled,sync_error;
 int tt_test_clock(int clock_id,void *value){
     struct {int64_t sec;int32_t nsec;} *ts=value;
     (void)clock_id;ts->sec=now_ms/1000;ts->nsec=(now_ms%1000)*1000000;return 0;
 }
 void cc_test_time(uint32_t value){now_ms=value;}
 uint32_t chaos_bridge_enabled(void){return service_enabled;}
-void chaos_bridge_set_enabled(uint32_t value){service_enabled=value;}
+/* Host seam executes the owner's reset immediately; ARM probe checks the
+ * production asynchronous gate and stale queued frames separately. */
+void chaos_bridge_set_enabled(uint32_t value){if(!value)cc_files_reset();service_enabled=value;}
 int chaos_bridge_start(void){return 0;}
 int chaos_bridge_prepare_unload(void){service_enabled=0;return 0;}
 void cc_test_sync_error(uint32_t value){sync_error=value;}
@@ -29,7 +31,7 @@ int cc_reply(uint8_t flags,uint8_t op,uint8_t status,uint16_t req,const void *p,
  if(used>=32)abort();int size=cc_encode(replies[used],CC_MAX_FRAME,flags,op,status,req,p,n);if(size<0)abort();lengths[used++]=size;return 0;
 }
 int cc_test_reply(unsigned i,void *out){if(i>=used)return 0;memcpy(out,replies[i],lengths[i]);return lengths[i];}
-int cc_test_dispatch(const uint8_t *p,unsigned n){struct cc_frame f;used=0;int rc=cc_decode(p,n,&f);if(rc)return rc;cc_files_dispatch(&f);return 0;}
+int cc_test_dispatch(const uint8_t *p,unsigned n){struct cc_frame f;used=0;int rc=cc_decode(p,n,&f);if(rc)return rc;if(service_enabled)cc_files_dispatch(&f);return 0;}
 static const char *path(const char *name,char out[4096]){snprintf(out,4096,"%s%s",getenv("CHAOS_CONNECT_TEST_ROOT"),name);return out;}
 int32_t cc_io_open(const char *name,uint32_t flags){char b[4096];int f=flags&CC_IO_WRITE?O_WRONLY|O_CREAT|O_TRUNC:O_RDONLY;int fd=open(path(name,b),f,0600);return fd<0?-errno:fd;}
 int32_t cc_io_read(int32_t fd,void *p,uint32_t n){ssize_t r=read(fd,p,n);return r<0?-errno:r;}

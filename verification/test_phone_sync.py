@@ -31,12 +31,14 @@ class ConnectTests(unittest.TestCase):
         cls.c.cc_crc32.argtypes=[C.c_uint32,C.c_void_p,C.c_uint32];cls.c.cc_crc32.restype=C.c_uint32
         os.environ['CHAOS_CONNECT_TEST_ROOT']=str(cls.root)
         (cls.root/'data/timetable').mkdir(parents=True);(cls.root/'resource').mkdir()
-        cls.c.tt_sync_start()
+        if cls.c.tt_sync_status()!=6 or cls.c.tt_sync_receiving()!=0:
+            raise AssertionError('Sync must be idle before user starts receiving')
     @classmethod
     def tearDownClass(cls):cls.c.cc_files_reset();cls.work.cleanup()
     def setUp(self):
         self.c.cc_files_reset();self.c.cc_files_set_chunk(CHUNK)
         self.c.cc_test_fault(0,0);self.c.cc_test_sync_error(0);self.c.cc_test_time(100)
+        self.c.tt_sync_cancel();self.c.tt_sync_start()
         self.request(1)
     def request(self,op,payload=b'',req=1):
         wire=frame(op,req,payload);self.assertEqual(self.c.cc_test_dispatch(wire,len(wire)),0)
@@ -162,6 +164,29 @@ class ConnectTests(unittest.TestCase):
         out=C.create_string_buffer(4096)
         n=self.c.cc_pb_wrap(out,len(out),expected_frame,len(expected_frame),0x12341234)
         self.assertEqual(out.raw[:n],expected_packet)
+
+    def test_receive_action_and_cancel_discard_uncommitted_file(self):
+        target=self.root/'data/timetable/courses.json';target.write_bytes(b'previous')
+        self.assertEqual(self.c.tt_sync_receiving(),1)
+        self.assertEqual(self.open_write('/data/timetable/courses.json',3)[0],0)
+        self.assertEqual(self.request(0x21,struct.pack('<I',0)+b'new')[0],0)
+        revision=self.c.tt_sync_revision()
+        self.c.tt_sync_cancel()
+        self.assertEqual(self.c.tt_sync_receiving(),0)
+        self.assertEqual(self.c.tt_sync_status(),6)
+        self.assertEqual(target.read_bytes(),b'previous')
+        self.assertFalse(list(target.parent.glob('*.part')))
+        buf=C.create_string_buffer(4096)
+        # Disabled transport never answers HELLO or publishes a late COMMIT.
+        for wire in (frame(1),frame(0x22,payload=struct.pack('<I',zlib.crc32(b'new')))):
+            self.assertEqual(self.c.cc_test_dispatch(wire,len(wire)),0)
+            self.assertEqual(self.c.cc_test_reply(0,buf),0)
+        self.assertEqual(self.c.tt_sync_revision(),revision)
+        self.c.tt_sync_start()
+        self.assertEqual(self.c.tt_sync_receiving(),1)
+        self.assertEqual(self.request(0x30)[0],3) # cancelled session cannot resume
+        self.assertEqual(self.request(1)[0],0)
+        self.assertEqual(self.c.tt_sync_status(),3)
 
     def test_namespace_isolation(self):
         out=C.create_string_buffer(4096);f=frame(1)

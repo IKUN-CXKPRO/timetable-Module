@@ -69,6 +69,10 @@ def main():
             if fail[0]:fail[0]=False;return 0xffffffff
             return 0
         m.hooks[0xc7d719c]=send
+        # A loaded module is silent until the receive action opens the gate.
+        assert call('chaos_bridge_enabled')==0
+        assert call('chaos_bridge_start')==0xffffffff
+        assert word(conn+12)==0x20017001
         call('chaos_bridge_set_enabled',1);assert call('chaos_bridge_start')==0
         call('boot_tick');call('owner_tick');receive=word(conn+12);assert receive==syms['receive']
         def v(n):
@@ -108,6 +112,21 @@ def main():
         for req in range(2,10):rx(frame(0x30,req),0x12340000|req)
         for _ in range(4):call('owner_tick');call('bt_tick')
         assert word(syms['test_dispatches'])==count+8
+        # Cancel immediately gates queued and new traffic. Reopening must not
+        # replay frames from the previous receiving epoch.
+        rx(frame(0x30,10),0x1234000a)
+        count=word(syms['test_dispatches'])
+        call('chaos_bridge_set_enabled',0)
+        assert call('chaos_bridge_enabled')==0
+        rx(frame(1));call('owner_tick');call('bt_tick')
+        assert word(syms['test_dispatches'])==count
+        assert word(conn+12)==0x20017001
+        call('chaos_bridge_set_enabled',1);assert call('chaos_bridge_start')==0
+        for _ in range(8):call('owner_tick');call('bt_tick')
+        assert word(syms['test_dispatches'])==count
+        assert word(conn+12)==receive
+        rx(frame(1));call('owner_tick');call('bt_tick')
+        assert word(syms['test_dispatches'])==count+1
         # Shutdown closes on the two owners and waits for their completion callbacks.
         rx(frame(1));call('owner_tick')
         # If a later module wraps our RX, do not unload code it still references.
@@ -122,7 +141,7 @@ def main():
         for handle,callback in closes:call(callback,handle)
         assert call('chaos_bridge_prepare_unload')==0
         assert call('chaos_bridge_start')==0xffffffff
-        print('PASS ARM: namespace passthrough, real crypto wrapper, handshake/prefix, immutable send retry, lost session, eight-frame window, hook chaining/unload guard, asynchronous unload')
+        print('PASS ARM: idle gate, cancel/reopen and stale-frame rejection, namespace passthrough, real crypto wrapper, handshake/prefix, immutable send retry, lost session, eight-frame window, hook chaining/unload guard, asynchronous unload')
         print('Firmware instruction/host evidence only; physical plugin and Bluetooth remain untested.')
 
 if __name__=='__main__':main()

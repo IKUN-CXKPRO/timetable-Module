@@ -9,6 +9,14 @@ typedef void (*align_fn)(void *,uint32_t,int32_t,int32_t);
 typedef void (*align_to_fn)(void *,void *,uint32_t,int32_t,int32_t);
 static void *root_obj,*content,*timer;
 static uint32_t last_status,last_revision,active;
+enum { ROW_STATUS, ROW_RECEIVE };
+static void render(void);
+static void on_sync_row(uint32_t row){
+    if(row!=ROW_RECEIVE||!active)return;
+    if(tt_sync_receiving())tt_sync_cancel();
+    else tt_sync_start();
+    render();
+}
 
 static void render(void){
     if(!root_obj)return;
@@ -17,18 +25,15 @@ static void render(void){
     if(!content)return;
     ((size_fn)(uintptr_t)FW_LVX_OBJECT_SET_SIZE)(content,TT_CONTENT_WIDTH,TT_CONTENT_HEIGHT);
     ((align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN)(content,TT_ALIGN_TOP_MID,0,TT_CONTENT_TOP);
-    tt_ui_set_handler(0);
+    tt_ui_set_handler(on_sync_row);
     last_status=tt_sync_status();last_revision=tt_sync_revision();
-    void *previous=tt_ui_row(content,"插件连接",tt_sync_status_text(),0);
+    void *previous=tt_ui_row(content,"插件连接",tt_sync_status_text(),ROW_STATUS);
     if(previous)((align_fn)(uintptr_t)FW_LVX_OBJECT_ALIGN)(previous,TT_ALIGN_TOP_MID,0,TT_CARD_TOP);
     if(last_status==TT_SYNC_UNSUPPORTED)return;
-    const char *titles[]={"同步权限","接收课表","使用方法"};
-    const char *values[]={"全部权限已开放",last_revision?"课表已接收，返回主页查看":"等待插件发送课程表", "在手机课程表插件中连接并同步"};
-    for(unsigned i=0;i<3;i++){
-        void *row=tt_ui_row(content,titles[i],values[i],0);
-        if(row&&previous)((align_to_fn)(uintptr_t)FW_LV_OBJ_ALIGN_TO)(row,previous,TT_ALIGN_OUT_BOTTOM_MID,0,TT_ROW_GAP);
-        if(row)previous=row;
-    }
+    uint32_t receiving=tt_sync_receiving();
+    void *row=tt_ui_row(content,receiving?"取消接收":"接收课表",
+        receiving?"正在接收，点击停止":last_revision?"课表已接收，点击重新接收":"点击后允许插件同步课表",ROW_RECEIVE);
+    if(row&&previous)((align_to_fn)(uintptr_t)FW_LV_OBJ_ALIGN_TO)(row,previous,TT_ALIGN_OUT_BOTTOM_MID,0,TT_ROW_GAP);
 }
 #if TT_SYNC_AVAILABLE
 static void tick(void *unused){
@@ -47,7 +52,7 @@ int32_t tt_sync_on_create(uint32_t p,uint32_t root,uint32_t data){
     if(!root)return -1;
     root_obj=(void *)(uintptr_t)root;content=0;active=1;
     ((title_fn)(uintptr_t)FW_LVX_PAGE_TITLE_CREATE)(root_obj,"同步",0,0,0);
-    tt_sync_start();render();
+    render();
 #if TT_SYNC_AVAILABLE
     if(!timer)timer=((void *(*)(void *,uint32_t,uint32_t))(uintptr_t)FW_LV_TIMER_CREATE)((void *)tick,500,0);
 #endif
