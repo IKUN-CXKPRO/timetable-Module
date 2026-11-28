@@ -110,9 +110,9 @@
       "meaning": "native startup transfers decoded item payload into stock node"
     },
     {
-      "address": "0xc50e890",
-      "bytes": "000b",
-      "instruction": "lsrs r0, r0, #0xc",
+      "address": "0xc50e894",
+      "bytes": "dff81c81",
+      "instruction": "ldr.w r8, [pc, #0x11c]",
       "meaning": "native calendar list pointer reader"
     },
     {

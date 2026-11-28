@@ -99,14 +99,17 @@ def main():
         return b.decode()
     files, fds, offsets = {}, {}, {}
     allocations, released = {}, []
-    fail_node = [False]
+    fail_node = [0]
+    fail_write = [False]
     heap = 0x20100000
     errno = 0x20070000
     def err(n): m.put(errno, n); return 0xffffffff
     def malloc(u):
         nonlocal heap
         n = reg(u, 0)
-        if fail_node[0] and n == 64: return 0
+        if fail_node[0] and n == 64:
+            fail_node[0] -= 1
+            if not fail_node[0]: return 0
         p = heap; heap += (n+7) & ~7
         allocations[p] = n
         assert heap < 0x201f0000, 'Probe heap exhausted'
@@ -147,6 +150,7 @@ def main():
         if b: m.u.mem_write(p, bytes(b))
         return len(b)
     def writef(u):
+        if fail_write[0]: return err(5)
         fd, p, n = (reg(u, i) for i in range(3))
         if fd not in fds: return err(9)
         b = files[fds[fd]]; at = offsets[fd]
@@ -298,11 +302,11 @@ def main():
     m.u.mem_write(p, b'\x0a\xff')
     assert call('tt_platform_calendar_reload', p, 2) == -1
     assert cache() == old_cache and notifications == old_notify
-    fail_node[0] = True
-    m.u.mem_write(p, entries[0])
-    assert call('cal_sync_batch', p, 1) == -5 and call('cal_last_error') == -31
+    fail_node[0] = 2
+    m.u.mem_write(p, b''.join(entries))
+    assert call('cal_sync_batch', p, 2) == -5 and call('cal_last_error') == -31
     assert cache() == old_cache and notifications == old_notify
-    fail_node[0] = False
+    fail_node[0] = 0
     # Repeated replacement and an empty table remove stale nodes/reminders.
     m.u.mem_write(p, entries[0])
     assert call('cal_sync_batch', p, 1) == 0 and len(cache()) == 1
@@ -310,6 +314,11 @@ def main():
     assert notifications == ['model', 'topic', 'ui']*4
     assert call('cal_sync_batch', p, 0) == 0 and cache() == []
     assert notifications == ['model', 'topic', 'ui']*5
+    old_notify = list(notifications)
+    fail_write[0] = True
+    assert call('cal_sync_batch', p, 1) == -1
+    assert cache() == [] and notifications == old_notify
+    fail_write[0] = False
     print('PASS native PB decode / cache replacement / reminder cancellation + registration / model, topic and UI refresh; failure preserves cache')
     print(f'PASS production UnQLite create / batch / append / reopen / readback; peak stack {stacktop-lowest[0]} bytes')
 
