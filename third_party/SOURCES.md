@@ -79,3 +79,9 @@ Chaos 与 Canopus 均为 AGPL-3.0-only。本项目沿用 AGPL-3.0-only（见根�
 - 同步验证复用了 Chaos `chaos_connect_host.c`、`chaos_connect_arm.c`、`test_chaos_connect.py` 与 ARM probe 的相关代码，存放于 `verification/phone_sync/` 及 `verification/*phone_sync.py`，沿用 AGPL-3.0-only。
 
 - q66 / 4.100.188 适配沿用同一桥接/文件引擎；Canopus `.179` L2 证据用于定位线索，Minecraft `.188` 符号用于现有 VFS/LVGL 核对，全部新增地址及六参数 RX ABI 来自精确 `.188` AP 反汇编。证据位于 `firmwares/q66-4.100.188/symbols/connect.json`。
+
+- q66 / 4.100.179：复用 Canopus `targets/xiaomi-band-11-4.100.179` 的精确固件基础绑定、
+  `loader/lua-recovery.toml`、内存/缓存配置与 L2 证据。落点为 `firmwares/q66-4.100.179/`，
+  共用现有 bootstrap、Connect、日程和通知源码。原生 `unregister_driver`、对象工厂、三参数
+  `register_driver`、文件重命名、日程刷新和 16 字节通知上下文以精确 AP 针对性复核，
+  不复制未解析的 Minecraft .179 符号。Canopus 许可证保留为 AGPL-3.0-only。

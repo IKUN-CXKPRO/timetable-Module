@@ -25,8 +25,10 @@
 上传 `/data/timetable/courses.json` 并成功提交后刷新课程列表。插件开发详见
 [协议、字段与接入流程](documentation/sync/plugin-protocol.md)，附课表示例和固定互通向量。
 
-当前同步适配 `10pro-3.101.043` 与 `q66-4.100.188`，两者共用 TimetableConnect 协议及同一手机插件。
+当前同步适配 `10pro-3.101.043`、`q66-4.100.188` 和 `q66-4.100.179`，共用 TimetableConnect 协议及同一手机插件。
 q66 的六参数缓冲 RX、88 字节 libuv 定时器与独立地址见 [固件适配说明](firmwares/q66-4.100.188/connect-abi.md)。
+.179 独立迁移 ABI、Symbol 和加载器，复用现有 q66 UI；其五参数 RX 和 16 字节通知上下文见
+[.179 适配与验证](firmwares/q66-4.100.179/README.md)。
 同步功能已通过主机协议测试、ARM传输探针和构建/安装包校验，尚未真机联调。
 编译与安装器不再用人为的模块文件大小上限拒绝产物，保留 ELF 与包内资源检查。
 10 Pro 升级时安装器先等待旧同步服务退出，再卸载旧模块。
@@ -37,6 +39,7 @@ Band 11 使用独立 bootstrap，已有驻留模块时需先重启设备，再�
 ```bash
 python3 build.py --list-targets                 # 列出已适配目标
 python3 build.py --target 10pro-3.101.043       # 编译 + 打包
+python3 build.py --target q66-4.100.179         # Band 11 / .179
 python3 build.py --all
 python3 build.py --target 10pro-3.101.043 --clean
 python3 verification/check_artifacts.py         # 产物自检
@@ -117,6 +120,6 @@ AGPL-3.0-only。第三方来源见 `third_party/SOURCES.md`。`Research/` 与 `R
 
 ## 模块操作结果通知
 
-10 Pro / 3.101.043 与 q66 / 4.100.188 均由模块发送原生通知：插件课表完成提交后提示“插件同步成功”，
+10 Pro / 3.101.043 与 q66 / 4.100.188、4.100.179 均由模块发送原生通知：插件课表完成提交后提示“插件同步成功”，
 日程数据写入并刷新后提示“日程数据写入成功”。失败和主动取消也会发送对应通知；已写入但刷新失败会单独说明。
 通知复用 Canopus 的原生消息实现，带环间课程表图标并请求系统提醒；详见 [通知组件](features/notification/README.md)。

@@ -12,16 +12,16 @@ Canopus 驻留进程或手机插件发通知。
 - 使用“环间课程表”来源与模块图标，并请求系统原生提醒；实际弹出遵循系统通知/勿扰设置。
   同一 tick 的同类结果合并为一条，空闲时不重复发送。
 
-精确 ABI 独立放在两个固件目录的 `notification_abi.h` 与 `symbols/notification.json`。
+精确 ABI 独立放在各固件目录的 `notification_abi.h` 与 `symbols/notification.json`。
 10 Pro 3.101.043 为 88 字节消息（reminder +80，context +84）；q66 4.100.188 为 96 字节
 （reminder +88，context +92）。q66 的消费者无条件读 context +21，因此使用 24 字节上下文，
-不能沿用 Canopus .139 的 16 字节。每类通知保留独立的全零上下文，不注册模块回调或 phone/focus owner。
+不能沿用 Canopus .139 的 16 字节。q66 4.100.179 的消费者读 context +13，使用 16 字节上下文。每类通知保留独立的全零上下文，不注册模块回调或 phone/focus owner。
 
 原生系统复制标题、正文、来源与图标路径，但借用上下文。上下文在固件堆分配，模块卸载后继续有效；
-每次模块加载最多保留 10 Pro 112 字节 / q66 168 字节直到重启，以避免现存通知引用失效。
+每次模块加载最多保留 10 Pro 112 字节 / q66 .179 112 字节 / q66 .188 168 字节直到重启，以避免现存通知引用失效。
 
 验证：`verification/test_phone_sync.py` 检查成功、失败、主动取消及超时通知，重复提交和无关文件不重复提示；
 `verification/probe_q66_storage.py` 检查日程成功/失败路径。
-`verification/probe_notifications.py --target <target-id> <exact AP>` 在两个精确固件上执行生产通知队列、
-原生插入及深拷贝，并执行 q66 reminder consumer 的 +21 读取。堆、LVGL 定时器、事件接收/展示是测试接缝，
+`verification/probe_notifications.py --target <target-id> <exact AP>` 在各精确固件上执行生产通知队列、
+原生插入及深拷贝，并执行 q66 reminder consumer 的 +13 / +21 读取。堆、LVGL 定时器、事件接收/展示是测试接缝，
 10 Pro 的远端 LVGL 列表操作另做显式模拟。真机显示、异步系统分发和真实提醒待验证。
