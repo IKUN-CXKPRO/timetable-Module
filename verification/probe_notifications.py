@@ -2,7 +2,7 @@
 """Run production notification queue + native insert/clone on exact AP images.
 Heap, LV timers, event delivery and display are seams; p67's remote LVGL list
 primitives are modeled. q66 uses native list instructions and executes the
-reminder context consumer through its unconditional +21 read. No radio/display
+reminder context consumer through its unconditional context read. No radio/display
 or physical notification claim.
 """
 from pathlib import Path
@@ -16,9 +16,10 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--target',required=True,choices=['q66-4.100.188','10pro-3.101.043'])
+    ap.add_argument('--target',required=True,choices=['q66-4.100.188','q66-4.100.179','10pro-3.101.043'])
     ap.add_argument('image',type=Path);args=ap.parse_args()
     fw=ROOT/'firmwares'/args.target;q66=args.target.startswith('q66')
+    old=args.target=='q66-4.100.179'
     image=args.image.read_bytes();profile=tomllib.loads((fw/'profile.toml').read_text())
     assert hashlib.sha256(image).hexdigest()==profile['firmware_sha256']
     abi={k:int(v,0)for k,v in re.findall(r'#define (NOTIFY_\w+) (?:UINT32_C\()?((?:0x)?[0-9a-fA-F]+)',(fw/'notification_abi.h').read_text())}
@@ -95,13 +96,19 @@ def main():
     m.u.hook_add(UC_HOOK_CODE,observe)
     hooks={}
     if q66:
-        for a in [0xc351724,0xc3513e8,0xc3ac8b8]:hooks[a]=malloc
-        for a in [0xc34cd2c,0xc3ac8f0]:hooks[a]=free
-        hooks.update({0xc721100:memcpy,0xc9119a4:memcpy,0xc721458:memset,
-            0xc721130:lambda u:len(string(r(u,0)).encode()),0xc349316:strcpy,0xc34d5ac:time,0xc350474:lambda u:0,
-            0xc8f379c:event,0xc3f13fe:lambda u:0,0xc8f46dc:lambda u:0,
-            0xc3ac7b8:create_timer,0xc3ac908:delete_timer})
-        m.put(0x20087648,12,0,0)
+        for a in ([0xc3514ec,0xc3511b0,0xc3abd88] if old else [0xc351724,0xc3513e8,0xc3ac8b8]):hooks[a]=malloc
+        for a in ([0xc34cc7c,0xc3abdc0] if old else [0xc34cd2c,0xc3ac8f0]):hooks[a]=free
+        if old:
+            hooks.update({0xc721410:memcpy,0xc720f08:memset,
+                0xc721270:lambda u:len(string(r(u,0)).encode()),0xc349266:strcpy,0xc34d4fc:time,0xc350364:lambda u:0,
+                0xc8ea580:event,0xc3f09d6:lambda u:0,0xc8eb4c0:lambda u:0,
+                0xc3abc88:create_timer,0xc3abdd8:delete_timer})
+        else:
+            hooks.update({0xc721100:memcpy,0xc9119a4:memcpy,0xc721458:memset,
+                0xc721130:lambda u:len(string(r(u,0)).encode()),0xc349316:strcpy,0xc34d5ac:time,0xc350474:lambda u:0,
+                0xc8f379c:event,0xc3f13fe:lambda u:0,0xc8f46dc:lambda u:0,
+                0xc3ac7b8:create_timer,0xc3ac908:delete_timer})
+        m.put(0x200877d4 if old else 0x20087648,12,0,0)
     else:
         lists={}
         def first(u):return next(iter(lists.get(r(u,0),[])),0)
@@ -157,10 +164,11 @@ def main():
         assert word(p+(80 if q66 else 72))==word(p+(84 if q66 else 76))==0
         assert string(word(p+28))=='/data/timetable/timetable_icon.bin'
         if q66:
-            # Run the actual reminder prologue, including the .188 +21 read.
+            # Run the actual reminder prologue: .179 context+13, .188 context+21.
             m.u.reg_write(UC_ARM_REG_R0,ll);m.u.reg_write(UC_ARM_REG_SP,0x20060000)
-            m.u.emu_start(0xc55d5b5,0xc55d616,count=1000)
-            assert m.u.reg_read(UC_ARM_REG_PC)==0xc55d616
+            consumer,after=(0xc558619,0xc55867a) if old else (0xc55d5b5,0xc55d616)
+            m.u.emu_start(consumer,after,count=1000)
+            assert m.u.reg_read(UC_ARM_REG_PC)==after
     call(timers[0][0],0);assert len(events)==2,'idle timer duplicated notices'
     call('tt_notify_plugin_sync_success');call(timers[0][0],0);assert len(events)==3
     names=['tt_notify_plugin_sync_failed','tt_notify_plugin_sync_cancelled',

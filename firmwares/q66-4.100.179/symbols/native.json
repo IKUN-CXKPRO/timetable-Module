@@ -1,0 +1,298 @@
+{
+  "target": "q66-4.100.179",
+  "firmware_sha256": "307adabe0ff61c77be73d045a8260e279cddd131c7a535a2678eb34199278a2b",
+  "source": "Canopus exact .179 target records plus targeted disassembly of the exact local AP; no global address delta",
+  "functions": {
+    "FW_APP_INSTALL": {
+      "callable": "0xc6a9799",
+      "entry": "0xc6a9798",
+      "entry_32_bytes": "2de9f04782b088461646054602af002873d0c368002b70d0808a01f0eff80028"
+    },
+    "FW_APP_LOOKUP": {
+      "callable": "0xc6aa995",
+      "entry": "0xc6aa994",
+      "entry_32_bytes": "80b5074a0346126800af5068904201d1002080bd818a9942fbd04068f6e700bf"
+    },
+    "FW_APP_LAUNCHER_ADD": {
+      "callable": "0xc546ca1",
+      "entry": "0xc546ca0",
+      "entry_32_bytes": "b0b582b0164b02afdb695b68984700210546fff75fff0446f8b103880146ff2b"
+    },
+    "FW_REGISTER_DRIVER": {
+      "callable": "0xc913425",
+      "entry": "0xc913424",
+      "entry_32_bytes": "f0b5044683b000af0e4615461ff650f42046391dfff71eff041e0fdb78680024"
+    },
+    "FW_UNREGISTER_DRIVER": {
+      "callable": "0xc338b0b",
+      "entry": "0xc338b0a",
+      "entry_32_bytes": "98b5044600affaf7e0f82046fff799ff0446faf7e2f8204698bd00232de9f041"
+    },
+    "FW_LVX_PAGE_TITLE_CREATE": {
+      "callable": "0xc89cc1d",
+      "entry": "0xc89cc1c",
+      "entry_32_bytes": "2de9f04f83b0894600af01468046934815461e46e4f61ef504460021e6f682f1"
+    },
+    "FW_LVX_LIST_ITEM_CREATE": {
+      "callable": "0xc50cc5d",
+      "entry": "0xc50cc5c",
+      "entry_32_bytes": "b0b5014600af05460b4874f603fd0021044676f667f90021284673f6c6fe0128"
+    },
+    "FW_LVX_LIST_ITEM_ADD_CONTENT": {
+      "callable": "0xc50d249",
+      "entry": "0xc50d248",
+      "entry_32_bytes": "b0b584b004af3d7e04460f2d0bd90a4b972200930220094b0949019598f67cfd"
+    },
+    "FW_LV_OBJECT_REMOVE_STYLES": {
+      "callable": "0xc383319",
+      "entry": "0xc383318",
+      "entry_32_bytes": "2de9f843054600aff8b1438e03f47c73dbb1214e746a06f11c08c4b96b8ee868"
+    },
+    "FW_LV_OBJECT_PAD_TOP": {
+      "callable": "0xc383783",
+      "entry": "0xc383782",
+      "entry_32_bytes": "80b582b0134600af0a461021fff751fe0837bd4680bd80b582b0134600af0a46"
+    },
+    "FW_LV_OBJECT_PAD_BOTTOM": {
+      "callable": "0xc383799",
+      "entry": "0xc383798",
+      "entry_32_bytes": "80b582b0134600af0a461121fff746fe0837bd4680bd80b582b0134600af0a46"
+    },
+    "FW_LVX_LABEL_CREATE": {
+      "callable": "0xc3ab22d",
+      "entry": "0xc3ab22c",
+      "entry_32_bytes": "98b5014600af0448d6f71cfa04460021d7f780fe204698bdb459a12c98b50146"
+    },
+    "FW_LVX_LABEL_SET_TEXT": {
+      "callable": "0xc3b38b1",
+      "entry": "0xc3b38b0",
+      "entry_32_bytes": "2de9f0410d4600af0446cef78efc05b9656b28466df3d4fc461c606ba8420bd1"
+    },
+    "FW_LVX_OBJECT_SET_SIZE": {
+      "callable": "0xc3836d3",
+      "entry": "0xc3836d2",
+      "entry_32_bytes": "b0b50446154600affff7bdff29462046fff7ddffb0bd80b582b0134600af0a46"
+    },
+    "FW_LVX_OBJECT_ALIGN": {
+      "callable": "0xc38361d",
+      "entry": "0xc38361c",
+      "entry_32_bytes": "f0b5044615461e4683b0002300af0a460a21fff701ff324629462046fff7d5ff"
+    },
+    "FW_LV_OBJ_ALIGN_TO": {
+      "callable": "0xc383f3d",
+      "entry": "0xc383f3c",
+      "entry_32_bytes": "2de9f04f0e4685b000af054691469846fff7d8ff2ebb35b36e68d5f804a05046"
+    },
+    "FW_PAGE_GOTO": {
+      "callable": "0xc8ebba9",
+      "entry": "0xc8ebba8",
+      "entry_32_bytes": "2de9f04784b002af04460e4691469a46a8f568f9054650b90420364b364a3749"
+    },
+    "FW_PAGE_FINISH": {
+      "callable": "0xc6999f5",
+      "entry": "0xc6999f4",
+      "entry_32_bytes": "b0b5054600af4ff0ff303db9154b5b8823b1fbf747fffff7a9ffb0bdfbf742ff"
+    },
+    "FW_LV_OBJ_CREATE": {
+      "callable": "0xc382ff1",
+      "entry": "0xc382ff0",
+      "entry_32_bytes": "80b5002100affff7ebff80bd2de9f84f0446884600af1ffa82fb02f47f0509b3"
+    },
+    "FW_LV_OBJ_ADD_FLAG": {
+      "callable": "0xc38221b",
+      "entry": "0xc38221a",
+      "entry_32_bytes": "2de9f04188b00d4600af0446fef7f9fb15f00106804602d02046fff7d1ffe36a"
+    },
+    "FW_LV_OBJ_CLEAR_FLAG": {
+      "callable": "0xc3822a7",
+      "entry": "0xc3822a6",
+      "entry_32_bytes": "f0b589b00d4600af0446fef7b4fbea0606460ed53a46204607f11001fff755fa"
+    },
+    "FW_LV_OBJ_ADD_EVENT_CB": {
+      "callable": "0xc37fbed",
+      "entry": "0xc37fbec",
+      "entry_32_bytes": "2de9f04180460c4615461e4600affff74afed8f8080033462a4621460c3024f0"
+    },
+    "FW_LVX_OBJECT_DELETE": {
+      "callable": "0xc3813ad",
+      "entry": "0xc3813ac",
+      "entry_32_bytes": "2de9f84390f83330044613f0100200af16d1dff8588143f0100380f83330d8f8"
+    },
+    "FW_LVX_STYLE_APPLY": {
+      "callable": "0xc502ed9",
+      "entry": "0xc502ed8",
+      "entry_32_bytes": "2de9f04186b01d463d4b90461a7804460e4600af002a55d101223a481a70a6f6"
+    },
+    "FW_LVX_OBJ_STYLE_COLOR": {
+      "callable": "0xc3839af",
+      "entry": "0xc3839ae",
+      "entry_32_bytes": "1346002280b584b000afb981090cb973fa73fa685821fff736fd1037bd4680bd"
+    },
+    "FW_LV_OBJ_SET_LOCAL_STYLE_PROP": {
+      "callable": "0xc383435",
+      "entry": "0xc383434",
+      "entry_32_bytes": "2de9f04784b01e46044688460023458e02af7a60c5f30515ab4217d3638e0135"
+    },
+    "FW_LV_TIMER_CREATE": {
+      "callable": "0xc3abc89",
+      "entry": "0xc3abc88",
+      "entry_32_bytes": "2de9f041064600af104888461546f8f73ffb0446b8b14ff0ff330361037dc0f8"
+    },
+    "FW_LV_TIMER_DELETE": {
+      "callable": "0xc3abdd9",
+      "entry": "0xc3abdd8",
+      "entry_32_bytes": "b0b5064d0446014600af2846f8f72efc01232046ab73fff7e7ffb0bd08d10b20"
+    },
+    "FW_OBJ_SET_STYLE_TEXT_FONT": {
+      "callable": "0xc3839e5",
+      "entry": "0xc3839e4",
+      "entry_32_bytes": "80b582b0134600af0a465a21fff720fd0837bd4680bd80b582b0134600af0a46"
+    },
+    "FW_LV_OBJ_SET_SCROLL_DIR": {
+      "callable": "0xc37f8bf",
+      "entry": "0xc37f8be",
+      "entry_32_bytes": "b0b505460c4600affff7e4ffaa68538ec3f38311a1421cbf64f389135386b0bd"
+    },
+    "FW_LV_OBJ_SET_SCROLLBAR_MODE": {
+      "callable": "0xc382365",
+      "entry": "0xc382364",
+      "entry_32_bytes": "b0b504460d4600affdf791faa26892f8323003f00301a94206d065f301032046"
+    },
+    "FW_LV_OBJ_SCROLL_TO_X": {
+      "callable": "0xc384365",
+      "entry": "0xc384364",
+      "entry_32_bytes": "f8b504460d4600af0649164620f0eaf92046fbf7e6fd3346411b00222046fff7"
+    },
+    "FW_CLOCK_GETTIME": {
+      "callable": "0xc34d4dd",
+      "entry": "0xc34d4dc",
+      "entry_32_bytes": "80b500af09b1042806d9fbf7cfff162303604ff0ff3080bdfff7e2ff0020fae7"
+    },
+    "FW_LOCALTIME_R": {
+      "callable": "0xc34fced",
+      "entry": "0xc34fcec",
+      "entry_32_bytes": "b0b50d46044600affff77eff2a4600212046fff783feb0bd98b5044600affff7"
+    },
+    "FW_OBJ_SET_WIDTH": {
+      "callable": "0xc383659",
+      "entry": "0xc383658",
+      "entry_32_bytes": "b0b582b000af0c463a1d012105463bf1f2f6012805d17b68a34204d10837bd46"
+    },
+    "FW_IMG_CREATE": {
+      "callable": "0xc3ae139",
+      "entry": "0xc3ae138",
+      "entry_32_bytes": "80b5002100affff7ebff80bd90b5836d446c03f0c042b2f1005f00af0dd123f0"
+    },
+    "FW_IMG_SET_SRC": {
+      "callable": "0xc3b2b91",
+      "entry": "0xc3b2b90",
+      "entry_32_bytes": "2de9f0430d468fb004af0446cff71dfb2846d4f70ff9032806460fd13db1584b"
+    },
+    "FW_PROPERTY_GET": {
+      "callable": "0xc4af451",
+      "entry": "0xc4af450",
+      "entry_32_bytes": "2de9f04100af04460d4690469ef672f9064668b171f204fffe2804461fd825b1"
+    },
+    "FW_OPEN": {
+      "callable": "0xc342c1d",
+      "entry": "0xc342c1c",
+      "entry_32_bytes": "0eb490b582b000af07f1140301460b4853f8042b00687b60fff7b4ff041e05da"
+    },
+    "FW_CLOSE": {
+      "callable": "0xc33818d",
+      "entry": "0xc33818c",
+      "entry_32_bytes": "98b500affcf7ccfc041e05da11f076f9644204604ff0ff34204698bd80b500af"
+    },
+    "FW_WRITE": {
+      "callable": "0xc33dc17",
+      "entry": "0xc33dc16",
+      "entry_32_bytes": "80b582b000afc7e9001239460122fff7d5ff0837bd4680bdb0b582b000af391d"
+    },
+    "FW_READ": {
+      "callable": "0xc33d74d",
+      "entry": "0xc33d74c",
+      "entry_32_bytes": "80b582b000afc7e9001239460122fff7d5ff0837bd4680bd2de9f04fabb00e46"
+    },
+    "FW_LSEEK": {
+      "callable": "0xc33d4d9",
+      "entry": "0xc33d4d8",
+      "entry_32_bytes": "2de9f04184b002af391d16461d46f5f7d3fb002804460fdbd7f804803b6a3246"
+    },
+    "FW_FSYNC": {
+      "callable": "0xc33dc2f",
+      "entry": "0xc33dc2e",
+      "entry_32_bytes": "b0b582b000af391df5f72bf8041e09db7d682846fff713f804462846f6f7a5fe"
+    },
+    "FW_UNLINK": {
+      "callable": "0xc33dbb5",
+      "entry": "0xc33dbb4",
+      "entry_32_bytes": "98b500affef7dcff041e06da0bf062fc644204604ff0ff3098bd0020fce7f0b5"
+    },
+    "FW_RENAME": {
+      "callable": "0xc33d765",
+      "entry": "0xc33d764",
+      "entry_32_bytes": "2de9f04fabb00e46804600af002800f05e810378002b00f05a81002900f05781"
+    },
+    "FW_MKDIR": {
+      "callable": "0xc33d52d",
+      "entry": "0xc33d52c",
+      "entry_32_bytes": "2de9f04188b000af04460e460ff000fa0023d0f85880381dc7e90233c7e90433"
+    },
+    "FW_HEAP_MALLOC": {
+      "callable": "0xc3511b1",
+      "entry": "0xc3511b0",
+      "entry_32_bytes": "98b5074b014600af1868fff733fd044618b9f8f761f90c230360204698bd00bf"
+    },
+    "FW_HEAP_FREE": {
+      "callable": "0xc34cc7d",
+      "entry": "0xc34cc7c",
+      "entry_32_bytes": "80b5034b014600af1868fff7abff80bd30230b20b0b5044600af38b9fcf7f6fb"
+    },
+    "FW_ERRNO_LOCATION": {
+      "callable": "0xc349489",
+      "entry": "0xc349488",
+      "entry_32_bytes": "80b500affff7ecff08b1283080bd0148fce700bfc04c0b2080b500af10b1806a"
+    },
+    "FW_PAGE_BACK": {
+      "callable": "0xc6ab3b5",
+      "entry": "0xc6ab3b4",
+      "entry_32_bytes": "80b588b000af20220021384675f0a2fd48233846bb81fef72dfd2037bd4680bd"
+    },
+    "FW_STYLE_GET_TEXT_FONT": {
+      "callable": "0xc509355",
+      "entry": "0xc509354",
+      "entry_32_bytes": "80b582b000af3a1d5a2176f605fa012814bf002078680837bd4680bd2de9f843"
+    },
+    "FW_CONFIRM_BTN_CREATE": {
+      "callable": "0xc694495",
+      "entry": "0xc694494",
+      "entry_32_bytes": "98b5014600af0448edf4e8f804460021eef44cfd204698bd2cbea32c98b5436b"
+    },
+    "FW_BTN_SET_SRC": {
+      "callable": "0xc6944c5",
+      "entry": "0xc6944c4",
+      "entry_32_bytes": "b0b504460d4600af0022eff4baf9294620462022eff4b5f9802229462046eff4"
+    }
+  },
+  "globals": {
+    "FW_STYLE_CLOCK_FACE": "0x200c0f00",
+    "FW_COLON_FACE_STYLE": "0x200c0f00"
+  },
+  "witnesses": [
+    {
+      "address": "0xc382ff0",
+      "bytes": "80b5002100affff7ebff80bd",
+      "meaning": "one-argument lv_obj_create wrapper clears r1 before calling the two-argument factory"
+    },
+    {
+      "address": "0xc913424",
+      "bytes": "f0b5044683b000af0e4615461ff650f42046391dfff71eff041e0fdb",
+      "meaning": "register_driver saves path, fops and private data from r0/r1/r2; no mode argument"
+    },
+    {
+      "address": "0xc338b0a",
+      "bytes": "98b5044600affaf7e0f82046fff799ff0446faf7e2f8204698bd00232de9f041",
+      "meaning": "native unregister_driver locks inode tree and removes path"
+    }
+  ]
+}

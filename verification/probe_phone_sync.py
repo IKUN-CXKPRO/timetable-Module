@@ -4,7 +4,7 @@ Adapted from Chaos probe_chaos_connect.py (AGPL-3.0-only).
 AES primitive, timers, file dispatch and radio are explicit test seams.
 """
 from pathlib import Path
-import argparse, hashlib, shutil, struct, subprocess, tempfile, re
+import argparse, hashlib, shutil, struct, subprocess, tempfile, re, tomllib
 from elftools.elf.elffile import ELFFile
 from unicorn.arm_const import *
 from phone_sync.machine import Machine, RETURN
@@ -13,11 +13,13 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('image',type=Path)
-    parser.add_argument('--target',default='10pro-3.101.043',choices=['10pro-3.101.043','q66-4.100.188'])
+    parser.add_argument('--target',default='10pro-3.101.043',choices=['10pro-3.101.043','q66-4.100.188','q66-4.100.179'])
     args=parser.parse_args();image=args.image.read_bytes();q66=args.target.startswith('q66-')
-    expected='d8c517e3e9a7414876492e940e3e9d5b19de35619ceace1c079e3e097499e325' if q66 else '519307675665e4866d722a8119a98589c397b614ac3294cb87bfc86de45756ec'
+    old=args.target=='q66-4.100.179'
+    expected=tomllib.loads((ROOT/'firmwares'/args.target/'profile.toml').read_text())['firmware_sha256']
     assert hashlib.sha256(image).hexdigest()==expected
     abi={k:int(v,0) for k,v in re.findall(r'#define (\w+) (0x[0-9a-fA-F]+|[0-9]+)u?',(ROOT/'firmwares'/args.target/'sync_abi.h').read_text())}
+    buffered=abi.get('L2_RX_BUFFERED',0)
     m=Machine(image,initialize_data=not q66)
     with tempfile.TemporaryDirectory() as tmp:
         tmp=Path(tmp);objects=[]
@@ -52,12 +54,12 @@ def main():
         if q66:
             # Execute the exact native lookup: sessions and SAR connections
             # use distinct lists, even though both contain a handle field.
-            session_head=0x200a525c
+            session_head=0x200a5024 if old else 0x200a525c
             m.put(session_head,session[0],session[0]);m.put(session[0],session_head,session_head)
             m.u.mem_write(session[0]+14,struct.pack('<H',h))
             assert call(abi['L2_SESSION'],h)==session[0]
             assert call(abi['L2_SESSION'],h+1)==0
-            # Native timer init writes the .188 header on an owner loop.
+            # Native timer init writes the exact q66 header on an owner loop.
             loop=0x2005c000;native_timer=0x20061000
             m.put(loop+8,loop+8,loop+8)
             m.u.mem_write(native_timer,bytes(88)+b'guard88!')
@@ -73,7 +75,7 @@ def main():
         original=[]
         def passthrough(u):
             p=u.reg_read(UC_ARM_REG_R3);sp=u.reg_read(UC_ARM_REG_SP)
-            if q66:
+            if buffered:
                 offset=word(sp);n=word(sp+4)
                 assert offset==2 and p==buf
                 p+=17+offset
@@ -81,9 +83,9 @@ def main():
             original.append(bytes(m.u.mem_read(p,n)));return 0
         m.hooks[abi['L2_RX']&~1]=passthrough
         m.hooks[0x20017000]=passthrough # pre-existing hook must be chained
-        m.hooks[0xc9918d8 if q66 else 0xc7d05b4]=lambda u:crypto
+        m.hooks[0xc986c28 if old else 0xc9918d8 if q66 else 0xc7d05b4]=lambda u:crypto
         m.u.mem_write(crypto,bytes(range(64))+b'\x01'+bytes(15));before=bytes(m.u.mem_read(crypto,64))
-        for addr in ([0xc7fe44c,0xc7fe19c,0xc36db60,0xc36db8c,0xc36e334] if q66 else [0xc702828,0xc702850,0xc240de8,0xc240e4c,0xc240df8]):m.hooks[addr]=lambda u:0
+        for addr in ([0xc7f5868,0xc7f55b8,0xc36d234,0xc36d260,0xc36da08] if old else [0xc7fe44c,0xc7fe19c,0xc36db60,0xc36db8c,0xc36e334] if q66 else [0xc702828,0xc702850,0xc240de8,0xc240e4c,0xc240df8]):m.hooks[addr]=lambda u:0
         if q66:
             def memcpy(u):
                 dst=u.reg_read(UC_ARM_REG_R0);src=u.reg_read(UC_ARM_REG_R1);n=u.reg_read(UC_ARM_REG_R2)
@@ -93,11 +95,11 @@ def main():
                 dst=u.reg_read(UC_ARM_REG_R0);value=u.reg_read(UC_ARM_REG_R1)&255;n=u.reg_read(UC_ARM_REG_R2)
                 if n:m.u.mem_write(dst,bytes([value])*n)
                 return dst
-            m.hooks[0xc721100]=memcpy;m.hooks[0xc721458]=memset
+            m.hooks[0xc721410 if old else 0xc721100]=memcpy;m.hooks[0xc720f08 if old else 0xc721458]=memset
         def aes(u):
             n=u.reg_read(UC_ARM_REG_R1);sp=u.reg_read(UC_ARM_REG_SP);src=word(sp+4);dst=word(sp+8)
             m.u.mem_write(dst,bytes(x^0xa5 for x in m.u.mem_read(src,n)));m.u.mem_write(u.reg_read(UC_ARM_REG_R3),bytes(16));return 0
-        m.hooks[0xc36e2b2 if q66 else 0xc242650]=aes
+        m.hooks[0xc36d986 if old else 0xc36e2b2 if q66 else 0xc242650]=aes
         attempts=[];fail=[True]
         def send(u):
             p=u.reg_read(UC_ARM_REG_R1);n=struct.unpack('<H',m.u.mem_read(p+8,2))[0];payload=word(p+4)
@@ -122,19 +124,19 @@ def main():
             return b'\x08\x00\x10'+v(pid)+blob(22,blob(9,blob(1,basic)+blob(2,f)))
         def rx(f,pid=0x12340001,namespace=b'TimetableConnect',ch=1,capacity=None):
             encrypted=bytes(x^0xa5 for x in packet(f,pid,namespace))
-            if q66:
+            if buffered:
                 m.u.mem_write(buf,bytes(19)+encrypted)
                 m.u.mem_write(buf+12,struct.pack('<HH',len(encrypted)+2 if capacity is None else capacity,len(encrypted)+2))
             else:m.u.mem_write(buf,encrypted)
             for reg,value in zip((UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R2,UC_ARM_REG_R3),(h,ch,2,buf)):m.u.reg_write(reg,value)
-            m.put(0x2001e000,*((2,len(encrypted)) if q66 else (len(encrypted),)));m.u.reg_write(UC_ARM_REG_SP,0x2001e000);m.u.reg_write(UC_ARM_REG_LR,RETURN|1)
+            m.put(0x2001e000,*((2,len(encrypted)) if buffered else (len(encrypted),)));m.u.reg_write(UC_ARM_REG_SP,0x2001e000);m.u.reg_write(UC_ARM_REG_LR,RETURN|1)
             m.u.emu_start(receive|1,RETURN,count=4000000);assert m.u.reg_read(UC_ARM_REG_PC)==RETURN
             return encrypted
         for ns in (b'ChaosConnect',b'OtherApp'):
             wire=rx(frame(1),namespace=ns);assert original[-1]==wire
-        if q66:
-            old=len(original);wire=rx(frame(1),capacity=0)
-            assert len(original)==old+1 and original[-1]==wire
+        if buffered:
+            previous=len(original);wire=rx(frame(1),capacity=0)
+            assert len(original)==previous+1 and original[-1]==wire
             call('owner_tick');assert word(syms['test_dispatches'])==0
         assert bytes(m.u.mem_read(crypto,64))==before
         rx(frame(1));call('owner_tick');assert word(syms['test_dispatches'])==1
@@ -142,9 +144,9 @@ def main():
         call('bt_tick');call('bt_tick');assert len(attempts)==2 and attempts[0]==attempts[1]
         assert b'TimetableConnect' in attempts[0]
         # CRC failure is dropped without forwarding private traffic.
-        count=word(syms['test_dispatches']);old=len(original)
+        count=word(syms['test_dispatches']);previous=len(original)
         damaged=bytearray(frame(1));damaged[12]^=1;rx(bytes(damaged));call('owner_tick')
-        assert word(syms['test_dispatches'])==count and len(original)==old
+        assert word(syms['test_dispatches'])==count and len(original)==previous
         # Request/prefix validation and stale session isolation.
         rx(frame(0x30,2),pid=0x12340003);call('owner_tick');assert word(syms['test_dispatches'])==1
         rx(frame(0x30,2),pid=0x98760002);call('owner_tick');assert word(syms['test_dispatches'])==1

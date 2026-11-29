@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""q66 .188 storage regression using production ARM objects and exact firmware.
+"""q66 storage regression using production ARM objects and exact firmware.
 
 Requires a completed q66 build, Unicorn and pyelftools. Heap, clock, fd I/O,
 inode lookup and mount operations are explicit in-memory seams. Native rename
@@ -13,6 +13,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import tomllib
 
 from elftools.elf.elffile import ELFFile
 from unicorn import UC_HOOK_CODE
@@ -22,7 +23,6 @@ from test_phone_sync import frame, path
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED = 'd8c517e3e9a7414876492e940e3e9d5b19de35619ceace1c079e3e097499e325'
 SEAMS = r'''
 #include "chaos_connect.h"
 unsigned probe_status, probe_op, probe_replies, probe_commits, calendar_notices, calendar_failures, calendar_refresh_failures;
@@ -56,11 +56,30 @@ int probe_dispatch(const uint8_t *p,unsigned n){
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('image', type=Path)
+    parser.add_argument('--target', default='q66-4.100.188', choices=['q66-4.100.188','q66-4.100.179'])
     args = parser.parse_args()
+    old=args.target=='q66-4.100.179'
+    expected=tomllib.loads((ROOT/'firmwares'/args.target/'profile.toml').read_text())['firmware_sha256']
+    # Exact native hook boundaries, recovered by matching bodies and callees.
+    mapping={
+        0xc342c94:0xc342c1c,0xc33822c:0xc33818c,0xc33d7c4:0xc33d74c,
+        0xc33dc8e:0xc33dc16,0xc33d550:0xc33d4d8,0xc33dca6:0xc33dc2e,
+        0xc33dc2c:0xc33dbb4,0xc349796:0xc3496e6,0xc33d5a4:0xc33d52c,
+        0xc3513e8:0xc3511b0,0xc34cd2c:0xc34cc7c,0xc349538:0xc349488,
+        0xc34d58c:0xc34d4dc,0xc33e96c:0xc33e8f4,0xc351724:0xc3514ec,
+        0xc350d10:0xc350c00,0xc3ac8b8:0xc3abd88,0xc3ac8f0:0xc3abdc0,
+        0xc721100:0xc721410,0xc721458:0xc720f08,0xc350474:0xc350364,
+        0xc34d50c:0xc34d45c,0xc34fdfc:0xc34fcec,0xc6e2168:0xc6daa68,
+        0xc8f38b0:0xc8ea694,0xc8f379c:0xc8ea580,0xc535740:0xc530b88,
+        0xc8ca364:0xc8cd004,0xc338348:0xc338278,0xc721290:0xc7210a8,
+    }
+    def native(a):return mapping[a] if old and a<0x20000000 else a
+    calendar_list=0x200852d4 if old else 0x20085330
+    calendar_context=0x20084e58 if old else 0x20084ec4
     image = args.image.read_bytes()
-    assert hashlib.sha256(image).hexdigest() == EXPECTED, 'Wrong firmware image'
+    assert hashlib.sha256(image).hexdigest() == expected, 'Wrong firmware image'
     m = Machine(image, initialize_data=False)
-    objects = ROOT/'build/q66-4.100.188/module'
+    objects = ROOT/'build'/args.target/'module'
     with tempfile.TemporaryDirectory(prefix='q66-storage-') as tmp:
         tmp = Path(tmp)
         source = tmp/'seams.c'
@@ -186,14 +205,14 @@ def main():
         (0xc3513e8, malloc), (0xc34cd2c, free),
         (0xc349538, lambda u: errno), (0xc34d58c, clock),
         (0xc33e96c, lambda u: stat(cstr(reg(u, 0)), reg(u, 1)))]:
-        m.hooks[address] = fn
+        m.hooks[native(address)] = fn
 
     # Run native nanopb, doubly linked list creation/clear and reminder model.
     # Replace allocator/time/RTC and UI delivery, not cache handling itself.
     for a, fn in [(0xc351724, malloc), (0xc350d10, realloc), (0xc3ac8b8, malloc),
-                  (0xc3ac8f0, free), (0xc721100, memcpy), (0xc9119a4, memcpy),
+                  (0xc3ac8f0, free), (0xc721100, memcpy), *([] if old else [(0xc9119a4, memcpy)]),
                   (0xc721458, memset), (0xc350474, lambda u: 0)]:
-        m.hooks[a] = fn
+        m.hooks[native(a)] = fn
     def timeval(u):
         m.u.mem_write(reg(u, 0), struct.pack('<qq', 1796080000, 0)); return 0
     def localtime(u):
@@ -210,13 +229,13 @@ def main():
     def topic_notify(u):
         assert (reg(u, 0), reg(u, 1), reg(u, 2)) == (0x001b0001, 0, 1)
         notifications.append('topic'); return 0
-    m.put(0x20085330, 56, 0, 0)
-    m.put(0x20084ec4+28, 0x20072000); m.put(0x20072000+0xbc, 0x20017301)
+    m.put(calendar_list, 56, 0, 0)
+    m.put(calendar_context+28, 0x20072000); m.put(0x20072000+0xbc, 0x20017301)
     for a, fn in [(0xc34d50c, timeval), (0xc34fdfc, localtime), (0xc6e2168, schedule),
                   (0xc8f38b0, cancel), (0x20017300, model_notify),
                   (0xc8f379c, topic_notify),
                   (0xc535740, lambda u: notifications.append('ui') or 0)]:
-        m.hooks[a] = fn
+        m.hooks[native(a)] = fn
 
     # Leave native rename unhooked; emulate only inode/mount dependencies.
     inode, ops = 0x20071000, 0x20071100
@@ -230,9 +249,9 @@ def main():
         a, b = cstr(reg(u, 1)), cstr(reg(u, 2)); renames.append((a, b))
         if a not in files: return 0xfffffffe
         files[b] = files.pop(a); return 0
-    m.hooks[0xc8ca364] = find
-    m.hooks[0xc338348] = lambda u: 0
-    m.hooks[0xc721290] = lambda u: (cstr(reg(u, 0)) > cstr(reg(u, 1))) - (cstr(reg(u, 0)) < cstr(reg(u, 1)))
+    m.hooks[native(0xc8ca364)] = find
+    m.hooks[native(0xc338348)] = lambda u: 0
+    m.hooks[native(0xc721290)] = lambda u: (cstr(reg(u, 0)) > cstr(reg(u, 1))) - (cstr(reg(u, 0)) < cstr(reg(u, 1)))
     m.hooks[0x20017200] = rename
     m.hooks[0x20017210] = lambda u: stat(cstr(reg(u, 1)), reg(u, 2), True)
     stacktop = 0x20060000; lowest = [stacktop]
@@ -251,11 +270,12 @@ def main():
     a, b = 0x20064000, 0x20064100
     m.u.mem_write(a, b'/data/old.part\0'); m.u.mem_write(b, b'/data/new\0')
     files['/data/old.part'] = bytearray(b'keep contents')
-    assert call(0xc33dce1, a, b) == -1 and word(errno) == 38
-    assert not renames and '/data/old.part' in files
+    if not old:
+        assert call(0xc33dce1, a, b) == -1 and word(errno) == 38
+        assert not renames and '/data/old.part' in files
     assert call('cc_io_rename', a, b) == 0
     assert bytes(files['/data/new']) == b'keep contents' and '/data/old.part' not in files
-    print('PASS old symlink reproduces ENOSYS; production binding executes native mount rename')
+    print('PASS production binding executes native mount rename')
 
     def request(op, payload=b''):
         wire = frame(op, payload=payload); p = 0x20066000; m.u.mem_write(p, wire)
@@ -284,7 +304,7 @@ def main():
     m.u.mem_write(p, b''.join(entries))
     assert call('cal_sync_batch', p, 2) == 0 and call('cal_last_error') == 0
     def cache():
-        result = []; node = word(0x20085334)
+        result = []; node = word(calendar_list+4)
         while node:
             assert len(result) < 64
             result.append((cstr(word(node)), word(node+12), word(node+16)))
