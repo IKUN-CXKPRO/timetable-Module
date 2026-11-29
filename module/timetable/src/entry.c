@@ -39,7 +39,7 @@ void tt_register_driver(void)
     s_ctor_done = 1u;
     tt_status_reset();
 
-    /* q66 的原生包装入口省略 mode；其第三参数是 inode 私有数据。 */
+    /* 部分固件的原生包装入口省略 mode；其第三参数是 inode 私有数据。 */
 #if defined(FW_REGISTER_DRIVER_NO_MODE) && FW_REGISTER_DRIVER_NO_MODE
     uint32_t result = register_driver(TT_DEV_PATH, &g_tt_fops, 0u);
 #else

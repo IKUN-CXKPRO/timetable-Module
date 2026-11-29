@@ -7,6 +7,9 @@
 #define NUTTX_O_CREAT 4u
 #define NUTTX_SEEK_END 2u
 #include "sync_abi.h"
+#ifndef FW_STAT_SIZE_OFFSET
+#define FW_STAT_SIZE_OFFSET 32u
+#endif
 
 typedef int (*open_fn)(const char *, int, ...);
 typedef int (*close_fn)(int);
@@ -93,7 +96,7 @@ int32_t cc_io_stat(const char *path,
     for (uint32_t i = 0; i < 26u; i++) st[i] = 0;
     if (((stat_fn)FW_STAT)(path, st) < 0) return neg_errno();
     out->is_dir = ((st[2] & 0xF000u) == 0x4000u) ? 1u : 0u;
-    out->size = (uint32_t)st[8];
+    out->size = *(const uint32_t *)((const uint8_t *)st + FW_STAT_SIZE_OFFSET);
     out->mtime = 0;
     return 0;
 }

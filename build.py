@@ -216,11 +216,12 @@ def build_module(target: Target) -> Path:
     include_dirs: list[Path] = []
     fw_dir = target.directory
     include_dirs.append(fw_dir)
-    pres_dir = ROOT / "presentation" / "devices" / target.device
+    presentation_device = target.profile.get("presentation_device", target.device)
+    pres_dir = ROOT / "presentation" / "devices" / presentation_device
     if (pres_dir / "layout.h").is_file():
         include_dirs.append(pres_dir)
     for entry in module.get("include_dirs", []):
-        if entry.startswith("presentation/devices/") and entry != f"presentation/devices/{target.device}":
+        if entry.startswith("presentation/devices/") and entry != f"presentation/devices/{presentation_device}":
             continue
         local = module_dir / entry
         include_dirs.append(local if local.is_dir() else ROOT / entry)
@@ -278,7 +279,7 @@ def build_module(target: Target) -> Path:
 
     elf = target.out / f"{module['module_id']}.elf"
     ld_cmd = [ld, "-r"]
-    if target.profile.get("loader", {}).get("loader_family") == "band11-bootstrap":
+    if target.profile.get("loader", {}).get("loader_family") in ("band11-bootstrap", "n67-staged"):
         ld_cmd += ["-T", str(ROOT / "loader" / "watchface" / "bootstrap" / "reloc_merge.ld")]
     ld_cmd += ["-o", str(elf), *[str(o) for o in trimmed]]
     run(ld_cmd, "链接模块")
@@ -353,7 +354,21 @@ def render_installer(target: Target, extra_profile: dict | None = None) -> bytes
         (ROOT / "devices" / target.device / "device.toml").read_text(encoding="utf-8"))
 
     stem = module["module_id"]
-    if loader_family == "band11-bootstrap":
+    if loader_family == "n67-staged":
+        template = (ROOT / "loader/watchface/templates/installer_n67.lua").read_text(encoding="utf-8")
+        config = {
+            "module_file": f"{stem}-{target.firmware_key}.bin",
+            "firmware_version": target.profile["firmware_version"],
+            "firmware_build": target.profile["firmware_build"],
+            "identity_words": target.profile["loader"]["identity_words"],
+            **(extra_profile or {}),
+        }
+        replacements = {
+            "-- @CONFIG@": "local CONFIG = " + lua_value(config),
+            "-- @UI@": "local installer_ui = (function()\n" + ui + "\nend)()",
+            "-- @BACKEND@": (ROOT / "loader/watchface/n67/backend.lua").read_text(encoding="utf-8"),
+        }
+    elif loader_family == "band11-bootstrap":
         template = (ROOT / "loader" / "watchface" / "templates" / "installer_band11.lua").read_text(encoding="utf-8")
         ldr = target.profile["loader"]
         profile = {
@@ -459,7 +474,22 @@ def package_target(target: Target, module_elf: Path, icon: Path) -> None:
     icon_bytes = icon.read_bytes()
     mod_filename = f"{stem}-{target.firmware_key}.bin"
     loader_family = target.profile.get("loader", {}).get("loader_family", "insmod")
-    if loader_family == "band11-bootstrap":
+    if loader_family == "n67-staged":
+        import n67_loader
+        # LVGL v8 TRUE_COLOR_ALPHA: 4-byte header plus BGRA8888 pixels.
+        width = int.from_bytes(icon_bytes[4:6], "little")
+        height = int.from_bytes(icon_bytes[6:8], "little")
+        stride = int.from_bytes(icon_bytes[8:10], "little")
+        import struct
+        pixels = b"".join(icon_bytes[12 + y*stride:12 + y*stride + width*4] for y in range(height))
+        icon_bytes = struct.pack("<I",5 | width<<10 | height<<21) + pixels
+        resources = n67_loader.resources(ROOT,target,module_elf,mod_filename,run,find_tool)
+        resources.update({
+            "main.lua": render_installer(target,{"module_size":len(mod_bytes),"icon_size":len(icon_bytes)}),
+            mod_filename: mod_bytes,
+            f"{stem}_icon.bin": icon_bytes,
+        })
+    elif loader_family == "band11-bootstrap":
         boot_bytes = build_band11_bootstrap(target, module_elf)
         extra_profile = {
             "module_file": mod_filename,

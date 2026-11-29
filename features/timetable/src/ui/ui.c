@@ -36,7 +36,9 @@ static const tt_course_table *s_detail_tbl;
 uint32_t tt_ui_event_code(uint32_t event)
 {
     if (event == 0u) return 0u;
-#if FW_LV_EVENT_GET_CODE != 0
+#if defined(FW_EVENT_CODE_FN)
+    return ((event_get_fn)(uintptr_t)FW_EVENT_CODE_FN)(event);
+#elif FW_LV_EVENT_GET_CODE != 0
     return ((event_get_fn)(uintptr_t)FW_LV_EVENT_GET_CODE)(event);
 #else
     return *(const uint16_t *)((const uint8_t *)(uintptr_t)event + 8u);
@@ -46,7 +48,9 @@ uint32_t tt_ui_event_code(uint32_t event)
 uint32_t tt_ui_event_user_data(uint32_t event)
 {
     if (event == 0u) return 0u;
-#if FW_LV_EVENT_GET_USER_DATA != 0
+#if defined(FW_EVENT_USER_DATA_FN)
+    return ((event_get_fn)(uintptr_t)FW_EVENT_USER_DATA_FN)(event);
+#elif FW_LV_EVENT_GET_USER_DATA != 0
     return ((event_get_fn)(uintptr_t)FW_LV_EVENT_GET_USER_DATA)(event);
 #else
     return *(const uint32_t *)((const uint8_t *)(uintptr_t)event + 0x0Cu);
@@ -199,6 +203,9 @@ static int face_line_height(void *face)
 
 void *tt_ui_font_for(int want_px)
 {
+#if defined(FW_FONT_FOR)
+    return ((void *(*)(int))(uintptr_t)FW_FONT_FOR)(want_px);
+#else
     const style_get_font_fn get_font = (style_get_font_fn)(uintptr_t)FW_STYLE_GET_TEXT_FONT;
     void *best = 0;
     int best_diff = 1000;
@@ -220,6 +227,7 @@ void *tt_ui_font_for(int want_px)
         }
     }
     return best;
+#endif
 }
 
 void tt_ui_apply_font(void *obj, int want_px)

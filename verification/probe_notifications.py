@@ -16,23 +16,25 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--target',required=True,choices=['q66-4.100.188','q66-4.100.179','10pro-3.101.043'])
+    ap.add_argument('--target',required=True,choices=['q66-4.100.188','q66-4.100.179','10pro-3.101.043','n67-3.1.190'])
     ap.add_argument('image',type=Path);args=ap.parse_args()
     fw=ROOT/'firmwares'/args.target;q66=args.target.startswith('q66')
     old=args.target=='q66-4.100.179'
+    n67=args.target=='n67-3.1.190'
+    base=0xc080000 if n67 else 0xc0c0000
     image=args.image.read_bytes();profile=tomllib.loads((fw/'profile.toml').read_text())
     assert hashlib.sha256(image).hexdigest()==profile['firmware_sha256']
     abi={k:int(v,0)for k,v in re.findall(r'#define (NOTIFY_\w+) (?:UINT32_C\()?((?:0x)?[0-9a-fA-F]+)',(fw/'notification_abi.h').read_text())}
     evidence=json.loads((fw/'symbols/notification.json').read_text())
     assert hashlib.sha256(image).hexdigest()==evidence['firmware_sha256']
     assert abi['NOTIFY_INSERT']==int(evidence['insert']['callable'],0)
-    at=int(evidence['insert']['entry'],0)-0xc0c0000
+    at=int(evidence['insert']['entry'],0)-base
     assert image[at:at+32].hex()==evidence['insert']['entry_32_bytes']
     assert {k:v for k,v in abi.items()if k!='NOTIFY_INSERT'}==evidence['abi']
     for w in evidence['witnesses']:
-        off=int(w['address'],0)-0xc0c0000;expected=bytes.fromhex(w['bytes'])
+        off=int(w['address'],0)-base;expected=bytes.fromhex(w['bytes'])
         assert image[off:off+len(expected)]==expected,w['meaning']
-    m=Machine(image,initialize_data=False)
+    m=Machine(image,initialize_data=False,flash=base)
     with tempfile.TemporaryDirectory(prefix='tt-notify-')as tmp:
         tmp=Path(tmp)
         sources=['features/notification/notification.c','platform/abi/aeabi_mem.c'];objects=[]
@@ -85,17 +87,29 @@ def main():
         timers.append((r(u,0),r(u,1)));return 0x20075000
     def delete_timer(u):deleted.append(r(u,0));return 0
     def event(u):
-        assert r(u,0)==(34 if q66 else 32)and r(u,2)==1
+        assert r(u,0)==(29 if n67 else 34 if q66 else 32)and r(u,2)==1
         payload=r(u,1);assert m.u.mem_read(payload,1)==b'\x07'
         ll=word(payload+20);assert word(ll)==abi['NOTIFY_MESSAGE_SIZE']
-        first=word(ll+4)if q66 else lists[ll][0]
+        first=word(ll+4)if q66 or n67 else lists[ll][0]
         events.append((ll,first));return 0
     def observe(u,a,n,d):
         if a==abi['NOTIFY_INSERT']&~1:
             p=r(u,0);observed.append(bytes(m.u.mem_read(p,abi['NOTIFY_MESSAGE_SIZE'])))
     m.u.hook_add(UC_HOOK_CODE,observe)
     hooks={}
-    if q66:
+    if n67:
+        for a in [0xc0f1170,0xc2578e8]:hooks[a]=malloc
+        for a in [0xc0f0790,0xc258498]:hooks[a]=free
+        def zero(u):
+            p,n=r(u,0),r(u,1)
+            if n:m.u.mem_write(p,bytes(n))
+            return p
+        hooks.update({0xc4b49f0:memcpy,0xc4b49c0:memset,0xc0e6740:zero,
+            0xc4b4888:lambda u:len(string(r(u,0)).encode()),0xc0e69b4:strcpy,
+            0xc4e169c:time,0xc0eb0e8:lambda u:0,0xc43466c:event,0xc119a74:lambda u:0,
+            0xc25a288:create_timer,0xc258698:delete_timer})
+        m.put(0x200a406c,12,0,0)
+    elif q66:
         for a in ([0xc3514ec,0xc3511b0,0xc3abd88] if old else [0xc351724,0xc3513e8,0xc3ac8b8]):hooks[a]=malloc
         for a in ([0xc34cc7c,0xc3abdc0] if old else [0xc34cd2c,0xc3ac8f0]):hooks[a]=free
         if old:

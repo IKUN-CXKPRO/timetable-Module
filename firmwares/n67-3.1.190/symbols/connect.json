@@ -1,0 +1,155 @@
+{
+  "target": "n67-3.1.190",
+  "firmware_sha256": "3e264bc267431ec71843cc7c2e4acd928b9280ea39ee1cd888636adcebabf82f",
+  "source": "Canopus exact N67 target, corrected MC N67 raw bindings and targeted exact AP disassembly",
+  "functions": {
+    "L2_RX": {
+      "callable": "0xc54c5f5",
+      "entry": "0xc54c5f4",
+      "entry_32_bytes": "2de9f04186b00d4616461f46bdf8308000f052ff38b3022e044651d0238a03f0"
+    },
+    "L2_SEND": {
+      "callable": "0xc54c845",
+      "entry": "0xc54c844",
+      "entry_32_bytes": "f0b500230c468bb009a90546c089099326782789fef79afd5048fdf7b3fc0328"
+    },
+    "L2_SESSION": {
+      "callable": "0xc54d4ad",
+      "entry": "0xc54d4ac",
+      "entry_32_bytes": "07494b688b4203d107e05b688b4204d0da898242f9d118467047002318467047"
+    },
+    "L2_CRYPTO": {
+      "callable": "0xc54a165",
+      "entry": "0xc54a164",
+      "entry_32_bytes": "f0b583b00f4615461e46fcf737fc044690f8400000f0030001281fd1e06c22f4"
+    },
+    "L2_TIMER": {
+      "callable": "0xc25a289",
+      "entry": "0xc25a288",
+      "entry_32_bytes": "2de9f041064600af0e4888461546fdf7b3fd044690b14ff0ff330361037dc0f8"
+    },
+    "L2_TIMER_DELETE": {
+      "callable": "0xc258699",
+      "entry": "0xc258698",
+      "entry_32_bytes": "98b50146044600af0448fff714fc0122034b20461a70fff7f3fe98bd0cf30b20"
+    },
+    "TIMER_INIT": {
+      "callable": "0xc11993d",
+      "entry": "0xc11993c",
+      "entry_32_bytes": "0d230b72082380b5cb62c31848600b61c26801f110034a611360c36000220020"
+    },
+    "TIMER_START": {
+      "callable": "0xc119a75",
+      "entry": "0xc119a74",
+      "entry_32_bytes": "2de9f0479946c36a044613f003068846924600af6cd100296ad05b0701d5fff7"
+    },
+    "UV_CLOSE": {
+      "callable": "0xc1161e9",
+      "entry": "0xc1161e8",
+      "entry_32_bytes": "98b50446c06a00af830703d0002273215f4885e040f00103e362237ae160013b"
+    },
+    "FW_OPEN": {
+      "callable": "0xc37e30d",
+      "entry": "0xc37e30c",
+      "entry_32_bytes": "0eb490b582b000af07f1140301460b4853f8042b00687b60fef712fd041e05da"
+    },
+    "FW_CLOSE": {
+      "callable": "0xc37dba5",
+      "entry": "0xc37dba4",
+      "entry_32_bytes": "98b500affaf798fb041e05da66f5b6fa644204604ff0ff34204698bd0eb4f0b5"
+    },
+    "FW_READ": {
+      "callable": "0xc37f459",
+      "entry": "0xc37f458",
+      "entry_32_bytes": "b0b584b000af0d4607f10c017a60fcf733fe041e06db29467a68f868fff788ff"
+    },
+    "FW_WRITE": {
+      "callable": "0xc37f0fd",
+      "entry": "0xc37f0fc",
+      "entry_32_bytes": "b0b584b00d4600af41b96ff0150465f509f8644204604ff0ff340de007f10c01"
+    },
+    "FW_LSEEK": {
+      "callable": "0xc37e1f5",
+      "entry": "0xc37e1f4",
+      "entry_32_bytes": "90b587b002af07f10c01c7e90023fdf765ff002804460fdbd7e90023f86820b9"
+    },
+    "FW_MKDIR": {
+      "callable": "0xc37e249",
+      "entry": "0xc37e248",
+      "entry_32_bytes": "f0b589b000af05460c4671f52bf90023066d381dc7e90233c7e904337d60bb61"
+    },
+    "FW_RENAME": {
+      "callable": "0xc37f491",
+      "entry": "0xc37f490",
+      "entry_32_bytes": "2de9f04fa9b00e46804600af002800f060810378002b00f05c81002900f05981"
+    },
+    "FW_FSYNC": {
+      "callable": "0xc37fe21",
+      "entry": "0xc37fe20",
+      "entry_32_bytes": "90b583b000af391dfcf752f9041e15db786820b902466f21144864f5a6fe0269"
+    },
+    "FW_ERRNO": {
+      "callable": "0xc0e4121",
+      "entry": "0xc0e4120",
+      "entry_32_bytes": "80b500af0bf0b2f908b1143080bd0148fce700bfa8780b20b0b5054600af6820"
+    },
+    "FW_OPENDIR": {
+      "callable": "0xc0e4139",
+      "entry": "0xc0e4138",
+      "entry_32_bytes": "b0b5054600af68200df016f8044628b9fff7eaff0c2303602046b0bd40f60141"
+    },
+    "FW_READDIR": {
+      "callable": "0xc0e4199",
+      "entry": "0xc0e4198",
+      "entry_32_bytes": "98b5044600af28b9fff7beff09230360204698bd54f8040b622221469bf250f9"
+    },
+    "FW_CLOSEDIR": {
+      "callable": "0xc0e4171",
+      "entry": "0xc0e4170",
+      "entry_32_bytes": "b0b5044600af38b9fff7d2ff09234ff0ff3503602846b0bd006899f20bfd0546"
+    },
+    "FW_REMOVE": {
+      "callable": "0xc0e4a71",
+      "entry": "0xc0e4a70",
+      "entry_32_bytes": "90b599b000af394604469bf2ddf840b9bb68204603f47043b3f5804f04d19af2"
+    },
+    "FW_STAT": {
+      "callable": "0xc37fc57",
+      "entry": "0xc37fc56",
+      "entry_32_bytes": "98b5002200affff7deff041e05da64f55cfa644204604ff0ff34204698bd2de9"
+    }
+  },
+  "globals": {
+    "L2_CONNECTIONS": "0x200aef40",
+    "OWNER_LOOP": "0x200c8d8c",
+    "BT_LOOP": "0x200d548c"
+  },
+  "abi": {
+    "L2_RX_BUFFERED": 0,
+    "L2_MTU_OFFSET": 74,
+    "TIMER_SIZE": 88,
+    "FW_STAT_SIZE_OFFSET": 24
+  },
+  "witnesses": [
+    {
+      "address": "0xc54bdb6",
+      "bytes": "b4f84a30",
+      "meaning": "SAR MTU offset +74 from connection r4"
+    },
+    {
+      "address": "0xc1161e8",
+      "bytes": "98b50446c06a00af830703d0002273215f4885e040f00103e362237ae160013b0f2b00f2",
+      "meaning": "native uv_close stores callback +12 and sets closing flag +44"
+    },
+    {
+      "address": "0xc54a1a4",
+      "bytes": "084600951ff4f8f994f84030",
+      "meaning": "crypto copies native IV through CTR wrapper"
+    },
+    {
+      "address": "0xc1695d4",
+      "bytes": "1022414607f108004bf308fa",
+      "meaning": "native CTR copies 16-byte IV before AES"
+    }
+  ]
+}

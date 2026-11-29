@@ -98,8 +98,22 @@ def check_target(target_id: str) -> None:
                for name in expected if name in packed}
     check(payload[prefix + f"{stem}-{firmware_key}.bin"] == module_elf, "容器内嵌 ELF 与 dist 一致")
     icon = payload[prefix + f"{stem}_icon.bin"]
-    check(icon[:1] == b"\x19" and len(icon) == 12 + struct.unpack_from("<H", icon, 6)[0]
-          * struct.unpack_from("<H", icon, 8)[0], "应用图标为合法 LVGL 图片 bin")
+    if profile.get("lvgl_version", 9) == 8:
+        header = struct.unpack_from("<I", icon)[0]
+        width, height = (header >> 10) & 0x7ff, (header >> 21) & 0x7ff
+        check(header & 0x3ff == 5 and len(icon) == 4 + width * height * 4,
+              "应用图标为 LVGL v8 TRUE_COLOR_ALPHA")
+        prefix_payload = {name:container_module.read_block(raw, item["offset"])["data"]
+                          for name,item in packed.items()}
+        for name in ["stage1.bin", "stage2.bin", "loader_profile.bin"]:
+            check(prefix+name in prefix_payload, f"N67 加载资源 {name} 存在")
+        check(prefix_payload.get(prefix+"stage2.bin") == (ROOT/"build"/target_id/"stages/stage2.bin").read_bytes(),
+              "N67 包内 stage2 与当前构建一致")
+        check(prefix_payload.get(prefix+"loader_profile.bin") == (ROOT/"firmwares"/target_id/"loader_profile.lua").read_bytes(),
+              "N67 包内加载配置与固件目标一致")
+    else:
+        check(icon[:1] == b"\x19" and len(icon) == 12 + struct.unpack_from("<H", icon, 6)[0]
+              * struct.unpack_from("<H", icon, 8)[0], "应用图标为合法 LVGL 图片 bin")
 
     main_lua = payload[prefix + "main.lua"].decode("utf-8", "replace")
     check(profile["firmware_version"] in main_lua, "安装器内置当前固件版本")

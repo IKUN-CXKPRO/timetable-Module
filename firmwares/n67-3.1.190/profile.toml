@@ -1,0 +1,27 @@
+schema = 1
+target_id = "n67-3.1.190"
+device = "n67"
+presentation_device = "10pro"
+firmware_key = "xiaomi-band-9-pro-3.1.190"
+firmware_version = "3.1.190"
+firmware_build = "CONBINE_LTALM054_T1190_09161923_release_6006"
+firmware_sha256 = "3e264bc267431ec71843cc7c2e4acd928b9280ea39ee1cd888636adcebabf82f"
+architecture = "armv8-m.main"
+cpu = "cortex-m33"
+instruction_set = "thumb2"
+float_abi = "soft"
+module_loader = "n67-lua-owned-staged-elf32-rel"
+lvgl_version = 8
+phone_sync = true
+extra_sources = [
+ "platform/backends/n67/native_ui.c",
+ "platform/backends/n67/calendar_reload.c",
+ "features/phone_sync/protocol/chaos_connect.c",
+ "features/phone_sync/protocol/chaos_files.c",
+ "platform/backends/chaos_connect/chaos_io.c",
+ "platform/backends/chaos_connect/bridge.c",
+]
+[loader]
+elf_type = "ET_REL"
+loader_family = "n67-staged"
+identity_words = [[202375612, 2961421808], [202383292, 1341188397], [206691048, 4092573040], [201852944, 774975027], [201852948, 3160369], [201853008, 1112428355], [201853012, 1598377545], [201853016, 1279349836], [201853020, 875901005], [201853024, 825316447], [201853028, 811544633], [201853032, 825635129], [201853036, 1597190713], [201853040, 1701602674], [201853044, 1600484193], [201853048, 909127734]]

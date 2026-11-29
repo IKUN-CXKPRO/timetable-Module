@@ -1,0 +1,38 @@
+{
+  "target": "n67-3.1.190",
+  "firmware_sha256": "3e264bc267431ec71843cc7c2e4acd928b9280ea39ee1cd888636adcebabf82f",
+  "source": "Canopus exact N67 target, corrected MC N67 raw bindings and targeted exact AP disassembly",
+  "insert": {
+    "callable": "0xc4f1f29",
+    "entry": "0xc4f1f28",
+    "entry_32_bytes": "2de9f04182b0044602af40b90320304b304a3149f9f7d4f0bd46bde8f0816af7"
+  },
+  "abi": {
+    "NOTIFY_MESSAGE_SIZE": 88,
+    "NOTIFY_REMINDER_OFFSET": 80,
+    "NOTIFY_CONTEXT_OFFSET": 84,
+    "NOTIFY_CONTEXT_SIZE": 16
+  },
+  "witnesses": [
+    {
+      "address": "0xc4f1f5e",
+      "bytes": "94f85030",
+      "meaning": "start reminder +80"
+    },
+    {
+      "address": "0xc4f1fec",
+      "bytes": "1d20",
+      "meaning": "event id 29"
+    },
+    {
+      "address": "0xc45cbfe",
+      "bytes": "6b6d6365",
+      "meaning": "native clone borrows user context +84"
+    },
+    {
+      "address": "0xc45cd34",
+      "bytes": "582094f41bfa",
+      "meaning": "88-byte native message allocation"
+    }
+  ]
+}

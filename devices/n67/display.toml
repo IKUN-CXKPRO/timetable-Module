@@ -1,0 +1,10 @@
+# 10pro 显示参数
+schema = 1
+width = 336
+height = 480
+dpi = 326
+shape = "rounded-rect"
+corner_radius = 60
+safe_area = { left = 0, top = 8, right = 0, bottom = 8 }
+font_family = "MiSans"
+font_sizes = [24, 28]

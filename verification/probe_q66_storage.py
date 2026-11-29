@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""q66 storage regression using production ARM objects and exact firmware.
+"""q66/N67 storage regression using production ARM objects and exact firmware.
 
 Requires a completed q66 build, Unicorn and pyelftools. Heap, clock, fd I/O,
 inode lookup and mount operations are explicit in-memory seams. Native rename
@@ -56,9 +56,10 @@ int probe_dispatch(const uint8_t *p,unsigned n){
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('image', type=Path)
-    parser.add_argument('--target', default='q66-4.100.188', choices=['q66-4.100.188','q66-4.100.179'])
+    parser.add_argument('--target', default='q66-4.100.188', choices=['q66-4.100.188','q66-4.100.179','n67-3.1.190'])
     args = parser.parse_args()
     old=args.target=='q66-4.100.179'
+    n67=args.target=='n67-3.1.190'
     expected=tomllib.loads((ROOT/'firmwares'/args.target/'profile.toml').read_text())['firmware_sha256']
     # Exact native hook boundaries, recovered by matching bodies and callees.
     mapping={
@@ -73,12 +74,25 @@ def main():
         0xc8f38b0:0xc8ea694,0xc8f379c:0xc8ea580,0xc535740:0xc530b88,
         0xc8ca364:0xc8cd004,0xc338348:0xc338278,0xc721290:0xc7210a8,
     }
-    def native(a):return mapping[a] if old and a<0x20000000 else a
-    calendar_list=0x200852d4 if old else 0x20085330
+    if n67:
+        mapping={
+            0xc342c94:0xc37e30c,0xc33822c:0xc37dba4,0xc33d7c4:0xc37f458,
+            0xc33dc8e:0xc37f0fc,0xc33d550:0xc37e1f4,0xc33dca6:0xc37fe20,
+            0xc33dc2c:0xc37fe00,0xc349796:0xc0e4a70,0xc33d5a4:0xc37e248,
+            0xc3513e8:0xc0f1170,0xc34cd2c:0xc0f0790,0xc349538:0xc0e4120,
+            0xc34d58c:0xc0bb094,0xc33e96c:0xc37fc56,0xc351724:0xc0f1170,
+            0xc350d10:0xc0f10bc,0xc3ac8b8:0xc2578e8,0xc3ac8f0:0xc258498,
+            0xc721100:0xc4b49f0,0xc721458:0xc4b49c0,0xc350474:0xc0eb0e8,
+            0xc34fdfc:0xc0f12d4,0xc6e2168:0xc43a180,0xc8f38b0:0xc435b28,
+            0xc8f379c:0xc43466c,0xc535740:0xc28d8e8,
+            0xc8ca364:0xc379ffc,0xc338348:0xc379d84,0xc721290:0xc4b4c78,
+        }
+    def native(a):return mapping[a] if (old or n67) and a<0x20000000 else a
+    calendar_list=0x200a1e98 if n67 else 0x200852d4 if old else 0x20085330
     calendar_context=0x20084e58 if old else 0x20084ec4
     image = args.image.read_bytes()
     assert hashlib.sha256(image).hexdigest() == expected, 'Wrong firmware image'
-    m = Machine(image, initialize_data=False)
+    m = Machine(image, initialize_data=False,flash=0xc080000 if n67 else 0xc0c0000)
     objects = ROOT/'build'/args.target/'module'
     with tempfile.TemporaryDirectory(prefix='q66-storage-') as tmp:
         tmp = Path(tmp)
@@ -131,7 +145,7 @@ def main():
     def malloc(u):
         nonlocal heap
         n = reg(u, 0)
-        if fail_node[0] and n == 64:
+        if fail_node[0] and n == (52 if n67 else 64):
             fail_node[0] -= 1
             if not fail_node[0]: return 0
         p = heap; heap += (n+7) & ~7
@@ -196,7 +210,7 @@ def main():
     def stat(p, out, negative=False):
         if p not in files: return 0xfffffffe if negative else err(2)
         b = bytearray(104); struct.pack_into('<I', b, 8, 0x8000)
-        struct.pack_into('<q', b, 32, len(files[p])); m.u.mem_write(out, bytes(b)); return 0
+        struct.pack_into('<q', b, 24 if n67 else 32, len(files[p])); m.u.mem_write(out, bytes(b)); return 0
     def clock(u): m.u.mem_write(reg(u, 1), struct.pack('<qii', 1796083200, 0, 0)); return 0
     # Exact q66 seams only: accidental p67 bindings execute garbage and fail.
     for address, fn in [(0xc342c94, openf), (0xc33822c, close), (0xc33d7c4, readf),
@@ -210,7 +224,7 @@ def main():
     # Run native nanopb, doubly linked list creation/clear and reminder model.
     # Replace allocator/time/RTC and UI delivery, not cache handling itself.
     for a, fn in [(0xc351724, malloc), (0xc350d10, realloc), (0xc3ac8b8, malloc),
-                  (0xc3ac8f0, free), (0xc721100, memcpy), *([] if old else [(0xc9119a4, memcpy)]),
+                  (0xc3ac8f0, free), (0xc721100, memcpy), *([] if old or n67 else [(0xc9119a4, memcpy)]),
                   (0xc721458, memset), (0xc350474, lambda u: 0)]:
         m.hooks[native(a)] = fn
     def timeval(u):
@@ -229,9 +243,9 @@ def main():
     def topic_notify(u):
         assert (reg(u, 0), reg(u, 1), reg(u, 2)) == (0x001b0001, 0, 1)
         notifications.append('topic'); return 0
-    m.put(calendar_list, 56, 0, 0)
+    m.put(calendar_list, 44 if n67 else 56, 0, 0)
     m.put(calendar_context+28, 0x20072000); m.put(0x20072000+0xbc, 0x20017301)
-    for a, fn in [(0xc34d50c, timeval), (0xc34fdfc, localtime), (0xc6e2168, schedule),
+    for a, fn in [* ([] if n67 else [(0xc34d50c, timeval)]), (0xc34fdfc, localtime), (0xc6e2168, schedule),
                   (0xc8f38b0, cancel), (0x20017300, model_notify),
                   (0xc8f379c, topic_notify),
                   (0xc535740, lambda u: notifications.append('ui') or 0)]:
@@ -240,7 +254,7 @@ def main():
     # Leave native rename unhooked; emulate only inode/mount dependencies.
     inode, ops = 0x20071000, 0x20071100
     m.u.mem_write(inode+14, struct.pack('<H', 3)); m.put(inode+16, ops)
-    m.put(ops+0x64, 0x20017201, 0x20017211)
+    m.put(ops+(0x58 if n67 else 0x64), 0x20017201, 0x20017211)
     def find(u):
         p = reg(u, 0); m.put(p+4, inode); m.put(p+16, word(p)); m.put(p+20, 0); return 0
     renames = []
@@ -270,7 +284,7 @@ def main():
     a, b = 0x20064000, 0x20064100
     m.u.mem_write(a, b'/data/old.part\0'); m.u.mem_write(b, b'/data/new\0')
     files['/data/old.part'] = bytearray(b'keep contents')
-    if not old:
+    if not old and not n67:
         assert call(0xc33dce1, a, b) == -1 and word(errno) == 38
         assert not renames and '/data/old.part' in files
     assert call('cc_io_rename', a, b) == 0
@@ -308,10 +322,11 @@ def main():
         while node:
             assert len(result) < 64
             result.append((cstr(word(node)), word(node+12), word(node+16)))
-            node = word(node+60)
+            node = word(node+(48 if n67 else 60))
         return result
     assert cache() == [('First class', 1796083200, 1796086800), ('第二节课', 1796090400, 1796094000)]
-    assert len(scheduled) == 2 and notifications == ['model', 'topic', 'ui'], (scheduled, notifications)
+    expected_notify=['topic','ui'] if n67 else ['model','topic','ui']
+    assert len(scheduled) == 2 and notifications == expected_notify, (scheduled, notifications)
     assert call('cal_load', out, 4) == 2
     assert bytes(m.u.mem_read(out, 336)) == b''.join(entries)
     third = item('Append', 1796097600); m.u.mem_write(p, third)
@@ -320,7 +335,7 @@ def main():
     assert bytes(m.u.mem_read(out, 504)) == b''.join([*entries, third])
     assert cache()[-1] == ('Append', 1796097600, 1796101200)
     assert len(cache()) == 3 and len(cancelled) == 2
-    assert notifications == ['model', 'topic', 'ui']*2
+    assert notifications == expected_notify*2
     assert len(files['/data/app/calendar/calendar.db']) > 0 and not fds
     # Malformed PB and allocation failure keep the old cache and publish nothing.
     old_cache, old_notify = cache(), list(notifications)
@@ -337,9 +352,9 @@ def main():
     m.u.mem_write(p, entries[0])
     assert call('cal_sync_batch', p, 1) == 0 and len(cache()) == 1
     assert call('cal_replace', p, 1796083200, 0) == 0 and cache() == []
-    assert notifications == ['model', 'topic', 'ui']*4
+    assert notifications == expected_notify*4
     assert call('cal_sync_batch', p, 0) == 0 and cache() == []
-    assert notifications == ['model', 'topic', 'ui']*5
+    assert notifications == expected_notify*5
     assert word(syms['calendar_notices']) == 5
     old_notify = list(notifications)
     fail_write[0] = True
@@ -348,7 +363,7 @@ def main():
     assert word(syms['calendar_notices']) == 5
     assert word(syms['calendar_failures']) == 1
     fail_write[0] = False
-    print('PASS native PB decode / cache replacement / reminder cancellation + registration / model, topic and UI refresh; failure preserves cache')
+    print('PASS native PB decode / cache replacement / reminder cancellation + registration / target calendar events and UI refresh; failure preserves cache')
     print(f'PASS production UnQLite create / batch / append / reopen / readback; peak stack {stacktop-lowest[0]} bytes')
 
 

@@ -154,10 +154,9 @@ static void *s_time_w2;
 
 static uint32_t on_time_confirm(uint32_t event)
 {
-    event_get_fn get_code = (event_get_fn)(uintptr_t)FW_LV_EVENT_GET_CODE;
     tt_schedule *d = tt_ui_draft();
     int32_t h, m;
-    if (event == 0u || get_code(event) != FW_EVENT_CLICKED) return 0u;
+    if (event == 0u || tt_ui_event_code(event) != FW_EVENT_CLICKED) return 0u;
     h = read_picker_val(s_time_w1);
     m = read_picker_val(s_time_w2);
     if (tt_ui_datetime_is_end()) {
@@ -215,13 +214,12 @@ static void *s_date_w2;
 
 static uint32_t on_date_confirm(uint32_t event)
 {
-    event_get_fn get_code = (event_get_fn)(uintptr_t)FW_LV_EVENT_GET_CODE;
     uint16_t *py = 0;
     uint8_t *pm = 0;
     uint8_t *pd = 0;
     int32_t mo, da;
     uint8_t maxd;
-    if (event == 0u || get_code(event) != FW_EVENT_CLICKED) return 0u;
+    if (event == 0u || tt_ui_event_code(event) != FW_EVENT_CLICKED) return 0u;
     (void)tt_ui_date_targets(&py, &pm, &pd);
     mo = read_picker_val(s_date_w1);
     da = read_picker_val(s_date_w2);

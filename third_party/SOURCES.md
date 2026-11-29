@@ -92,3 +92,5 @@ Chaos 与 Canopus 均为 AGPL-3.0-only。本项目沿用 AGPL-3.0-only（见根�
 - 来源：`ELF/platforms/n67/canopus-loader/`、`build_n67_stages.py`、`prepare_n67_installer.py` 及对应生成源码。
 - 落点：`loader/watchface/n67/`、`toolchain/packaging/n67_loader.py`。保留 ARM 重定位、构造器执行、Umem/Kmem 配对、MPU 清理、缓存发布和 Lua 持有工作区；数据路径和控制节点改为环间课程表。
 - 沿用 MC 的 `R_ARM_REL32=3` 修正；不使用固定 SRAM 空隙执行安装器。
+
+- N67 UI 与 ABI：Canopus `targets/xiaomi-band-9-pro-3.1.190`、`manager/target/lvgl_v8/` 提供基础绑定、字体继承与通知/L2 证据；MC `targets/symbols/n67-3.1.190.json` 与 `ELF/platforms/n67/` 提供更正的原语、页面/桌面、属性/颜色映射。落点为 `firmwares/n67-3.1.190/`、`platform/backends/n67/`，沿用 AGPL-3.0-only。时间页 zoom picker、文件状态及日程缓存偏移按精确 AP 针对性核对，证据及验证范围见目标 README。

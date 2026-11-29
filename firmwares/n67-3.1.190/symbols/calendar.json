@@ -1,0 +1,69 @@
+{
+  "target": "n67-3.1.190",
+  "firmware_sha256": "3e264bc267431ec71843cc7c2e4acd928b9280ea39ee1cd888636adcebabf82f",
+  "source": "Canopus exact N67 target, corrected MC N67 raw bindings and targeted exact AP disassembly",
+  "functions": {
+    "CAL_PB_STREAM": {
+      "callable": "0xc5919c5",
+      "entry": "0xc5919c4",
+      "entry_32_bytes": "30b40025034cc560c0e9004130bc8260704700bfd510590c2de9f04100260546"
+    },
+    "CAL_PB_DECODE": {
+      "callable": "0xc592759",
+      "entry": "0xc592758",
+      "entry_32_bytes": "2de9f0438db0804668460f461646fef7d9fb00284dd0002519e013f0c00c54d1"
+    },
+    "CAL_PB_RELEASE": {
+      "callable": "0xc5928a5",
+      "entry": "0xc5928a4",
+      "entry_32_bytes": "91b100b587b00a4601466846fef734fb38b16846fef7dafc6846fef73ffb0028"
+    },
+    "CAL_LIST_APPEND": {
+      "callable": "0xc257e95",
+      "entry": "0xc257e94",
+      "entry_32_bytes": "b0b50546006800af0830fff723fd044688b1014600222846fff7f9f82146aa68"
+    },
+    "CAL_REGISTER": {
+      "callable": "0xc4fe865",
+      "entry": "0xc4fe864",
+      "entry_32_bytes": "f0b597b0044602af50b9274b03200093264a274b2749ecf735f45437bd46f0bd"
+    },
+    "CAL_CANCEL": {
+      "callable": "0xc435b29",
+      "entry": "0xc435b28",
+      "entry_32_bytes": "80b5002200affff7c1ff80bd2de9f04f83b090460c4602af31b92ab1dff8a890"
+    },
+    "CAL_FREE": {
+      "callable": "0xc258499",
+      "entry": "0xc258498",
+      "entry_32_bytes": "80b5044a00af904202d008b198f674f980bd00bfc81c0a2098b5c46800afd4e9"
+    },
+    "CAL_EVENT_PUBLISH": {
+      "callable": "0xc43466d",
+      "entry": "0xc43466c",
+      "entry_32_bytes": "80b5002300affff7b3ff80bd98b50c2100af04460120fef77ffabcf441fd38b1"
+    },
+    "CAL_UI_REFRESH": {
+      "callable": "0xc28d8e9",
+      "entry": "0xc28d8e8",
+      "entry_32_bytes": "f0b5a5b008af39460020624c2df6cefbd7e9002307f1140107f14000c7e91023"
+    }
+  },
+  "globals": {
+    "CAL_PB_FIELDS": "0x2c7c7490",
+    "CAL_LIST": "0x200a1e98",
+    "CAL_LOADED": "0x200c8d28"
+  },
+  "witnesses": [
+    {
+      "address": "0xc28dc28",
+      "bytes": "012200216648a6f11dfdfff759fe",
+      "meaning": "native calendar data change event then UI refresh"
+    },
+    {
+      "address": "0xc4fe88e",
+      "bytes": "d4e90823062a73f100030dd31e4b1c4a06201e49ecf721f4d4e9080137f73df905220023",
+      "meaning": "runtime reminder ID +32 and native cancellation"
+    }
+  ]
+}

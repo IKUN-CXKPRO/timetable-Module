@@ -1,0 +1,9 @@
+schema = 1
+device_id = "n67"
+device_model = "Xiaomi Smart Band 9 Pro"
+board = "n67cn"
+cpu = "cortex-m33"
+cpu_arch = "armv8-m.main"
+display_profile = "display.toml"
+ui_profile = "../../presentation/devices/10pro/profile.toml"
+input = ["touch"]
