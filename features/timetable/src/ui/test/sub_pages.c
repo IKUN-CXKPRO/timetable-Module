@@ -166,7 +166,7 @@ static uint32_t on_time_confirm(uint32_t event)
         if (h >= 0 && h <= 23) d->start_hour = (uint8_t)h;
         if (m >= 0 && m <= 59) d->start_min = (uint8_t)m;
     }
-    ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+    tt_ui_back();
     return 0u;
 }
 
@@ -227,7 +227,7 @@ static uint32_t on_date_confirm(uint32_t event)
     if (da >= 1 && da <= 31) *pd = (uint8_t)da;
     maxd = days_in_month(*py, *pm);
     if (*pd > maxd) *pd = maxd;
-    ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+    tt_ui_back();
     return 0u;
 }
 
@@ -303,7 +303,7 @@ static void on_dt_row(uint32_t index)
             d->start_hour = s_dt_hh;
             d->start_min = s_dt_mm;
         }
-        ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+        tt_ui_back();
         return;
     } else {
         return;
@@ -444,7 +444,7 @@ static void on_date_row(uint32_t index)
         (void)tt_ui_date_targets(&py, &pm, &pd);
         if (pm != 0) *pm = s_date_mo;
         if (pd != 0) *pd = s_date_da;
-        ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+        tt_ui_back();
         return;
     } else {
         return;
@@ -547,7 +547,7 @@ static void on_rpt_row(uint32_t index)
     if (index <= 5u) {
         d->repeat_type = (uint8_t)index;
         if (index < 5u) {
-            ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+            tt_ui_back();
             return;
         }
     } else if (index == 6u) {
@@ -560,7 +560,7 @@ static void on_rpt_row(uint32_t index)
         d->repeat_type = TT_RPT_CUSTOM;
         d->repeat_interval = (d->repeat_interval <= 1u) ? 99u : (uint8_t)(d->repeat_interval - 1u);
     } else if (index == 9u) {
-        ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+        tt_ui_back();
         return;
     } else {
         return;
@@ -657,7 +657,7 @@ static void on_rmd_row(uint32_t index)
     } else if (index >= 1u && index <= 9u) {
         d->remind_enabled = 1u;
         d->remind_min = presets[index - 1u];
-        ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+        tt_ui_back();
         return;
     } else if (index == 10u) {
         d->remind_enabled = 1u;
@@ -669,7 +669,7 @@ static void on_rmd_row(uint32_t index)
         d->remind_enabled = 1u;
         d->remind_min = (uint16_t)(d->remind_min + 1440u);
     } else if (index == 13u) {
-        ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+        tt_ui_back();
         return;
     } else {
         return;

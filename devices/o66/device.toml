@@ -1,0 +1,14 @@
+# o66 — Xiaomi Smart Band 10（硬件属性）
+schema = 1
+device_id = "o66"
+device_model = "Xiaomi Smart Band 10"
+board = "o66"
+board_revision = "unknown"
+soc = "nuttx-derived"
+cpu = "cortex-m33"
+cpu_arch = "armv8-m.main"
+
+display_profile = "display.toml"
+ui_profile = "../../presentation/devices/q66/profile.toml"
+
+input = ["touch"]

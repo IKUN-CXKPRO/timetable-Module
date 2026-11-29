@@ -34,6 +34,7 @@
 typedef void (*tt_row_handler)(uint32_t index);
 
 void tt_ui_goto(uint32_t page_index);
+void tt_ui_back(void);
 void tt_ui_set_handler(tt_row_handler handler);
 void tt_ui_set_long_handler(tt_row_handler handler);
 

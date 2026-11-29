@@ -246,13 +246,13 @@ static void form_timer_cb(void *timer)
     if (s_pending_action == 1u) {
         s_pending_action = 0u;
         save_schedule(tt_ui_draft());
-        ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+        tt_ui_back();
         return;
     }
     if (s_pending_action == 2u) {
         s_pending_action = 0u;
         delete_schedule();
-        ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+        tt_ui_back();
         return;
     }
     if (!s_dirty || s_root == 0) return;

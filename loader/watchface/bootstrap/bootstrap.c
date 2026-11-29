@@ -24,6 +24,9 @@ struct work {
     struct mapped_section sections[64];
     uint8_t *image;
     uint32_t image_size, invoked;
+#if defined(FW_O66_MPU) && FW_O66_MPU
+    uint32_t lease_region, lease_owned, lease_active, lease_prior_base;
+#endif
 };
 
 static void zero(void *p, uint32_t n) { volatile uint8_t *d = p; while (n--) *d++ = 0; }
@@ -51,6 +54,64 @@ static void *allocate(uint32_t size) {
 }
 
 static void release(void *p) { if (p) ((void (*)(void *))(uintptr_t)FW_FREE)(p); }
+
+#if defined(FW_O66_MPU) && FW_O66_MPU
+static int map_o66_mpu(struct work *w) {
+    uint32_t base = (uint32_t)(uintptr_t)w->image;
+    uint32_t size = w->image_size;
+    uint32_t end = base + size - 1u;
+    uint32_t saved, irq, result = 1u;
+    unsigned region;
+    if ((base & 31u) || (size & 31u)) return -403;
+    region = ((unsigned (*)(void))(uintptr_t)FW_MPU_ALLOCATE)();
+    if (region >= FW_MPU_REGION_COUNT) return -403;
+    w->lease_region = region;
+    w->lease_owned = 1u;
+    __asm__ volatile("mrs %0, primask\ncpsid i" : "=r"(irq) :: "memory");
+    saved = REG32(FW_MPU_RNR);
+    for (uint32_t i = 0; i < FW_MPU_REGION_COUNT; i++) {
+        REG32(FW_MPU_RNR) = i;
+        uint32_t lo = REG32(FW_MPU_RBAR), hi = REG32(FW_MPU_RLAR);
+        if ((hi & 1u) && base <= (hi | 31u) && end >= (lo & ~31u)) result = 0u;
+        if (i == w->lease_region) {
+            w->lease_prior_base = lo;
+            if (hi & 1u) result = 0u;
+        }
+    }
+    REG32(FW_MPU_RNR) = saved;
+    if (result) {
+        int rc = ((int (*)(unsigned, unsigned, unsigned, unsigned, unsigned))(uintptr_t)FW_MPU_CONFIGURE)(
+            w->lease_region, base, size, FW_IMAGE_ACCESS_ATTR, FW_EXEC_MEM_ATTR);
+        if (rc) result = 0u;
+        else w->lease_active = 1u;
+        REG32(FW_MPU_RNR) = saved;
+    }
+    __asm__ volatile("msr primask, %0" :: "r"(irq) : "memory");
+    return result ? 0 : -403;
+}
+
+static void release_image(struct work *w) {
+    if (w->lease_owned) {
+        uint32_t irq, saved;
+        __asm__ volatile("mrs %0, primask\ncpsid i" : "=r"(irq) :: "memory");
+        saved = REG32(FW_MPU_RNR);
+        if (w->lease_active) {
+            REG32(FW_MPU_RNR) = w->lease_region;
+            REG32(FW_MPU_RLAR) = 0u;
+            ((void (*)(void))(uintptr_t)FW_CACHE_BARRIER)();
+            REG32(FW_MPU_RBAR) = w->lease_prior_base;
+        }
+        REG32(FW_MPU_RNR) = saved;
+        ((void (*)(unsigned))(uintptr_t)FW_MPU_RELEASE)(w->lease_region);
+        w->lease_owned = 0u;
+        w->lease_active = 0u;
+        __asm__ volatile("msr primask, %0" :: "r"(irq) : "memory");
+    }
+    release(w->image);
+}
+#else
+static void release_image(struct work *w) { release(w->image); }
+#endif
 
 static int publish(void) {
     ((void (*)(void))(uintptr_t)FW_CACHE_D_CLEAN)();
@@ -87,6 +148,9 @@ static int load_module(struct work *w, const uint8_t *file, uint32_t length) {
     w->image_size = (total + 31u) & ~31u;
     w->image = allocate(w->image_size);
     if (!w->image) return -403;
+#if defined(FW_O66_MPU) && FW_O66_MPU
+    if (map_o66_mpu(w) != 0) return -403;
+#endif
     zero(w->image, w->image_size);
     for (uint32_t i = 1; i < h->shnum; i++) {
         const struct elf_section *s = sections + i;
@@ -202,7 +266,7 @@ int bootstrap_main(volatile int32_t *mailbox) {
 done:
     if (fd >= 0) ((close_fn)(uintptr_t)FW_CLOSE)(fd);
     if (w) {
-        if (!w->invoked) release(w->image);
+        if (!w->invoked) release_image(w);
         else { mailbox[1] = (int32_t)(uintptr_t)w->image; mailbox[2] = (int32_t)w->image_size; }
     }
     release(file); release(w); mailbox[0] = rc;

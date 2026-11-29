@@ -61,7 +61,9 @@ static void deliver(uint32_t kind)
     message[NOTIFY_REMINDER_OFFSET] = 1;
     put32(message+NOTIFY_CONTEXT_OFFSET, (uint32_t)(uintptr_t)(contexts+kind*NOTIFY_CONTEXT_SIZE));
     /* q66 returns free() residue; insertion's result is not a receipt. */
-    ((void (*)(const void *))(uintptr_t)NOTIFY_INSERT)(message);
+    if (NOTIFY_INSERT != 0u) {
+        ((void (*)(const void *))(uintptr_t)NOTIFY_INSERT)(message);
+    }
 }
 static void tick(void *unused)
 {

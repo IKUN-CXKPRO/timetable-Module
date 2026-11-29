@@ -89,6 +89,18 @@ void tt_ui_goto(uint32_t page_index)
     (void)goto_page((app_id << 16) | (page_index & 0xFFFFu), 0u, 0u, 0u);
 }
 
+void tt_ui_back(void)
+{
+#if defined(FW_O66_PAGE_SYSTEM_BACK) && FW_O66_PAGE_SYSTEM_BACK != 0
+    typedef int (*sys_back_fn)(void *, void *);
+    uint32_t event[4] = { 0u, 0u, 0u, 0x48u };
+    ((sys_back_fn)(uintptr_t)FW_O66_PAGE_SYSTEM_BACK)(0, event);
+#elif FW_PAGE_BACK != 0
+    typedef int32_t (*page_back_fn)(void);
+    ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+#endif
+}
+
 void tt_ui_set_handler(tt_row_handler handler)
 {
     s_handler = handler;

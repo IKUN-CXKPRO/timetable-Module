@@ -1,0 +1,69 @@
+# o66-3.1.33 — Xiaomi Smart Band 10 / 3.1.33
+schema = 1
+
+target_id = "o66-3.1.33"
+device = "o66"
+presentation_device = "q66"
+
+firmware_key = "xiaomi-band-10-3.1.33"
+firmware_version = "3.1.33"
+firmware_build = "e1fe402:nx_bestbsp_ap"
+firmware_sha256 = "f8d5e314c6297e43d24078c5dc1f3b7205612d9a49f8d29d2ec45a2f959b9df7"
+
+architecture = "armv8-m.main"
+cpu = "cortex-m33"
+instruction_set = "thumb2"
+float_abi = "soft"
+module_loader = "o66-staged-kmem-mpu"
+
+[loader]
+elf_type = "ET_REL"
+loader_family = "o66-staged"
+max_module_size = 524288
+lua_version = "Lua 5.4"
+identity_path = "/etc/build.prop"
+stage0_storage = "lua-owned-string"
+stage0_size = 4096
+stage0_mailbox_offset = 3840
+stage0_exec_size = 3840
+mpu_region_count = 8
+mpu_bitmap = 537696624
+mpu_type_addr = 3758157204
+mair0_addr = 3758157248
+mair0_expected = 4486946
+mpu_rnr = 3758157208
+mpu_rbar = 3758157212
+mpu_rlar = 3758157216
+mpu_sync = 206938631
+rw_access_attr = 0
+exec_access_attr = 1
+image_access_attr = 0
+exec_mem_attr = 1
+icache_ctrl = 134193152
+dcache_ctrl = 134201344
+cache_d_clean = 207008755
+cache_barrier = 206938631
+cache_i_invalidate = 201988127
+umem_slot = 537474824
+umem_descriptor = 1010003712
+mem_data_begin = 1010003712
+mem_data_end = 1023344640
+mem_code_alias_delta = 0
+kmem_slot = 537474548
+kmem_begin = 537832320
+kmem_end = 538309244
+kmem_malloc = 202514013
+kmem_free = 202501885
+mpu_allocate = 206939089
+mpu_configure = 206938713
+mpu_release = 206939177
+os_execute = 202828444
+io_open = 202827456
+fw_version_addr = 207935737
+fw_build_addr = 209504839
+fw_open = 205083773
+fw_read = 205084125
+fw_close = 205081873
+fw_memalign = 202514941
+fw_mallinfo = 202514333
+fw_free = 202501865

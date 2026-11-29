@@ -279,7 +279,7 @@ def build_module(target: Target) -> Path:
 
     elf = target.out / f"{module['module_id']}.elf"
     ld_cmd = [ld, "-r"]
-    if target.profile.get("loader", {}).get("loader_family") in ("band11-bootstrap", "n67-staged"):
+    if target.profile.get("loader", {}).get("loader_family") in ("band11-bootstrap", "n67-staged", "o66-staged"):
         ld_cmd += ["-T", str(ROOT / "loader" / "watchface" / "bootstrap" / "reloc_merge.ld")]
     ld_cmd += ["-o", str(elf), *[str(o) for o in trimmed]]
     run(ld_cmd, "链接模块")
@@ -331,6 +331,21 @@ def build_band11_bootstrap(target: Target, module_elf: Path) -> bytes:
         "FW_CACHE_BARRIER": f'0x{int(ldr["cache_barrier"]):08x}u',
         "FW_CACHE_I_INVALIDATE": f'0x{int(ldr["cache_i_invalidate"]):08x}u',
     }
+    if ldr.get("loader_family") == "o66-staged":
+        defines.update({
+            "FW_O66_MPU": "1u",
+            "FW_MPU_TYPE": f'0x{int(ldr["mpu_type_addr"]):08x}u',
+            "FW_MAIR0": f'0x{int(ldr["mair0_addr"]):08x}u',
+            "FW_MPU_RNR": f'0x{int(ldr["mpu_rnr"]):08x}u',
+            "FW_MPU_RBAR": f'0x{int(ldr["mpu_rbar"]):08x}u',
+            "FW_MPU_RLAR": f'0x{int(ldr["mpu_rlar"]):08x}u',
+            "FW_MPU_REGION_COUNT": f'{int(ldr["mpu_region_count"])}u',
+            "FW_MPU_ALLOCATE": f'0x{int(ldr["mpu_allocate"]):08x}u',
+            "FW_MPU_CONFIGURE": f'0x{int(ldr["mpu_configure"]):08x}u',
+            "FW_MPU_RELEASE": f'0x{int(ldr["mpu_release"]):08x}u',
+            "FW_IMAGE_ACCESS_ATTR": f'{int(ldr["image_access_attr"])}u',
+            "FW_EXEC_MEM_ATTR": f'{int(ldr["exec_mem_attr"])}u',
+        })
 
     obj = out / "bootstrap.o"
     elf = out / "bootstrap.elf"
@@ -342,6 +357,71 @@ def build_band11_bootstrap(target: Target, module_elf: Path) -> bytes:
     run([clang, *flags, "-c", str(boot_src), "-o", str(obj)], "编译 Band 11 bootstrap")
     run([ld, "--gc-sections", "-T", str(boot_ld), str(obj), "-o", str(elf)], "链接 Band 11 bootstrap")
     run([objcopy, "-O", "binary", str(elf), str(bin_path)], "提取 bootstrap.bin")
+    return bin_path.read_bytes()
+
+
+def build_o66_stage1(target: Target, stage2_bytes: bytes) -> bytes:
+    clang = find_tool(["clang"])
+    ld = find_tool(["ld.lld", "/opt/homebrew/bin/ld.lld"])
+    objcopy = find_tool(["llvm-objcopy", "/opt/homebrew/opt/llvm/bin/llvm-objcopy",
+                         "/usr/local/opt/llvm/bin/llvm-objcopy", "arm-none-eabi-objcopy"])
+    if not clang or not ld or not objcopy:
+        raise SystemExit("o66 stage1 需要 clang / ld.lld / llvm-objcopy")
+
+    ldr = target.profile.get("loader", {})
+    stage2_crc = zlib.crc32(stage2_bytes) & 0xFFFFFFFF
+    stem = target.module["module_id"]
+    out = target.out / "o66_stage1"
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+
+    defines = {
+        "TT_STAGE2_PATH": f'"/data/{stem}/bootstrap.bin"',
+        "TT_STAGE2_SIZE": f"{len(stage2_bytes)}u",
+        "TT_STAGE2_CRC": f"0x{stage2_crc:08x}u",
+        "FW_EXPECTED_VERSION": f'"{target.profile["firmware_version"]}"',
+        "FW_EXPECTED_BUILD": f'"{target.profile["firmware_build"]}"',
+        "FW_VERSION_ADDR": f'0x{int(ldr["fw_version_addr"]):08x}u',
+        "FW_BUILD_ADDR": f'0x{int(ldr["fw_build_addr"]):08x}u',
+        "FW_MPU_TYPE": f'0x{int(ldr["mpu_type_addr"]):08x}u',
+        "FW_MAIR0": f'0x{int(ldr["mair0_addr"]):08x}u',
+        "FW_MAIR0_EXPECTED": f'0x{int(ldr["mair0_expected"]):08x}u',
+        "FW_MPU_RNR": f'0x{int(ldr["mpu_rnr"]):08x}u',
+        "FW_MPU_RBAR": f'0x{int(ldr["mpu_rbar"]):08x}u',
+        "FW_MPU_RLAR": f'0x{int(ldr["mpu_rlar"]):08x}u',
+        "FW_MPU_REGION_COUNT": f'{int(ldr["mpu_region_count"])}u',
+        "FW_ICACHE_CONTROL": f'0x{int(ldr["icache_ctrl"]):08x}u',
+        "FW_DCACHE_CONTROL": f'0x{int(ldr["dcache_ctrl"]):08x}u',
+        "FW_KMEM_SLOT": f'0x{int(ldr["kmem_slot"]):08x}u',
+        "FW_KMEM_BEGIN": f'0x{int(ldr["kmem_begin"]):08x}u',
+        "FW_KMEM_END": f'0x{int(ldr["kmem_end"]):08x}u',
+        "FW_KMEM_MALLOC": f'0x{int(ldr["kmem_malloc"]):08x}u',
+        "FW_KMEM_FREE": f'0x{int(ldr["kmem_free"]):08x}u',
+        "FW_MALLINFO": f'0x{int(ldr["fw_mallinfo"]):08x}u',
+        "FW_OPEN": f'0x{int(ldr["fw_open"]):08x}u',
+        "FW_READ": f'0x{int(ldr["fw_read"]):08x}u',
+        "FW_CLOSE": f'0x{int(ldr["fw_close"]):08x}u',
+        "FW_MPU_ALLOCATE": f'0x{int(ldr["mpu_allocate"]):08x}u',
+        "FW_MPU_CONFIGURE": f'0x{int(ldr["mpu_configure"]):08x}u',
+        "FW_MPU_RELEASE": f'0x{int(ldr["mpu_release"]):08x}u',
+        "FW_EXEC_ACCESS_ATTR": f'{int(ldr["exec_access_attr"])}u',
+        "FW_EXEC_MEM_ATTR": f'{int(ldr["exec_mem_attr"])}u',
+        "FW_CACHE_D_CLEAN": f'0x{int(ldr["cache_d_clean"]):08x}u',
+        "FW_CACHE_BARRIER": f'0x{int(ldr["cache_barrier"]):08x}u',
+        "FW_CACHE_I_INVALIDATE": f'0x{int(ldr["cache_i_invalidate"]):08x}u',
+    }
+
+    obj = out / "o66_stage1.o"
+    elf = out / "o66_stage1.elf"
+    bin_path = out / "stage1.bin"
+    s1_src = ROOT / "loader" / "watchface" / "o66" / "o66_stage1.c"
+    s1_ld = ROOT / "loader" / "watchface" / "o66" / "o66_stage1.ld"
+    flags = list(ARM_FLAGS) + ["-fPIC", "-Os", "-ffunction-sections", "-fdata-sections", "-Wall", "-Wextra"]
+    flags += [f"-D{k}={v}" for k, v in defines.items()]
+    run([clang, *flags, "-c", str(s1_src), "-o", str(obj)], "编译 o66 stage1")
+    run([ld, "--gc-sections", "-T", str(s1_ld), str(obj), "-o", str(elf)], "链接 o66 stage1")
+    run([objcopy, "-O", "binary", str(elf), str(bin_path)], "提取 stage1.bin")
     return bin_path.read_bytes()
 
 
@@ -385,6 +465,56 @@ def render_installer(target: Target, extra_profile: dict | None = None) -> bytes
             "cache_i_invalidate": int(ldr["cache_i_invalidate"]),
             "mem_code_alias_delta": int(ldr["mem_code_alias_delta"]),
             "mailbox_offset": 8,
+            **(extra_profile or {}),
+        }
+        config = {
+            "token": stem,
+            "title": f"{module['display_name']} 安装器",
+            "device_name": device_meta.get("device_model", target.device),
+            "data_dir": f"/data/{stem}",
+            "device": f"/dev/{stem}",
+            "icon_name": f"{stem}_icon.bin",
+            "cmd_register": "R",
+            "status_magic": 0x31305454,
+            "profile": profile,
+        }
+        replacements = {
+            "-- @CONFIG@": "local CONFIG = " + lua_value(config),
+            "-- @UI@": "local installer_ui = (function()\n" + ui + "\nend)()",
+            "-- @PROGRESS@": "local progress = (function()\n" + progress + "\nend)()",
+        }
+    elif loader_family == "o66-staged":
+        template = (ROOT / "loader" / "watchface" / "templates" / "installer_o66.lua").read_text(encoding="utf-8")
+        ldr = target.profile["loader"]
+        profile = {
+            "target_id": target.target_id,
+            "firmware_version": target.profile["firmware_version"],
+            "firmware_build": target.profile["firmware_build"],
+            "lua_version": ldr["lua_version"],
+            "identity_path": ldr["identity_path"],
+            "stage0_storage": ldr["stage0_storage"],
+            "stage0_size": int(ldr["stage0_size"]),
+            "stage0_mailbox_offset": int(ldr["stage0_mailbox_offset"]),
+            "stage0_exec_size": int(ldr["stage0_exec_size"]),
+            "mpu_region_count": int(ldr["mpu_region_count"]),
+            "mpu_bitmap": int(ldr["mpu_bitmap"]),
+            "mpu_type_addr": int(ldr["mpu_type_addr"]),
+            "mair0_addr": int(ldr["mair0_addr"]),
+            "mair0_expected": int(ldr["mair0_expected"]),
+            "mpu_rnr": int(ldr["mpu_rnr"]),
+            "mpu_rbar": int(ldr["mpu_rbar"]),
+            "mpu_rlar": int(ldr["mpu_rlar"]),
+            "mpu_sync": int(ldr["mpu_sync"]),
+            "rw_access_attr": int(ldr["rw_access_attr"]),
+            "exec_access_attr": int(ldr["exec_access_attr"]),
+            "exec_mem_attr": int(ldr["exec_mem_attr"]),
+            "cache_d_clean": int(ldr["cache_d_clean"]),
+            "cache_i_invalidate": int(ldr["cache_i_invalidate"]),
+            "umem_slot": int(ldr["umem_slot"]),
+            "umem_descriptor": int(ldr["umem_descriptor"]),
+            "mem_data_begin": int(ldr["mem_data_begin"]),
+            "mem_data_end": int(ldr["mem_data_end"]),
+            "os_execute": int(ldr["os_execute"]),
             **(extra_profile or {}),
         }
         config = {
@@ -501,6 +631,27 @@ def package_target(target: Target, module_elf: Path, icon: Path) -> None:
         }
         resources = {
             "main.lua": render_installer(target, extra_profile),
+            "bootstrap.bin": boot_bytes,
+            mod_filename: mod_bytes,
+            f"{stem}_icon.bin": icon_bytes,
+        }
+    elif loader_family == "o66-staged":
+        boot_bytes = build_band11_bootstrap(target, module_elf)
+        stage1_bytes = build_o66_stage1(target, boot_bytes)
+        extra_profile = {
+            "module_file": mod_filename,
+            "module_size": len(mod_bytes),
+            "module_crc": zlib.crc32(mod_bytes) & 0xFFFFFFFF,
+            "bootstrap_size": len(boot_bytes),
+            "bootstrap_crc": zlib.crc32(boot_bytes) & 0xFFFFFFFF,
+            "stage1_size": len(stage1_bytes),
+            "stage1_crc": zlib.crc32(stage1_bytes) & 0xFFFFFFFF,
+            "icon_size": len(icon_bytes),
+            "icon_crc": zlib.crc32(icon_bytes) & 0xFFFFFFFF,
+        }
+        resources = {
+            "main.lua": render_installer(target, extra_profile),
+            "stage1.bin": stage1_bytes,
             "bootstrap.bin": boot_bytes,
             mod_filename: mod_bytes,
             f"{stem}_icon.bin": icon_bytes,

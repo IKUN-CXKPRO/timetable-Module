@@ -23,6 +23,43 @@ typedef void *(*fw_lookup_fn)(uint32_t app_id);
 typedef int32_t (*fw_install_fn)(const void *meta, const uint32_t *pages, uint32_t count);
 typedef void *(*fw_launcher_add_fn)(uint32_t app_id);
 
+#if defined(FW_O66_LAUNCHER) && FW_O66_LAUNCHER
+static void o66_launcher_add(uint32_t app_id)
+{
+    typedef void *(*load_info_fn)(void *app);
+    typedef void (*insert_icon_fn)(void *info);
+    typedef int (*notify_fn)(uint32_t, uint32_t, uint32_t);
+    void *app = ((fw_lookup_fn)(uintptr_t)FW_APP_LOOKUP)(app_id);
+    uintptr_t *head = (uintptr_t *)(uintptr_t)FW_O66_LAUNCHER_ENTRIES;
+    void *info = 0;
+    uint32_t offset;
+    uint8_t *node;
+    uint32_t n;
+    uint8_t fresh;
+
+    if (app == 0 || head == 0) return;
+    offset = (uint32_t)head[0];
+    if (offset > 1024u) return;
+    node = (uint8_t *)head[1];
+    for (n = 0u; node != 0 && n < 512u; n++) {
+        uint8_t *next;
+        if (*(uint16_t *)node == (uint16_t)app_id) {
+            info = node;
+            break;
+        }
+        next = *(uint8_t **)(node + offset + sizeof(uintptr_t));
+        if (next == node) return;
+        node = next;
+    }
+    if (node != 0 && info == 0) return;
+    fresh = (info == 0) ? 1u : 0u;
+    if (fresh) info = ((load_info_fn)(uintptr_t)FW_O66_LAUNCHER_LOAD_INFO)(app);
+    if (info == 0) return;
+    if (fresh) ((insert_icon_fn)(uintptr_t)FW_O66_LAUNCHER_INSERT_ICON)(info);
+    (void)((notify_fn)(uintptr_t)FW_O66_LAUNCHER_NOTIFY)(0x10000u, 0u, 0u);
+}
+#endif
+
 /* 描述符必须常驻：固件在页面生命周期里反复回传同一个页面描述符指针。 */
 static uint8_t s_pages[TT_PAGE_COUNT][FW_PAGE_SIZE] __attribute__((aligned(4)));
 static uint8_t s_meta[FW_APP_META_SIZE] __attribute__((aligned(4)));
@@ -165,7 +202,11 @@ int32_t tt_register_app(void)
         /* 已注册：重复写命令时只刷新桌面图标，避免重复登记 */
         tt_status_mark_app(s_app_id);
         tt_status_set(0, 40u);
-        (void)launcher_add(s_app_id);
+#if defined(FW_O66_LAUNCHER) && FW_O66_LAUNCHER
+        o66_launcher_add(s_app_id);
+#else
+        if (launcher_add != 0) (void)launcher_add(s_app_id);
+#endif
         (void)tt_notify_start();
         return 0;
     }
@@ -197,7 +238,11 @@ int32_t tt_register_app(void)
     tt_status_mark_app(app_id);
 
     tt_status_set(3, 14u);
-    (void)launcher_add(app_id);
+#if defined(FW_O66_LAUNCHER) && FW_O66_LAUNCHER
+    o66_launcher_add(app_id);
+#else
+    if (launcher_add != 0) (void)launcher_add(app_id);
+#endif
     (void)tt_notify_start();
     tt_status_set(0, 15u);
     return 0;

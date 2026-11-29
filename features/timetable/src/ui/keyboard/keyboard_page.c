@@ -734,10 +734,7 @@ static uint32_t on_key_event(uint32_t event)
     case KEY_DONE:
         if (s_chinese && s_pinyin_len > 0u) commit_all_pending();
         if (s_target != 0 && s_target_cap > 0u) str_copy_n(s_target, s_text, s_target_cap);
-        {
-            const page_back_fn back = (page_back_fn)(uintptr_t)FW_PAGE_BACK;
-            (void)back();
-        }
+        tt_ui_back();
         return 0u;
     default:
         break;
