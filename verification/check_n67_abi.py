@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check N67 exact-image bindings and critical native structure witnesses."""
 from pathlib import Path
-import argparse,hashlib,json,re,struct,tomllib
+import argparse,hashlib,json,re,tomllib
 ROOT=Path(__file__).resolve().parents[1]
 BASE=0xc080000
 
@@ -30,13 +30,13 @@ def main():
     assert sync['L2_RX_BUFFERED']==0 and sync['TIMER_SIZE']==88
     assert image[0xc54bdb6-BASE:0xc54bdba-BASE]==b'\xb4\xf8\x4a\x30'
     assert sync['L2_MTU_OFFSET']==0x4a and sync['FW_STAT_SIZE_OFFSET']==24
-    for a,value in profile['loader']['identity_words']:
-        assert struct.unpack_from('<I',image,a-BASE)[0]==value
+    version_offset=profile['loader']['version_address']-BASE
+    assert image[version_offset:version_offset+len(profile['firmware_version'])+1] == profile['firmware_version'].encode()+b'\0'
     for key,value in macros('canopus_band9_loader_config.h').items():
         if key.startswith('CANOPUS_FW_'):
             assert value&1 and BASE<value<BASE+len(image),key
     assert (ROOT/'devices/n67/display.toml').read_bytes()==(ROOT/'devices/10pro/display.toml').read_bytes()
     assert profile['presentation_device']=='10pro'
-    print(f'PASS N67 exact SHA256, {entries} function fingerprints, {witnesses} native witnesses, MTU/stat/app/page ABI, identity guard and 10 Pro geometry')
+    print(f'PASS N67 exact SHA256, {entries} function fingerprints, {witnesses} native witnesses, MTU/stat/app/page ABI, version address and 10 Pro geometry')
 
 if __name__=='__main__':main()

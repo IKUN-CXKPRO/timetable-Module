@@ -9,11 +9,19 @@ view:on_click(function()
     if busy then return end
     busy=true;view:set_action("正在安装",false)
     local ok,err=pcall(function()
-        for _,pair in ipairs(CONFIG.identity_words) do
-            if shell_word(pair[1])~=pair[2] then error("系统构建不匹配：仅支持 N67 / 3.1.190") end
+        -- shell_word redirects into this directory, including on a clean install.
+        run("mkdir /data/timetable")
+        local words={}
+        for offset=0,#CONFIG.firmware_version,4 do
+            local value=shell_word(CONFIG.version_address+offset)
+            if value==nil then error("无法读取固件版本，请重试") end
+            words[#words+1]=string.pack("<I4",value)
+        end
+        local version=table.concat(words):match("^([^%z]*)")
+        if version~=CONFIG.firmware_version then
+            error("固件版本不匹配：仅支持 "..CONFIG.firmware_version)
         end
         if not select_target() or not resources_ready() then error("安装资源缺失或格式错误") end
-        run("mkdir /data/timetable")
         if supervisor_present() then error("模块已驻留，请重启设备后安装新版") end
         view:set_status("正在加载环间课程表模块")
         local loaded,why=load_supervisor()

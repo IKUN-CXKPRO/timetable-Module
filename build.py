@@ -359,8 +359,7 @@ def render_installer(target: Target, extra_profile: dict | None = None) -> bytes
         config = {
             "module_file": f"{stem}-{target.firmware_key}.bin",
             "firmware_version": target.profile["firmware_version"],
-            "firmware_build": target.profile["firmware_build"],
-            "identity_words": target.profile["loader"]["identity_words"],
+            "version_address": target.profile["loader"]["version_address"],
             **(extra_profile or {}),
         }
         replacements = {
