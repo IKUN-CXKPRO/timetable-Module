@@ -536,7 +536,9 @@ def package_target(target: Target, module_elf: Path, icon: Path) -> None:
         "version": module["version"],
         "preview": str(preview),
         "preview_size": (width, height),
-        "entry_index": 0,
+        # N67 stages are added before main.lua. Resolve the executable resource
+        # by name instead of treating the first payload as the Lua UI entry.
+        "entry_index": list(resources).index("main.lua"),
         "files": [
             {"name": f"_lua/{target.firmware_key}/{name}", "path": str(lua_dir / name)}
             for name in resources

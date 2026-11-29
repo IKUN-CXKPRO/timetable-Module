@@ -51,6 +51,8 @@ python3 verification/probe_n67.py /path/to/vela_ap.bin
 python3 verification/probe_phone_sync.py --target n67-3.1.190 /path/to/vela_ap.bin
 python3 verification/probe_q66_storage.py --target n67-3.1.190 /path/to/vela_ap.bin
 python3 verification/probe_notifications.py --target n67-3.1.190 /path/to/vela_ap.bin
+# 需要 lupa；按容器实际入口执行 Lua，检查初始安装页面（LVGL 为测试接缝）：
+python3 verification/test_n67_installer_entry.py
 ```
 
 已通过：实际 stage1→stage2→本模块构造器→原生设备节点/应用/12 页注册；重复注册与桌面刷新；
@@ -60,5 +62,9 @@ JSON 提交，生产 UnQLite 批量写入/追加/重开/读回，原生日程缓
 这些是精确固件指令和生产 ARM 代码的探针检查。堆、VFS/挂载、GUI 分配/布局、虚拟列表 viewport、
 字体/图片引擎、无线及系统事件显示等是显式接缝，不能视为完整模拟器或真机显示结果。
 **尚未真机验证，device_status 保持 NOT_PROBED。**
+
+表盘入口按资源名称解析到 `main.lua`。分阶段资源排在前面时，不能固定使用资源 0，
+否则会执行只返回机器码表的 `stage1.bin`，不创建安装界面。
+构建回读和产物检查均验证入口；Lua 回归从容器实际入口执行，检查标题、状态、按钮和事件绑定。
 
 输出：`dist/n67-3.1.190/timetable.elf`、`timetable.ko`、`timetable-installer.bin`。

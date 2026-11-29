@@ -199,6 +199,9 @@ def verify(path: Path, spec: dict) -> list[str]:
         problems.append("容器魔数错误")
     if info["version"] != version_word(spec["version"]):
         problems.append(f"容器版本号错误: {info['version']:#x}")
+    entry = next((item for item in info["files"] if item["index"] == info["entry_index"]), None)
+    if entry is None or entry["type"] != TYPE_LUA or not entry["name"].endswith("/main.lua"):
+        problems.append("表盘启动入口必须指向 main.lua")
     if info["id"] != spec["id"]:
         problems.append(f"表盘 ID 错误: {info['id']}")
     width, height = info["preview"]

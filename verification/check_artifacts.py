@@ -89,6 +89,9 @@ def check_target(target_id: str) -> None:
 
     prefix = f"_lua/{firmware_key}/"
     packed = {item["name"]: item for item in info["files"]}
+    entry = next((item for item in info["files"] if item["index"] == info["entry_index"]), None)
+    check(entry is not None and entry["type"] == container_module.TYPE_LUA
+          and entry["name"] == prefix + "main.lua", "表盘启动入口指向 main.lua")
     expected = {prefix + "main.lua", prefix + f"{stem}-{firmware_key}.bin",
                 prefix + f"{stem}_icon.bin"}
     check(expected <= set(packed), "容器资源齐全", str(sorted(expected - set(packed))))
