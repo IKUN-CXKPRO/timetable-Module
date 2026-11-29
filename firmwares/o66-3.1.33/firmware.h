@@ -96,7 +96,7 @@
 
 /* ---- 时间 ---- */
 #define FW_CLOCK_GETTIME UINT32_C(0x0C0EA201)
-#define FW_LOCALTIME_R UINT32_C(0x0C1134D5)
+#define FW_LOCALTIME_R UINT32_C(0)
 
 /* ---- 系统日历（calendar） ---- */
 #define FW_CALENDAR_RELOAD UINT32_C(0)

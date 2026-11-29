@@ -12,6 +12,7 @@
 #include <stdint.h>
 
 #include "firmware.h"
+#include "schedule_store.h"
 #include "unqlite.h"
 #include "calendar_store.h"
 #include "notification.h"
@@ -103,7 +104,7 @@ uint32_t cal_at(uint32_t year, uint32_t month, uint32_t day,
     for (i = 0; i < 11u; i++) tm[i] = 0;
     if (((clock_gettime_fn)(uintptr_t)FW_CLOCK_GETTIME)(0u, &ts) != 0) return 0;
     now = (uint32_t)ts.sec;
-    if (((localtime_r_fn)(uintptr_t)FW_LOCALTIME_R)(&ts, tm) == 0) return now;
+    if (tt_localtime_r(&ts, tm) == 0) return now;
 
     /* tm[0]=sec tm[1]=min tm[2]=hour tm[3]=mday tm[4]=mon(0 基) tm[5]=year(1900 基) */
     day0 = now - (uint32_t)(tm[2] * 3600 + tm[1] * 60 + tm[0]);
@@ -131,7 +132,7 @@ uint32_t cal_today_at(uint32_t hour, uint32_t minute)
     for (i = 0; i < 11u; i++) tm[i] = 0;
     if (((clock_gettime_fn)(uintptr_t)FW_CLOCK_GETTIME)(0u, &ts) != 0) return 0;
     now = (uint32_t)ts.sec;
-    if (((localtime_r_fn)(uintptr_t)FW_LOCALTIME_R)(&ts, tm) == 0) return now;
+    if (tt_localtime_r(&ts, tm) == 0) return now;
     /* tm[0]=sec tm[1]=min tm[2]=hour */
     day0 = now - (uint32_t)(tm[2] * 3600 + tm[1] * 60 + tm[0]);
     return day0 + hour * 3600u + minute * 60u;

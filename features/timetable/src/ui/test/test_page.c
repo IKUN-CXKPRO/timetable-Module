@@ -52,7 +52,7 @@ static void format_cal_status(char *line)
         int32_t tm[11];
         int k;
         for (k = 0; k < 11; k++) tm[k] = 0;
-        if (((localtime_r_fn)(uintptr_t)FW_LOCALTIME_R)(&ts, tm) != 0) {
+        if (tt_localtime_r(&ts, tm) != 0) {
             char hm[8];
             tt_ui_time_text(hm, (uint32_t)tm[2], (uint32_t)tm[1]);
             line[at++] = ' ';

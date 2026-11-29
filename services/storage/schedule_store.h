@@ -77,6 +77,7 @@ int tt_store_delete(int index);
 /* 取当前本地时间（HH:MM）和日期（YYYY-MM-DD），供表单预设默认值。 */
 void tt_clock_now(uint8_t *hour, uint8_t *minute);
 void tt_clock_today(uint16_t *year, uint8_t *month, uint8_t *day);
+int32_t *tt_localtime_r(const void *timep, int32_t *tm);
 
 /* 按当前时间填充一条默认日程（name="test"，开始=+1 分，结束=+2 分）。 */
 void tt_schedule_preset(tt_schedule *item);

@@ -273,10 +273,39 @@ int tt_store_delete(int index)
     return tt_store_save(items, count - 1);
 }
 
+int32_t *tt_localtime_r(const void *timep, int32_t *tm)
+{
+    localtime_r_fn localtime_f = (localtime_r_fn)(uintptr_t)FW_LOCALTIME_R;
+    int64_t t, days, rem, z, era, doe, yoe, yr, doy, mp, dy, mo;
+    if (timep == 0 || tm == 0) return 0;
+    if (localtime_f != 0) return localtime_f((const uint8_t *)timep, tm);
+
+    t = *(const int64_t *)timep + 8 * 3600;
+    days = t / 86400;
+    rem = t % 86400;
+    if (rem < 0) { rem += 86400; days--; }
+    tm[0] = (int32_t)(rem % 60);
+    tm[1] = (int32_t)((rem / 60) % 60);
+    tm[2] = (int32_t)(rem / 3600);
+
+    z = days + 719468;
+    era = (z >= 0 ? z : z - 146096) / 146097;
+    doe = z - era * 146097;
+    yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    yr = yoe + era * 400;
+    doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    mp = (5 * doy + 2) / 153;
+    dy = doy - (153 * mp + 2) / 5 + 1;
+    mo = (mp < 10) ? mp + 3 : mp - 9;
+    tm[3] = (int32_t)dy;
+    tm[4] = (int32_t)mo - 1;
+    tm[5] = (int32_t)(yr + (mo <= 2 ? 1 : 0) - 1900);
+    return tm;
+}
+
 void tt_clock_now(uint8_t *hour, uint8_t *minute)
 {
     clock_gettime_fn gettime_f = (clock_gettime_fn)(uintptr_t)FW_CLOCK_GETTIME;
-    localtime_r_fn localtime_f = (localtime_r_fn)(uintptr_t)FW_LOCALTIME_R;
     uint64_t ts[2] = {0, 0};
     int32_t tm[11];
 
@@ -284,7 +313,7 @@ void tt_clock_now(uint8_t *hour, uint8_t *minute)
     if (minute) *minute = 0;
     zero(tm, sizeof(tm));
     if (gettime_f(0u, ts) != 0) return;
-    if (localtime_f((const uint8_t *)ts, tm) == 0) return;
+    if (tt_localtime_r(ts, tm) == 0) return;
     if (hour) *hour = (uint8_t)(tm[2] & 0xFF);
     if (minute) *minute = (uint8_t)(tm[1] & 0xFF);
 }
@@ -292,7 +321,6 @@ void tt_clock_now(uint8_t *hour, uint8_t *minute)
 void tt_clock_today(uint16_t *year, uint8_t *month, uint8_t *day)
 {
     clock_gettime_fn gettime_f = (clock_gettime_fn)(uintptr_t)FW_CLOCK_GETTIME;
-    localtime_r_fn localtime_f = (localtime_r_fn)(uintptr_t)FW_LOCALTIME_R;
     uint64_t ts[2] = {0, 0};
     int32_t tm[11];
     uint32_t i;
@@ -302,7 +330,7 @@ void tt_clock_today(uint16_t *year, uint8_t *month, uint8_t *day)
     if (day) *day = 1;
     for (i = 0; i < 11u; i++) tm[i] = 0;
     if (gettime_f(0u, ts) != 0) return;
-    if (localtime_f((const uint8_t *)ts, tm) == 0) return;
+    if (tt_localtime_r(ts, tm) == 0) return;
     if (year) *year = (uint16_t)(tm[5] + 1900);
     if (month) *month = (uint8_t)(tm[4] + 1);
     if (day) *day = (uint8_t)tm[3];
