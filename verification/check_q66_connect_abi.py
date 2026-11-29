@@ -41,6 +41,9 @@ def main():
         offset = int(witness['address'],0)-BASE
         expected = bytes.fromhex(witness['bytes'])
         assert image[offset:offset+len(expected)] == expected, witness['meaning']
+        if witness['meaning'] == 'SAR MTU offset':
+            assert expected[:2] == b'\xb5\xf8', 'Expected native ldrh.w from connection r5'
+            assert struct.unpack_from('<H', expected, 2)[0] & 0xfff == abi['L2_MTU_OFFSET'], 'Native SAR MTU offset differs from port'
     calendar = json.loads((profile/'symbols/calendar.json').read_text())
     cal_abi = {k:int(v,0) for k,v in re.findall(r'#define (CAL_\w+) UINT32_C\((0x[0-9a-fA-F]+)\)', (profile/'calendar_abi.h').read_text())}
     assert hashlib.sha256(image).hexdigest() == calendar['firmware_sha256']

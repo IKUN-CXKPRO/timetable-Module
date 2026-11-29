@@ -49,7 +49,19 @@ def main():
         def word(addr):return struct.unpack('<I',m.u.mem_read(addr,4))[0]
         h=0x123;session=[0x20058000];crypto=0x20059000;head=abi['L2_CONNECTIONS'];node=0x2005a000;conn=0x2005b000;buf=0x20060000
         m.put(head,0,node);m.put(node,head,head,0,conn);m.put(conn+12,0x20017001)
-        m.u.mem_write(conn+6,struct.pack('<H',h));m.u.mem_write(conn+abi['L2_MTU_OFFSET'],struct.pack('<H',4096))
+        m.u.mem_write(conn+6,struct.pack('<H',h))
+        # Initialize the firmware's actual field, independently of the port's
+        # macro. Otherwise a wrong offset in the port also makes the test pass.
+        native_mtu_offset=0x52 if old else 0x6c
+        m.u.mem_write(conn+native_mtu_offset,struct.pack('<H',4096))
+        if q66:
+            mtu_reader=0xc98ca84 if old else 0xc997c72
+            expected=b'\xb5\xf8'+bytes([native_mtu_offset,0x30])
+            off=mtu_reader-0xc0c0000
+            assert image[off:off+4]==expected,'Native SAR MTU instruction changed'
+            m.u.reg_write(UC_ARM_REG_R5,conn)
+            m.u.emu_start(mtu_reader|1,mtu_reader+4,count=1)
+            assert m.u.reg_read(UC_ARM_REG_R3)==4096
         m.put(abi['OWNER_LOOP'],0x2005c000);m.put(abi['BT_LOOP'],0x2005d000)
         if q66:
             # Execute the exact native lookup: sessions and SAR connections
@@ -139,7 +151,13 @@ def main():
             assert len(original)==previous+1 and original[-1]==wire
             call('owner_tick');assert word(syms['test_dispatches'])==0
         assert bytes(m.u.mem_read(crypto,64))==before
-        rx(frame(1));call('owner_tick');assert word(syms['test_dispatches'])==1
+        rx(frame(1));call('owner_tick')
+        if word(syms['test_dispatches'])!=1:
+            call('bt_tick')
+            if attempts:
+                at=attempts[-1].find(b'CCN1')
+                if at>=0:print('HELLO response status:',attempts[-1][at+7])
+            raise AssertionError('Native SAR MTU was initialized, but HELLO was not dispatched')
         assert word(syms['test_chunk'])==2048
         call('bt_tick');call('bt_tick');assert len(attempts)==2 and attempts[0]==attempts[1]
         assert b'TimetableConnect' in attempts[0]

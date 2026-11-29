@@ -24,12 +24,15 @@
 | `lv_obj_create` | 单参数入口 `0x0c382ff1`，会先清空 r1；不使用需要 style-list 的双参数入口 |
 | app / page 描述符 | 80 / 120 字节；字段偏移在 `firmware.h`，沿用已核对的 q66 布局 |
 | 同步 RX | 五参数 `(handle, channel, opcode, payload, length)`，直接数据指针，`L2_RX_BUFFERED=0` |
+| SAR MTU | connection +0x52；原生发送入口 `0x0c98ca84` 的 `ldrh.w` 确认，不能沿用 .188 的 +0x6c |
 | libuv 定时器 | 88 字节；UI 与蓝牙分别使用各自 owner loop |
 | 文件接口 | `rename=0x0c33d765` 为实际重命名；`lseek` 使用 AAPCS 64 位偏移；stat 为 104 字节，mode +8 / size +32 |
 | 日程缓存 | item 36 字节；扩展节点 alarm id +40 / enabled +48；按原生路径更新模型、发布 `0x001b0001` 并刷新 UI |
 | 通知 | message 96 字节；reminder +88 / context +92；消费者读取 context +13，使用 16 字节持久上下文 |
 
 `.188` 的 RX 为六参数缓冲 ABI，通知需要 24 字节上下文；两个固件不能混用头文件或产物。
+连接探针按原生 SAR 字段初始化 MTU，并执行固件读取指令，避免错误偏移在测试中被同样的配置掩盖；
+读取 `.188` 的 +0x6c 可复现 HELLO 返回状态 12（不支持）。
 同步仍需在设备上主动点击“接收课表”，手机使用现有环间课程表同步插件和 `TimetableConnect` 协议。
 
 ## 构建和验证

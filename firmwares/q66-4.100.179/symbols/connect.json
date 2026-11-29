@@ -128,11 +128,18 @@
     "L2_RX_BUFFERED": 0,
     "L2_BUFFER_DATA_OFFSET": 17,
     "L2_BUFFER_CAPACITY_OFFSET": 12,
-    "L2_MTU_OFFSET": 108,
+    "L2_MTU_OFFSET": 82,
     "TIMER_SIZE": 88
   },
   "literals": {
     "0xc98e350": "0x200a5024"
   },
-  "witnesses": []
+  "witnesses": [
+    {
+      "address": "0xc98ca84",
+      "bytes": "b5f85230",
+      "instruction": "ldrh.w r3, [r5, #0x52]",
+      "meaning": "SAR MTU offset"
+    }
+  ]
 }

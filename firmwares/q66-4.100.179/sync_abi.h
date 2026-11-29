@@ -9,7 +9,8 @@
 #define L2_RX_BUFFERED 0x00000000u
 #define L2_BUFFER_DATA_OFFSET 0x00000011u
 #define L2_BUFFER_CAPACITY_OFFSET 0x0000000cu
-#define L2_MTU_OFFSET 0x0000006cu
+/* Native SAR submit at 0x0c98ca84 reads connection +0x52. */
+#define L2_MTU_OFFSET 0x00000052u
 #define L2_TIMER 0x0c3abc89u
 #define L2_TIMER_DELETE 0x0c3abdd9u
 #define OWNER_LOOP 0x200c3050u
