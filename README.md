@@ -7,6 +7,7 @@
 | Xiaomi Smart Band 10 Pro（P67） | 3.101.043 | `10pro-3.101.043` |
 | Xiaomi Smart Band 11（Q66） | 4.100.188 / 4.100.179 | `q66-4.100.188` / `q66-4.100.179` |
 | Xiaomi Smart Band 9 Pro（N67） | 3.1.190 | `n67-3.1.190` |
+| Xiaomi Smart Band 10（O66） | 3.1.33 | `o66-3.1.33` |
 
 ## 快速开始
 
@@ -15,6 +16,7 @@ python3 build.py --list-targets                 # 列出已适配目标
 python3 build.py --target 10pro-3.101.043       # 编译 + 打包
 python3 build.py --target q66-4.100.179         # Band 11 / .179
 python3 build.py --target n67-3.1.190           # Band 9 Pro
+python3 build.py --target o66-3.1.33            # Band 10
 python3 build.py --all
 python3 build.py --target 10pro-3.101.043 --clean
 python3 verification/check_artifacts.py         # 产物自检
@@ -34,6 +36,7 @@ dist/10pro-3.101.043/
 
 容器内 3 个资源，统一在 `_lua/xiaomi-band-10-pro-3.101.043/` 下（= 运行期 `SCRIPT_PATH`）：`main.lua`、`timetable-<fw>.bin`（模块）、`timetable_icon.bin`。
 其它目标输出到各自的 `dist/<target-id>/`。N67 安装包包含 6 个资源，额外携带 stage1、stage2 和精确固件加载配置。
+O66 包含 5 个资源，复用 MC 分阶段安装器，UI 使用 Q66 的窄屏布局；支持插件同步、原生日程刷新和操作结果通知。详见 [O66 适配说明](firmwares/o66-3.1.33/README.md)。
 
 ## 架构
 

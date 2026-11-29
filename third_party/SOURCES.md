@@ -94,3 +94,11 @@ Chaos 与 Canopus 均为 AGPL-3.0-only。本项目沿用 AGPL-3.0-only（见根�
 - 沿用 MC 的 `R_ARM_REL32=3` 修正；不使用固定 SRAM 空隙执行安装器。
 
 - N67 UI 与 ABI：Canopus `targets/xiaomi-band-9-pro-3.1.190`、`manager/target/lvgl_v8/` 提供基础绑定、字体继承与通知/L2 证据；MC `targets/symbols/n67-3.1.190.json` 与 `ELF/platforms/n67/` 提供更正的原语、页面/桌面、属性/颜色映射。落点为 `firmwares/n67-3.1.190/`、`platform/backends/n67/`，沿用 AGPL-3.0-only。时间页 zoom picker、文件状态及日程缓存偏移按精确 AP 针对性核对，证据及验证范围见目标 README。
+
+## O66 / 3.1.33
+
+- MC 精确 O66 目标提供既有分阶段安装器、原生应用与 UI 绑定；正式目录为
+  `loader/watchface/o66/`、`firmwares/o66-3.1.33/`、`platform/backends/o66/`，保留原许可证。
+- Connect 沿用上述 ChaosConnect 组件，日程缓存更新沿用本项目 N67 实现，通知沿用
+  Canopus 消息构造方式。O66 的 L2、VFS、旧 nanopb、日程和通知绑定按用户提供的精确
+  3.1.33 AP 针对性提取，未混用 Canopus 3.1.28 的函数地址；研究目录保持只读。
