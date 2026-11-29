@@ -107,6 +107,7 @@
 
 /* ---- 系统日历（calendar） ---- */
 #define FW_CALENDAR_RELOAD UINT32_C(0)
+#define FW_CALENDAR_RELOAD_BUFFERED 1
 
 /* ---- 滚轮选择器与按钮（o66 无 zoom_picker，走列表选择器） ---- */
 #define FW_ZOOM_PICKER_CREATE UINT32_C(0)

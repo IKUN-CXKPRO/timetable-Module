@@ -3,7 +3,7 @@
 
 Requires the built target, Unicorn and pyelftools. GUI class construction,
 layout, font engine and mounted VFS are explicit seams, not a display model.
-Native object factory, mkdir/stat and module code execute.
+Native object factory, mkdir/statfs and module code execute.
 """
 import argparse
 from collections import deque
@@ -140,7 +140,7 @@ def main():
         0xc30901c:lambda u:alloc(128,'label'),0xc30c730:lambda u:0,
         0xc26d960:lambda u:0,0xc2da1e0:lambda u:alloc(32,'timer'),
         0xc2d9df0:lambda u:0})
-    # Real mkdir dispatch reaches the mount's +0x54 operation. A stat call with
+    # Real mkdir dispatch reaches the mount's +0x54 operation. A statfs call with
     # mode 0755 as its output buffer instead fails in native memset at 0x1ed.
     files={};fds={};directories={'/'};created=[]
     tcb=0x20070000;inode=0x20071000;ops=0x20072000
@@ -182,11 +182,11 @@ def main():
     except AssertionError as err:
         assert 'uninitialized r1' in str(err),err
     call('tt_ui_content_create',root,0xdeadbeef)
-    # The wrong stat binding is retained only as a regression witness.
+    # The wrong statfs binding is retained only as a regression witness.
     path=alloc(64);m.u.mem_write(path,b'/data/timetable\0')
     try:
         call(0xc3959f4,path,0o755,expected_fault=True)
-        raise AssertionError('old mkdir->stat call did not reproduce invalid write')
+        raise AssertionError('old mkdir->statfs call did not reproduce invalid write')
     except UcError:
         pass
     assert call('tt_home_on_create',0,root,0)==0
@@ -213,7 +213,7 @@ def main():
     call('tt_register_driver')
     assert word(driver_inode+16)!=0 and word(driver_inode+24)==0
     assert struct.unpack('<H',m.u.mem_read(driver_inode+14,2))[0]&15==1
-    print('PASS old mkdir->stat reproduces invalid 0755 write; fixed native mkdir creates first-launch JSON directory')
+    print('PASS old mkdir->statfs reproduces invalid 0755 write; fixed native mkdir creates first-launch JSON directory')
     print('PASS production first/repeated home creation; native one-arg object wrapper supplies zero init flags')
     print('PASS native title/subtitle child offsets and managed Chinese font creation; no cross-device style-table read')
     print('PASS native three-argument driver registration, inode fops +16 and private +24')

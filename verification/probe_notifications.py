@@ -16,12 +16,13 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--target',required=True,choices=['q66-4.100.188','q66-4.100.179','10pro-3.101.043','n67-3.1.190'])
+    ap.add_argument('--target',required=True,choices=['q66-4.100.188','q66-4.100.179','10pro-3.101.043','n67-3.1.190','o66-3.1.33'])
     ap.add_argument('image',type=Path);args=ap.parse_args()
     fw=ROOT/'firmwares'/args.target;q66=args.target.startswith('q66')
     old=args.target=='q66-4.100.179'
     n67=args.target=='n67-3.1.190'
-    base=0xc080000 if n67 else 0xc0c0000
+    o66=args.target=='o66-3.1.33'
+    base=0xc0a0000 if o66 else 0xc080000 if n67 else 0xc0c0000
     image=args.image.read_bytes();profile=tomllib.loads((fw/'profile.toml').read_text())
     assert hashlib.sha256(image).hexdigest()==profile['firmware_sha256']
     abi={k:int(v,0)for k,v in re.findall(r'#define (NOTIFY_\w+) (?:UINT32_C\()?((?:0x)?[0-9a-fA-F]+)',(fw/'notification_abi.h').read_text())}
@@ -87,17 +88,26 @@ def main():
         timers.append((r(u,0),r(u,1)));return 0x20075000
     def delete_timer(u):deleted.append(r(u,0));return 0
     def event(u):
-        assert r(u,0)==(29 if n67 else 34 if q66 else 32)and r(u,2)==1
+        assert r(u,0)==(31 if o66 else 29 if n67 else 34 if q66 else 32)and r(u,2)==1
         payload=r(u,1);assert m.u.mem_read(payload,1)==b'\x07'
         ll=word(payload+20);assert word(ll)==abi['NOTIFY_MESSAGE_SIZE']
-        first=word(ll+4)if q66 or n67 else lists[ll][0]
+        first=word(ll+4)if q66 or n67 or o66 else lists[ll][0]
         events.append((ll,first));return 0
     def observe(u,a,n,d):
         if a==abi['NOTIFY_INSERT']&~1:
             p=r(u,0);observed.append(bytes(m.u.mem_read(p,abi['NOTIFY_MESSAGE_SIZE'])))
     m.u.hook_add(UC_HOOK_CODE,observe)
     hooks={}
-    if n67:
+    if o66:
+        for a in [0xc121dc8,0xc121d74,0xc2d9ee6,0xc2d9ef0]:hooks[a]=malloc
+        for a in [0xc11eee8,0xc2d99f4]:hooks[a]=free
+        def clock(u):m.u.mem_write(r(u,1),struct.pack('<qii',1796083200,0,0));return 0
+        hooks.update({0xc4e1208:memcpy,0xc4e10a8:memset,
+            0xc4e0f80:lambda u:len(string(r(u,0)).encode()),0xc115318:strcpy,
+            0xc0ea200:clock,0xc119ba0:lambda u:0,0xc457984:event,0xc1bf66e:lambda u:0,
+            0xc2da1e0:create_timer,0xc2d9df0:delete_timer})
+        m.put(0x20086df8,12,0,0)
+    elif n67:
         for a in [0xc0f1170,0xc2578e8]:hooks[a]=malloc
         for a in [0xc0f0790,0xc258498]:hooks[a]=free
         def zero(u):

@@ -15,7 +15,13 @@ cpu = "cortex-m33"
 instruction_set = "thumb2"
 float_abi = "soft"
 module_loader = "o66-staged-kmem-mpu"
+phone_sync = true
 extra_sources = [
+  "platform/backends/o66/calendar_reload.c",
+  "features/phone_sync/protocol/chaos_connect.c",
+  "features/phone_sync/protocol/chaos_files.c",
+  "platform/backends/chaos_connect/chaos_io.c",
+  "platform/backends/chaos_connect/bridge.c",
   "platform/backends/o66/native_ui.c",
 ]
 

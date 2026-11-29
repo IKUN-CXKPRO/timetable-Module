@@ -1,0 +1,38 @@
+{
+  "target": "o66-3.1.33",
+  "firmware_sha256": "f8d5e314c6297e43d24078c5dc1f3b7205612d9a49f8d29d2ec45a2f959b9df7",
+  "source": "Exact 3.1.33 AP: native notification insert/init/clone and reminder event delivery; Canopus O66 layout reference",
+  "insert": {
+    "callable": "0xc52f1b9",
+    "entry": "0xc52f1b8",
+    "entry_32_bytes": "2de9f04383b0044602af48b90320334b334a3449eaf7e8f40437bd46bde8f083"
+  },
+  "abi": {
+    "NOTIFY_MESSAGE_SIZE": 88,
+    "NOTIFY_REMINDER_OFFSET": 80,
+    "NOTIFY_CONTEXT_OFFSET": 84,
+    "NOTIFY_CONTEXT_SIZE": 16
+  },
+  "witnesses": [
+    {
+      "address": "0xc52f1f0",
+      "bytes": "94f85030",
+      "meaning": "start reminder byte +80"
+    },
+    {
+      "address": "0xc52f288",
+      "bytes": "1f20",
+      "meaning": "native reminder event 31"
+    },
+    {
+      "address": "0xc473d20",
+      "bytes": "6b6d6365",
+      "meaning": "native clone borrows context +84"
+    },
+    {
+      "address": "0xc473e50",
+      "bytes": "582066f648f8",
+      "meaning": "native message allocation 88 bytes"
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "target": "o66-3.1.33",
+  "firmware_sha256": "f8d5e314c6297e43d24078c5dc1f3b7205612d9a49f8d29d2ec45a2f959b9df7",
+  "source": "Exact 3.1.33 AP instructions and initialized RAM; existing TimetableConnect and N67 calendar implementation reused",
+  "symbols": {
+    "CAL_PB_STREAM": {
+      "value": "0xc5e6161",
+      "entry_32_bytes": "30b40025034cc560c0e9004130bc8260704700bf71585e0c2de9f04100260546"
+    },
+    "CAL_PB_DECODE": {
+      "value": "0xc5e6ef5",
+      "entry_32_bytes": "2de9f0438db0804668460f461646fef7d9fb00284dd0002519e013f0c00c54d1"
+    },
+    "CAL_PB_RELEASE": {
+      "value": "0xc5e7041",
+      "entry_32_bytes": "91b100b587b00a4601466846fef734fb38b16846fef7dafc6846fef73ffb0028"
+    },
+    "CAL_PB_FIELDS": {
+      "value": "0x2c7ae114"
+    },
+    "CAL_LIST": {
+      "value": "0x20082888"
+    },
+    "CAL_LOADED": {
+      "value": "0x200a4601"
+    },
+    "CAL_LIST_APPEND": {
+      "value": "0xc2da325",
+      "entry_32_bytes": "b0b50546006800af0830fff7dffd044688b1014600222846fdf7e9fc2146aa68"
+    },
+    "CAL_REGISTER": {
+      "value": "0xc539a49",
+      "entry_32_bytes": "f0b59db0044608af50b9354b03200093344a354b3549e0f79ff05437bd46f0bd"
+    },
+    "CAL_CANCEL": {
+      "value": "0xc52aedd",
+      "entry_32_bytes": "80b5002200affff7c1ff80bd2de9f04f85b08a46054602afc0b1dff8dc80d8f8"
+    },
+    "CAL_FREE": {
+      "value": "0xc2d99f5",
+      "entry_32_bytes": "80b5044a00af904202d008b145f672fa80bd00bf90230a2098b50446036800af"
+    },
+    "CAL_DATA_CHANGED_EVENT": {
+      "value": "0x1b0001"
+    },
+    "CAL_EVENT_PUBLISH": {
+      "value": "0xc457985",
+      "entry_32_bytes": "2de9f041804600af0c200e461546caf419fa044648b30023c0e900868360edb9"
+    },
+    "CAL_UI_REFRESH": {
+      "value": "0xc253669",
+      "entry_32_bytes": "f0b58db0894c02af206850b9884b03200093884a884b8949c6f68efa2c37bd46"
+    }
+  },
+  "initialized_calendar_list": {
+    "address": "0x20082888",
+    "rom_offset": "0x71c2b0",
+    "bytes": "300000000000000000000000",
+    "payload_bytes": 48
+  },
+  "abi": {
+    "protobuf_item_bytes": 28,
+    "alarm_id_offset": 32,
+    "enable_offset": 40,
+    "nanopb": "0.3 descriptor format"
+  },
+  "witnesses": [
+    {
+      "address": "0xc2c6914",
+      "bytes": "1ff324fc3d4907f10c0207f1180020f3e7fa",
+      "meaning": "native PB stream/decode and fields descriptor"
+    },
+    {
+      "address": "0xc2c6a28",
+      "bytes": "4ff01c0c0446c0e908ab80f828903b690cfb053cbce80f000fc49ce8070084e807000135",
+      "meaning": "native copy item28, alarm id+32, enable+40"
+    },
+    {
+      "address": "0xc2c6a66",
+      "bytes": "af4baf4d1a70",
+      "meaning": "calendar loaded flag slot"
+    },
+    {
+      "address": "0xc253fe4",
+      "bytes": "01220021904803f2cbfcfff73bfb",
+      "meaning": "native event0x1b0001 then live calendar UI rebuild"
+    }
+  ]
+}

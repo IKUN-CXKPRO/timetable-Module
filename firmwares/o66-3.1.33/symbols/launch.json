@@ -50,7 +50,7 @@
     {
       "address": "0xc395a22",
       "bytes": "bd6825b92a466d211e48abf1bcfb4022314640464bf137fb",
-      "meaning": "old FW_MKDIR is stat and zeroes its second argument as an output buffer"
+      "meaning": "old FW_MKDIR is statfs and zeroes its second argument as an output buffer"
     },
     {
       "address": "0xc23222e",
