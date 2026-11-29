@@ -85,3 +85,10 @@ Chaos 与 Canopus 均为 AGPL-3.0-only。本项目沿用 AGPL-3.0-only（见根�
   共用现有 bootstrap、Connect、日程和通知源码。原生 `unregister_driver`、对象工厂、三参数
   `register_driver`、文件重命名、日程刷新和 16 字节通知上下文以精确 AP 针对性复核，
   不复制未解析的 Minecraft .179 符号。Canopus 许可证保留为 AGPL-3.0-only。
+
+## N67 / 3.1.190 分阶段加载器
+
+- 复用 Minecraft 的 N67 加载集成与其固定的 Canopus `f196b200823f47780c73ae48c4c62da8fe5311df` ELF 核心，AGPL-3.0-only。
+- 来源：`ELF/platforms/n67/canopus-loader/`、`build_n67_stages.py`、`prepare_n67_installer.py` 及对应生成源码。
+- 落点：`loader/watchface/n67/`、`toolchain/packaging/n67_loader.py`。保留 ARM 重定位、构造器执行、Umem/Kmem 配对、MPU 清理、缓存发布和 Lua 持有工作区；数据路径和控制节点改为环间课程表。
+- 沿用 MC 的 `R_ARM_REL32=3` 修正；不使用固定 SRAM 空隙执行安装器。
