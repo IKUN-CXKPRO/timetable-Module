@@ -15,6 +15,9 @@ cpu = "cortex-m33"
 instruction_set = "thumb2"
 float_abi = "soft"
 module_loader = "o66-staged-kmem-mpu"
+extra_sources = [
+  "platform/backends/o66/native_ui.c",
+]
 
 [loader]
 elf_type = "ET_REL"

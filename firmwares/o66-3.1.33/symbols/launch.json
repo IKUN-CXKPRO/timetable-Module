@@ -1,0 +1,71 @@
+{
+  "target": "o66-3.1.33",
+  "firmware_sha256": "f8d5e314c6297e43d24078c5dc1f3b7205612d9a49f8d29d2ec45a2f959b9df7",
+  "source": "User-provided exact AP; Minecraft o66 UI contract and targeted disassembly",
+  "functions": {
+    "FW_REGISTER_DRIVER": {
+      "callable": "0xc529321",
+      "entry_32_bytes": "f0b585b000af0e461546786067f670fd786807f10c01fff76fff041e0fdbf868"
+    },
+    "FW_LV_OBJ_CREATE": {
+      "callable": "0xc23222f",
+      "entry_32_bytes": "80b5002100af2ef052fe80bd80b50a4600af0021aef231ff80bdb0b584b04369"
+    },
+    "FW_MKDIR": {
+      "callable": "0xc3953c1",
+      "entry_32_bytes": "f0b589b000af04460d4689f57dfc0023c66b381dc7e90233c7e904337c60bb61"
+    },
+    "FW_LSEEK": {
+      "callable": "0xc395375",
+      "entry_32_bytes": "b0b586b002af07f10c01c7e90023faf781f9002804460ddbd7e90023396af868"
+    },
+    "FW_RENAME": {
+      "callable": "0xc39561d",
+      "entry_32_bytes": "2de9f04fa9b00e46804600af002800f05e810378002b00f05a81002900f05781"
+    },
+    "FW_FONT_CREATE": {
+      "callable": "0xc3159fd",
+      "entry_32_bytes": "2de9f04f164680460c4689b002af07f10805082128461cf712fcc7f80880fe81"
+    },
+    "FW_OBJ_SET_STYLE_TEXT_FONT": {
+      "callable": "0xc26ceb9",
+      "entry_32_bytes": "80b582b0134600af0a465a21fff788fd0837bd4680bd80b582b0134600af0a46"
+    },
+    "FW_LV_OBJECT_PAD_TOP": {
+      "callable": "0xc26cca3",
+      "entry_32_bytes": "80b582b0134600af0a461021fff793fe0837bd4680bd80b582b0134600af0a46"
+    },
+    "FW_LV_OBJECT_PAD_BOTTOM": {
+      "callable": "0xc26ccb9",
+      "entry_32_bytes": "80b582b0134600af0a461121fff788fe0837bd4680bd80b582b0134600af0a46"
+    }
+  },
+  "abi": {
+    "FW_LVX_LIST_PRIMARY_OFFSET": 92,
+    "FW_LVX_LIST_SECONDARY_OFFSET": 96,
+    "driver_arguments": 3,
+    "inode_private_offset": 24
+  },
+  "witnesses": [
+    {
+      "address": "0xc395a22",
+      "bytes": "bd6825b92a466d211e48abf1bcfb4022314640464bf137fb",
+      "meaning": "old FW_MKDIR is stat and zeroes its second argument as an output buffer"
+    },
+    {
+      "address": "0xc23222e",
+      "bytes": "80b5002100af2ef052fe80bd",
+      "meaning": "stock one-argument object factory supplies r1=0 before raw object constructor"
+    },
+    {
+      "address": "0xc375c88",
+      "bytes": "19b1c06d08b196f74ffd256e002e6bd0002d4dd1a06d93f7bdf94ff410212066",
+      "meaning": "native list item primary +92 and secondary +96"
+    },
+    {
+      "address": "0xc52933e",
+      "bytes": "f8680024c389066123f00f0343f00103c381856167f6ebfb",
+      "meaning": "register_driver stores fops at inode+16 and third argument private at +24"
+    }
+  ]
+}
