@@ -100,7 +100,7 @@ def main():
         assert heap<0x201f0000
         m.u.mem_write(p,bytes(size)); objects_by_ptr[p]=kind
         return p
-    style_calls=[];event_bindings=[];rows=[];font_calls=[]
+    style_calls=[];event_bindings=[];rows=[];font_calls=[];directions=[];cleared=[]
     def obj_new(u):
         p=alloc(192)
         m.put(p,reg(u,0));m.put(p+4,reg(u,1))
@@ -135,6 +135,8 @@ def main():
         0xc26cc76:set_size,0xc26c9d8:style,0xc268964:event,
         0xc26cbc0:lambda u:0,0xc26d3fc:lambda u:0,0xc26c02e:lambda u:0,
         0xc3159fc:font,0xc26ceb8:lambda u:0,
+        0xc268598:lambda u:directions.append((reg(u,0),reg(u,1))) or 0,
+        0xc261020:lambda u:cleared.append((reg(u,0),reg(u,1))) or 0,
         0xc30901c:lambda u:alloc(128,'label'),0xc30c730:lambda u:0,
         0xc26d960:lambda u:0,0xc2da1e0:lambda u:alloc(32,'timer'),
         0xc2d9df0:lambda u:0})
@@ -193,6 +195,11 @@ def main():
     initial=len(rows)
     assert call('tt_home_on_resume',0)==0 and len(rows)>initial
     assert not fds
+    assert any(prop==0x1d and value==0 for _,prop,value,_ in style_calls)
+    assert any(direction==0xc for _,direction in directions)
+    for p,_,_ in rows:
+        assert (p,0) in directions and (p,0x130) in cleared
+    assert any(objects_by_ptr[p]=='secondary' and flags==0x130 for p,flags in cleared)
     assert all(objects_by_ptr[p] not in ('accessory','badge') for p,_,_,_ in event_bindings)
     assert any(objects_by_ptr[p]=='secondary' for p,_,_,_ in event_bindings)
     text=alloc(64);m.u.mem_write(text,'课程详情'.encode()+b'\0')

@@ -21,6 +21,8 @@
 #define FW_USE_LIST_ITEM_ROW 1
 #define FW_USE_OBJ_CONTENT 1
 #define FW_FONT_FOR ((uintptr_t)&tt_o66_font)
+#define FW_CONTENT_PREPARE tt_o66_content_prepare
+#define FW_ROW_PREPARE tt_o66_row_prepare
 
 /* ---- 应用注册 / 桌面 ---- */
 #define FW_APP_INSTALL UINT32_C(0x0C47A509)
@@ -97,7 +99,7 @@
 
 #define FW_DIR_HOR UINT32_C(0x0003)
 #define FW_DIR_VER UINT32_C(0x000C)
-#define FW_SCROLLBAR_OFF UINT32_C(0x0003)
+#define FW_SCROLLBAR_OFF UINT32_C(0x0000)
 
 /* ---- 时间 ---- */
 #define FW_CLOCK_GETTIME UINT32_C(0x0C0EA201)

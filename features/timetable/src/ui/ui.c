@@ -134,6 +134,9 @@ void *tt_ui_content_create(void *root)
         if (pad_top != 0) pad_top(c, TT_CARD_TOP, 0u);
         if (pad_bottom != 0) pad_bottom(c, 32, 0u);
         if (set_bar != 0) set_bar(c, FW_SCROLLBAR_OFF);
+#ifdef FW_CONTENT_PREPARE
+        FW_CONTENT_PREPARE(c);
+#endif
         return c;
     }
 #else
@@ -183,6 +186,9 @@ void *tt_ui_row(void *parent, const char *title, const char *value, uint32_t ind
         const row_create_fn row_create = (row_create_fn)(uintptr_t)FW_LVX_LIST_ROW_CREATE;
         row = row_create(parent, title, value, 0u);
     }
+#endif
+#ifdef FW_ROW_PREPARE
+    if (row != 0) FW_ROW_PREPARE(row);
 #endif
     if (row != 0 && add_event != 0) {
         (void)add_event(row, (void *)on_row_event, FW_EVENT_CLICKED, index);
