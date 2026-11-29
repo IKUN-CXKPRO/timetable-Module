@@ -1,10 +1,16 @@
 # 环间课程表（Vela 原生模块）
 
-面向 Xiaomi Vela / NuttX 穿戴设备的**独立**原生课程表模块。当前目标：**Xiaomi Smart Band 10 Pro / 3.101.043**（`10pro-3.101.043`）。
+面向 Xiaomi Vela / NuttX 穿戴设备的**独立**原生课程表模块。已提供以下独立固件目标：
 
-「独立」= 不依赖任何第三方 Supervisor / 模块框架：模块自己注册 `/dev/timetable`、自己登记原生应用，由本项目自己的表盘安装器 `insmod` 加载。
+| 设备 | 固件 | Target ID |
+| --- | --- | --- |
+| Xiaomi Smart Band 10 Pro（P67） | 3.101.043 | `10pro-3.101.043` |
+| Xiaomi Smart Band 11（Q66） | 4.100.188 / 4.100.179 | `q66-4.100.188` / `q66-4.100.179` |
+| Xiaomi Smart Band 9 Pro（N67） | 3.1.190 | `n67-3.1.190` |
 
-当前功能（真机已验证安装与显示）：
+「独立」= 不依赖任何第三方 Supervisor / 模块框架：模块自己注册 `/dev/timetable`、自己登记原生应用，由本项目自己的表盘安装器加载。N67 使用从 MC 提取的两阶段 ELF 加载器。
+
+最初 10 Pro 原型的功能（其安装与显示曾经真机验证；不代表新增目标已验证）：
 
 - 桌面「环间课程表」应用 → 首页原生卡片 + HelloWorld + 「测试入口」
 - 测试页 → 「新增日程」→ 表单页（名称 / 地点 / 开始 / 结束 / 提醒 / 重复 / 闹钟提醒 / 保存）
@@ -25,14 +31,16 @@
 上传 `/data/timetable/courses.json` 并成功提交后刷新课程列表。插件开发详见
 [协议、字段与接入流程](documentation/sync/plugin-protocol.md)，附课表示例和固定互通向量。
 
-当前同步适配 `10pro-3.101.043`、`q66-4.100.188` 和 `q66-4.100.179`，共用 TimetableConnect 协议及同一手机插件。
+当前同步适配上表四个固件目标，共用 TimetableConnect 协议及同一手机插件。
 q66 的六参数缓冲 RX、88 字节 libuv 定时器与独立地址见 [固件适配说明](firmwares/q66-4.100.188/connect-abi.md)。
 .179 独立迁移 ABI、Symbol 和加载器，复用现有 q66 UI；其五参数 RX 和 16 字节通知上下文见
 [.179 适配与验证](firmwares/q66-4.100.179/README.md)。
+N67 复用 10 Pro 的 336×480 布局、业务页面和时间/日期滚轮，迁移独立的 LVGL v8、Connect、日程与通知 ABI；
+加载器参考 MC，详见 [9 Pro / 3.1.190 适配与验证](firmwares/n67-3.1.190/README.md)。
 同步功能已通过主机协议测试、ARM传输探针和构建/安装包校验，尚未真机联调。
 编译与安装器不再用人为的模块文件大小上限拒绝产物，保留 ELF 与包内资源检查。
 10 Pro 升级时安装器先等待旧同步服务退出，再卸载旧模块。
-Band 11 使用独立 bootstrap，已有驻留模块时需先重启设备，再安装新版。
+Band 11 和 9 Pro 使用各自的加载器，已有驻留模块时需先重启设备，再安装新版。
 
 ## 快速开始
 
@@ -40,6 +48,7 @@ Band 11 使用独立 bootstrap，已有驻留模块时需先重启设备，再�
 python3 build.py --list-targets                 # 列出已适配目标
 python3 build.py --target 10pro-3.101.043       # 编译 + 打包
 python3 build.py --target q66-4.100.179         # Band 11 / .179
+python3 build.py --target n67-3.1.190           # Band 9 Pro
 python3 build.py --all
 python3 build.py --target 10pro-3.101.043 --clean
 python3 verification/check_artifacts.py         # 产物自检
@@ -58,6 +67,7 @@ dist/10pro-3.101.043/
 ```
 
 容器内 3 个资源，统一在 `_lua/xiaomi-band-10-pro-3.101.043/` 下（= 运行期 `SCRIPT_PATH`）：`main.lua`、`timetable-<fw>.bin`（模块）、`timetable_icon.bin`。
+其它目标输出到各自的 `dist/<target-id>/`。N67 安装包包含 6 个资源，额外携带 stage1、stage2 和精确固件加载配置。
 
 ## 模块怎么工作
 
@@ -94,7 +104,7 @@ firmwares/<target>   目标身份与预算
 devices/<device>     硬件属性
 ```
 
-- 设备端代码**不含散落地址**：全部集中在 `platform/abi/firmware.h`（一份地址表，两套参考实现交叉核对：Chaos 已审计符号包 + Canopus 生成绑定）。
+- 固件地址和结构体约定集中在 `firmwares/<target-id>/`，业务代码通过统一 ABI 包装访问；`platform/abi/firmware.h` 保留最初 10 Pro 的定义。
 - 换固件 = 换 `firmware.h` + 新增 `firmwares/<id>/profile.toml`，业务与页面不动。
 - `build/<target-id>/` 中间产物，`dist/<target-id>/` 交付产物，目标之间不混用。
 
@@ -102,11 +112,11 @@ devices/<device>     硬件属性
 
 已验证（macOS 主机）：
 
-- 模块编译通过：`12356 B`，ELF32 ET_REL / EM_ARM，**0 个未定义符号**，`.init_array` 与 `.fini_array` 齐全，无 `.got/.tdata/.eh_frame`。
-- 表盘容器可回读：魔数 `5A A5 34 12`、版本字 `0x00010000`、12 位表盘 ID、预览 336×480、3 个资源逐字节一致。
+- 四个目标均可编译、打包：ELF32 ET_REL / EM_ARM，**0 个未定义符号**，`.init_array` 齐全，无 `.got/.tdata/.eh_frame`；实际大小见各目标 `build-info.json`。
+- 表盘容器可回读：魔数 `5A A5 34 12`、12 位表盘 ID、预览与机型尺寸相符，包内模块与当前构建逐字节一致。
 - 安装器 Lua 通过 `luac -p`；预览块通过 RLE 编解码回环校验。
 
-**未验证（无真机授权）**：`insmod`、应用登记、页面渲染、触摸与返回全部未在设备上跑过。`build-info.json` 的 `device_status` 保持 `NOT_PROBED`。
+**本次未做真机验证**：新增 N67 的加载、显示、触摸和无线互通仍需实机确认。精确固件 ARM 探针通过不代表真机测试；`build-info.json` 的 `device_status` 保持 `NOT_PROBED`。
 
 ## 已知限制
 
@@ -120,6 +130,6 @@ AGPL-3.0-only。第三方来源见 `third_party/SOURCES.md`。`Research/` 与 `R
 
 ## 模块操作结果通知
 
-10 Pro / 3.101.043 与 q66 / 4.100.188、4.100.179 均由模块发送原生通知：插件课表完成提交后提示“插件同步成功”，
+上表所有目标均由模块发送原生通知：插件课表完成提交后提示“插件同步成功”，
 日程数据写入并刷新后提示“日程数据写入成功”。失败和主动取消也会发送对应通知；已写入但刷新失败会单独说明。
 通知复用 Canopus 的原生消息实现，带环间课程表图标并请求系统提醒；详见 [通知组件](features/notification/README.md)。
