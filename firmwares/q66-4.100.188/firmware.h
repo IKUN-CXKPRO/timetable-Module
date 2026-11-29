@@ -25,7 +25,8 @@
 #define FW_APP_LAUNCHER_DEL UINT32_C(0)
 #define FW_APP_LOOKUP UINT32_C(0x0C6B1911)
 
-/* ---- 设备节点 ---- */
+/* ---- 设备节点：原生包装入口省略 mode 参数 ---- */
+#define FW_REGISTER_DRIVER_NO_MODE 1
 #define FW_REGISTER_DRIVER UINT32_C(0x0C91DF15)
 #define FW_UNREGISTER_DRIVER UINT32_C(0x0C338BDB)
 

@@ -13,8 +13,13 @@
 #include "firmware.h"
 #include "timetable.h"
 
+#if defined(FW_REGISTER_DRIVER_NO_MODE) && FW_REGISTER_DRIVER_NO_MODE
+typedef uint32_t (*fw_register_driver_fn)(const char *path, const void *fops,
+                                          uint32_t priv);
+#else
 typedef uint32_t (*fw_register_driver_fn)(const char *path, const void *fops,
                                           uint32_t mode, uint32_t priv);
+#endif
 typedef int32_t (*fw_unregister_driver_fn)(const char *path);
 typedef void *(*fw_launcher_del_fn)(uint32_t app_id);
 
@@ -34,8 +39,13 @@ void tt_register_driver(void)
     s_ctor_done = 1u;
     tt_status_reset();
 
-    /* 0x1B6 = 0666，与固件自带模块一致 */
-    if (register_driver(TT_DEV_PATH, &g_tt_fops, UINT32_C(0x1B6), 0u) == 0u) {
+    /* q66 的原生包装入口省略 mode；其第三参数是 inode 私有数据。 */
+#if defined(FW_REGISTER_DRIVER_NO_MODE) && FW_REGISTER_DRIVER_NO_MODE
+    uint32_t result = register_driver(TT_DEV_PATH, &g_tt_fops, 0u);
+#else
+    uint32_t result = register_driver(TT_DEV_PATH, &g_tt_fops, UINT32_C(0x1B6), 0u);
+#endif
+    if (result == 0u) {
         s_driver_on = 1u;
         tt_status_set(0, 0u);
     } else {
