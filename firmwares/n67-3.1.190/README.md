@@ -22,7 +22,7 @@ LVGL 原语、页面和桌面入口，避免原始移植包中部分错名/未�
 | 图标 | 由同一图标生成 v8 TRUE_COLOR_ALPHA：4 字节头 + BGRA8888，96×96 |
 | 同步 | 五参数直接 RX；原生 SAR MTU 在 connection +0x4a；两个 owner loop / 88 字节定时器 |
 | 文件 | 使用实际 rename；64 位 lseek；stat 的 mode +8 / size +24 |
-| 日程 | 原生 nanopb item 28 字节，运行时 list payload 44 字节，alarm id +32 / enabled +40；写库后替换缓存、更新提醒、发事件并刷新日程页 |
+| 日程 | 原生 nanopb item 28 字节，运行时 list payload 48 字节，alarm id +32 / enabled +40；写库后替换缓存、更新提醒、发事件并刷新日程页 |
 | 通知 | 88 字节，reminder +80 / context +84，16 字节持久上下文，原生事件 29 |
 
 `native_ui.c` 只转换 ABI、系统资源路径和本机控件；日期/时间仍由共享页面处理。

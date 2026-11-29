@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check N67 exact-image bindings and critical native structure witnesses."""
 from pathlib import Path
-import argparse,hashlib,json,re,tomllib
+import argparse,hashlib,json,re,struct,tomllib
 ROOT=Path(__file__).resolve().parents[1]
 BASE=0xc080000
 
@@ -30,6 +30,12 @@ def main():
     assert sync['L2_RX_BUFFERED']==0 and sync['TIMER_SIZE']==88
     assert image[0xc54bdb6-BASE:0xc54bdba-BASE]==b'\xb4\xf8\x4a\x30'
     assert sync['L2_MTU_OFFSET']==0x4a and sync['FW_STAT_SIZE_OFFSET']==24
+    # Startup DATA copy initializes the native calendar list's payload stride.
+    # The list is 48 bytes; protobuf items remain 28 bytes inside it.
+    data_src, data_dst, data_end = struct.unpack_from('<3I', image, 0x70)
+    data_alias = 0x2c080000
+    list_off = data_src - data_alias + (0x200a1e98 - data_dst)
+    assert struct.unpack_from('<I', image, list_off)[0] == 48
     version_offset=profile['loader']['version_address']-BASE
     assert image[version_offset:version_offset+len(profile['firmware_version'])+1] == profile['firmware_version'].encode()+b'\0'
     for key,value in macros('canopus_band9_loader_config.h').items():

@@ -1,4 +1,4 @@
-/* Exact N67 3.1.190: native protobuf item 28 B; runtime list payload 44 B. */
+/* Exact N67 3.1.190: native protobuf item 28 B; runtime list payload 48 B. */
 #ifndef TT_N67_CALENDAR_ABI_H
 #define TT_N67_CALENDAR_ABI_H
 #include <stdint.h>

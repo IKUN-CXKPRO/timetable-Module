@@ -21,7 +21,12 @@ int tt_platform_calendar_reload(const uint8_t *data,uint32_t len)
 {
     list *live=(void *)(uintptr_t)CAL_LIST,staged={live->offset,0,0};
     message decoded={0};uint32_t stream[4]={0};
-    if(live->offset!=44u)return -1;
+    /* The N67 calendar list is initialized by the firmware with a 48-byte
+     * payload.  The protobuf item itself is 28 bytes; the extra four bytes
+     * are native calendar bookkeeping before the intrusive links.  Checking
+     * this value avoids writing a replacement list with the wrong stride,
+     * which made the database commit succeed but returned -31 on refresh. */
+    if(live->offset!=48u)return -1;
     FN(CAL_PB_STREAM,void (*)(void *,const void *,uint32_t))(stream,data,len);
     if(!FN(CAL_PB_DECODE,int (*)(void *,const void *,void *))(stream,(void *)(uintptr_t)CAL_PB_FIELDS,&decoded))return -1;
     for(unsigned i=0;i<decoded.count;i++){

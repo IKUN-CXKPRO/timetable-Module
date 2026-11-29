@@ -145,7 +145,7 @@ def main():
     def malloc(u):
         nonlocal heap
         n = reg(u, 0)
-        if fail_node[0] and n == (52 if n67 else 64):
+        if fail_node[0] and n == (56 if n67 else 64):
             fail_node[0] -= 1
             if not fail_node[0]: return 0
         p = heap; heap += (n+7) & ~7
@@ -243,7 +243,7 @@ def main():
     def topic_notify(u):
         assert (reg(u, 0), reg(u, 1), reg(u, 2)) == (0x001b0001, 0, 1)
         notifications.append('topic'); return 0
-    m.put(calendar_list, 44 if n67 else 56, 0, 0)
+    m.put(calendar_list, 48 if n67 else 56, 0, 0)
     m.put(calendar_context+28, 0x20072000); m.put(0x20072000+0xbc, 0x20017301)
     for a, fn in [* ([] if n67 else [(0xc34d50c, timeval)]), (0xc34fdfc, localtime), (0xc6e2168, schedule),
                   (0xc8f38b0, cancel), (0x20017300, model_notify),
@@ -322,7 +322,7 @@ def main():
         while node:
             assert len(result) < 64
             result.append((cstr(word(node)), word(node+12), word(node+16)))
-            node = word(node+(48 if n67 else 60))
+            node = word(node+(52 if n67 else 60))
         return result
     assert cache() == [('First class', 1796083200, 1796086800), ('第二节课', 1796090400, 1796094000)]
     expected_notify=['topic','ui'] if n67 else ['model','topic','ui']

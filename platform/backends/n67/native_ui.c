@@ -40,7 +40,19 @@ void tt_n67_style_prop(void *o,unsigned p,unsigned v,unsigned s)
 void tt_n67_bg_color(void *o,unsigned rgb,unsigned selector)
 {if(o)raw(o,32,0xff000000u|(rgb&0xffffffu),selector);}
 int tt_n67_style_apply(void *o,unsigned style,unsigned part,unsigned state)
-{(void)style;(void)part;tt_n67_text_font(o,tt_n67_font(style==1?32:24),state);return 0;}
+{
+    (void)part;
+    /* N67's native zoom picker uses the same compact three-row treatment as
+     * 10 Pro.  The old adapter inherited a 32 px manager font, making the
+     * wheel rows too tall and pushing the masks out of alignment. */
+    tt_n67_text_font(o,tt_n67_font(24),state);
+    if (style==1) {
+        raw(o,85,0xffffffffu,state);
+        raw(o,86,255u,state);
+        raw(o,91,2u,state);
+    }
+    return 0;
+}
 static void unpad(void *o)
 {
     for(unsigned p=16;p<=19;p++)raw(o,p,0,0);
@@ -63,7 +75,10 @@ void *tt_n67_row(void *parent,const char *title,const char *value,uint8_t traili
     void *o=FN(FW_LV_OBJ_CREATE,void *(*)(void *))(parent);
     if(!o)return 0;
     unpad(o);raw(o,11,12,0);raw(o,32,0xff242424u,0);raw(o,33,255,0);
-    FN(FW_LVX_OBJECT_SET_SIZE,void (*)(void *,int,int))(o,320,value?84:60);
+    /* Match the 10 Pro card rhythm while leaving 4 px side margins on N67.
+     * The 104 px two-line card prevents the date card subtitle from being
+     * clipped by the v8 label line box. */
+    FN(FW_LVX_OBJECT_SET_SIZE,void (*)(void *,int,int))(o,328,value?104:72);
     FN(FW_LV_OBJ_CLEAR_FLAG,void (*)(void *,unsigned))(o,FW_OBJ_FLAG_SCROLLABLE);
     FN(FW_LV_OBJ_ADD_FLAG,void (*)(void *,unsigned))(o,FW_OBJ_FLAG_CLICKABLE);
     const char *texts[]={title,value};
@@ -72,9 +87,9 @@ void *tt_n67_row(void *parent,const char *title,const char *value,uint8_t traili
         if(!l)continue;
         tt_n67_text_font(l,tt_n67_font(i?22:24),0);
         FN(FW_LVX_LABEL_SET_TEXT,void (*)(void *,const char *))(l,texts[i]);
-        raw(l,1,292,0);raw(l,85,i?0xffa0a0a0u:0xffffffffu,0);
+        raw(l,1,304,0);raw(l,85,i?0xffa0a0a0u:0xffffffffu,0);
         FN(FW_LV_OBJ_CLEAR_FLAG,void (*)(void *,unsigned))(l,FW_OBJ_FLAG_CLICKABLE|FW_OBJ_FLAG_SCROLLABLE);
-        FN(FW_LVX_OBJECT_ALIGN,void (*)(void *,unsigned,int,int))(l,1,14,i?44:12);
+        FN(FW_LVX_OBJECT_ALIGN,void (*)(void *,unsigned,int,int))(l,1,12,i?52:14);
     }
     return o;
 }
