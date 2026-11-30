@@ -1,7 +1,7 @@
 /*
  * sub_pages.c — 表单二级设置页：
- *   - TT_PAGE_DATETIME：Chaos 同款 zoom_picker 时/分滚轮（开始时间 / 结束时间）
- *   - TT_PAGE_DATE：Chaos 同款 zoom_picker 月/日滚轮（开始日期 / 结束日期）
+ *   - TT_PAGE_DATETIME：开始 / 结束时间选择（列表或原生滚轮，由 UI 配置选择）
+ *   - TT_PAGE_DATE：主页 / 开始 / 结束日期选择（列表或原生滚轮）
  *   - TT_PAGE_REPEAT：重复规则（顶部卡片显示当前值 + 选项列表）
  *   - TT_PAGE_REMIND：提醒设置（顶部卡片显示当前值 + 预设与自定义）
  */
@@ -51,7 +51,9 @@ static uint8_t days_in_month(uint16_t y, uint8_t m)
 
 /* ==================== Chaos zoom_picker 公共构建 ==================== */
 
-#if defined(FW_ZOOM_PICKER_CREATE) && FW_ZOOM_PICKER_CREATE != 0
+#if !TT_USE_LIST_DATETIME_PICKER && defined(FW_ZOOM_PICKER_CREATE) && FW_ZOOM_PICKER_CREATE != 0
+
+void tt_datetime_stop_timers(void) {}
 
 static void create_sep(void *parent, const char *text, int32_t dx)
 {
@@ -271,7 +273,7 @@ int32_t tt_date_on_create(uint32_t page, uint32_t root, uint32_t start_data)
     return 0;
 }
 
-#else /* 无 zoom_picker 固件（如 Band 11 q66）：使用原生列表选择时间与日期 */
+#else /* UI 配置使用列表，或固件不提供 zoom_picker */
 
 /* ==================== 1. 时间列表选择页 (TT_PAGE_DATETIME) ==================== */
 
@@ -360,7 +362,12 @@ int32_t tt_dt_on_signal(uint32_t p, uint32_t e, uint32_t pl) { (void)p; (void)e;
 int32_t tt_dt_on_resume(uint32_t p) { (void)p; s_dt_dirty = 1u; return 0; }
 int32_t tt_dt_on_pause(uint32_t p) { (void)p; return 0; }
 int32_t tt_dt_on_destroy(uint32_t p) { (void)p; return 0; }
-int32_t tt_dt_on_ui_destroy(uint32_t p) { (void)p; s_dt_root = 0; s_dt_content = 0; s_dt_dirty = 0u; return 0; }
+int32_t tt_dt_on_ui_destroy(uint32_t p) {
+    (void)p;
+    if (s_dt_timer) ((obj_delete_fn)(uintptr_t)FW_LV_TIMER_DELETE)(s_dt_timer);
+    s_dt_timer = 0; s_dt_root = 0; s_dt_content = 0; s_dt_dirty = 0u;
+    return 0;
+}
 
 int32_t tt_dt_on_create(uint32_t page, uint32_t root, uint32_t start_data)
 {
@@ -499,7 +506,18 @@ int32_t tt_date_on_signal(uint32_t p, uint32_t e, uint32_t pl) { (void)p; (void)
 int32_t tt_date_on_resume(uint32_t p) { (void)p; s_date_dirty = 1u; return 0; }
 int32_t tt_date_on_pause(uint32_t p) { (void)p; return 0; }
 int32_t tt_date_on_destroy(uint32_t p) { (void)p; return 0; }
-int32_t tt_date_on_ui_destroy(uint32_t p) { (void)p; s_date_root = 0; s_date_content = 0; s_date_dirty = 0u; return 0; }
+int32_t tt_date_on_ui_destroy(uint32_t p) {
+    (void)p;
+    if (s_date_timer) ((obj_delete_fn)(uintptr_t)FW_LV_TIMER_DELETE)(s_date_timer);
+    s_date_timer = 0; s_date_root = 0; s_date_content = 0; s_date_dirty = 0u;
+    return 0;
+}
+
+void tt_datetime_stop_timers(void)
+{
+    (void)tt_dt_on_ui_destroy(0);
+    (void)tt_date_on_ui_destroy(0);
+}
 
 int32_t tt_date_on_create(uint32_t page, uint32_t root, uint32_t start_data)
 {

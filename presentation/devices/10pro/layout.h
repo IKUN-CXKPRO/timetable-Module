@@ -22,4 +22,7 @@
 #define TT_LABEL_GAP 10
 #define TT_CARD_TOP 8
 
+/* P67 and N67 share the O66/Q66 date and time selection interaction. */
+#define TT_USE_LIST_DATETIME_PICKER 1
+
 #endif /* TIMETABLE_PRESENTATION_10PRO_LAYOUT_H */

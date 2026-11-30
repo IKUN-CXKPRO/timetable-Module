@@ -167,5 +167,6 @@ int32_t tt_sync_on_ui_destroy(uint32_t page);
 int32_t tt_sync_on_signal(uint32_t page, uint32_t event, uint32_t payload);
 void tt_sync_ui_stop_timer(void);
 void tt_ui_stop_timers(void);
+void tt_datetime_stop_timers(void);
 
 #endif /* TIMETABLE_UI_H */

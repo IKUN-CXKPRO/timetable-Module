@@ -95,9 +95,10 @@ void tt_ui_back(void)
     typedef int (*sys_back_fn)(void *, void *);
     uint32_t event[4] = { 0u, 0u, 0u, 0x48u };
     ((sys_back_fn)(uintptr_t)FW_O66_PAGE_SYSTEM_BACK)(0, event);
-#elif FW_PAGE_BACK != 0
+#else
     typedef int32_t (*page_back_fn)(void);
-    ((page_back_fn)(uintptr_t)FW_PAGE_BACK)();
+    const page_back_fn back = (page_back_fn)(uintptr_t)FW_PAGE_BACK;
+    if (back != 0) back();
 #endif
 }
 
@@ -526,4 +527,5 @@ void tt_ui_stop_timers(void)
     extern void tt_form_stop_timer(void),tt_kbd_stop_timer(void);
     tt_home_stop_timer();tt_settings_stop_timer();tt_form_stop_timer();tt_kbd_stop_timer();
     tt_sync_ui_stop_timer();
+    tt_datetime_stop_timers();
 }

@@ -139,64 +139,58 @@ def main():
     call(function('tt_n67_bg_color'),obj,0x123456,0)
     assert styles[-1]==(obj,32,0xff123456,0)
     print('PASS native one-argument object factory, v8 event byte/mask, font inheritance before label construction, property and color translation')
-    # Run shared 10 Pro time/date pages with N67's real range/set/get helpers.
-    # Virtual-list viewport, GUI allocation/layout and formatting are seams.
-    m.u.hook_add(UC_HOOK_CODE,lambda u,a,n,d:trace.append(a))
-    picker_class=struct.unpack_from('<I',image,0xc4349ec-0xc080000)[0]
-    pickers=[];images=[];buttons=[];bindings=[];backs=[]
-    def object_new(u):
-        o=allocate('user',1024)
-        if reg(u,0)==picker_class:pickers.append(o)
-        return o
+    # P67/N67 now select the same list interaction as O66/Q66. Run actual
+    # shared pages, row event dispatch and target UI adapter; layout is a seam.
+    text=[];bindings=[];backs=[];timers=[];deleted=[]
+    def object_new(u):return allocate('user',1024)
     def label_new(u):
         assert styles[-1][0:3]==(reg(u,0),87,0x20083000)
         return allocate('user',128)
-    def fmt(u):
-        p,n,pattern,value=[reg(u,i)for i in range(4)]
-        pattern=string(pattern).decode();assert pattern in ('%d','%02d'),pattern
-        b=(pattern % value).encode();m.u.mem_write(p,b[:n-1]+b'\0');return len(b)
-    def selected(u):
-        o,index=reg(u,0),reg(u,1)
-        m.u.mem_write(o+0x80,struct.pack('<hh',index,index));return 0
-    visible_item=0x20085000
-    def item_view(u):
-        o,index=reg(u,0),reg(u,1)
-        m.put(visible_item+16,word(o+0x2d0)+index*8)
-        m.u.mem_write(visible_item+20,struct.pack('<hhhh',0,-1,100,1));return visible_item
-    def area(u):m.u.mem_write(reg(u,0),bytes(m.u.mem_read(reg(u,1),8)));return 0
-    def title(u):return allocate('user',128)
-    m.hooks.update({0xc23ef90:object_new,0xc25ebbc:label_new,0xc263e08:lambda u:0,
-        0xc23af58:lambda u:0,0xc23afe2:lambda u:0,0xc23ba44:lambda u:0,0xc23baba:lambda u:0,
-        0xc275500:title,0xc442118:lambda u:0,0xc0e8350:fmt,0xc258498:free,
-        0xc2578e8:lambda u:allocate('user',reg(u,0)),
-        0xc440e70:selected,0xc43dcb2:item_view,0xc23a580:area,
-        0xc2617d8:lambda u:images.append(string(reg(u,1)))or 0,
-        0xc242f7a:lambda u:buttons.append(string(reg(u,1)))or 0,
+    def timer(u):
+        result=allocate('user',32);timers.append((result,reg(u,0)));return result
+    m.hooks.update({0xc23ef90:object_new,0xc25ebbc:label_new,
+        0xc263e08:lambda u:text.append(string(reg(u,1)).decode())or 0,
+        0xc23af58:lambda u:0,0xc23afe2:lambda u:0,0xc23c8b8:lambda u:0,
+        0xc23ba44:lambda u:0,0xc23baba:lambda u:0,0xc275500:object_new,
+        0xc242784:lambda u:0,
         0xc241158:lambda u:bindings.append(tuple(reg(u,i)for i in range(4)))or 1,
-        0xc44d684:lambda u:backs.append(reg(u,0))or 0})
+        0xc44d684:lambda u:backs.append(reg(u,0))or 0,
+        0xc25a288:timer,0xc258698:lambda u:deleted.append(reg(u,0))or 0})
+    def click(index):
+        cb=next(cb for obj,cb,code,data in reversed(bindings) if code==7 and data==index)
+        m.put(event+8,7,index);call(cb,event)
     draft=call(function('tt_ui_draft'))
-    m.u.mem_write(draft+130,struct.pack('<HBBBB',2026,11,29,0,0))
+    m.u.mem_write(draft+130,struct.pack('<HBBBB',2026,11,29,23,59))
     call(function('tt_ui_datetime_open'),0)
     assert call(function('tt_dt_on_create'),initialized[4],parent,0)==0
-    assert len(pickers)==2
-    assert [struct.unpack('<h',m.u.mem_read(o+0x2d4,2))[0]for o in pickers]==[24,60]
-    for o in pickers:
-        assert m.u.mem_read(o+0x2d8,2)==b'\x03\0' and m.u.mem_read(o+0x2da,1)==b'\x01'
-    for o,index in zip(pickers,[11,30]):call(0xc4349f0,o,index)
-    assert [int(string(call(0xc43ba44,o)))for o in pickers]==[11,30]
-    call(function('on_time_confirm'),event)
-    assert bytes(m.u.mem_read(draft+134,2))==bytes([11,30]) and backs==[0]
-    assert b'S:/system/image/common/icon/time_top2.bin' in images
-    assert b'S:/system/image/common/icon/time_bottom2.bin' in images
-    assert buttons==[b'S:/system/image/settings/confirm.bin']*3
-    pickers.clear()
+    assert '当前时间' in text and '23:59' in text and '分钟 +5' in text
+    click(0);click(2);click(4)
+    assert bytes(m.u.mem_read(draft+134,2))==bytes([23,59]),'selection saved before confirmation'
+    call(timers[-1][1],0);assert '00:05' in text
+    click(5)
+    assert bytes(m.u.mem_read(draft+134,2))==bytes([0,5]) and backs==[0]
+    call(function('tt_dt_on_ui_destroy'),0);assert deleted==[timers[0][0]]
+    # Home card month change clamps leap-February, and confirmation writes
+    # the caller's date. Closing an unconfirmed selection changes nothing.
+    home=0x20086000;m.u.mem_write(home,struct.pack('<HBB',2028,1,31))
+    call(function('tt_ui_home_date_open'),home,home+2,home+3)
+    text.clear()
     assert call(function('tt_date_on_create'),initialized[7],parent,0)==0
-    assert len(pickers)==2
-    for o,index in zip(pickers,[6,18]):call(0xc4349f0,o,index)
-    assert [int(string(call(0xc43ba44,o)))for o in pickers]==[7,19]
-    call(function('on_date_confirm'),event)
-    assert bytes(m.u.mem_read(draft+132,2))==bytes([7,19]) and backs==[0,0]
-    print('PASS shared 10 Pro time/date pages: native zoom range/selection/text, three visible rows, confirm updates draft, v8 system mask/icon paths and back navigation')
+    assert '当前日期' in text and '向后一周' in text and '月份 +1' in text
+    click(0);call(timers[-1][1],0);assert '2028/02/29' in text
+    assert bytes(m.u.mem_read(home,4))==struct.pack('<HBB',2028,1,31)
+    click(6);assert bytes(m.u.mem_read(home,4))==struct.pack('<HBB',2028,2,29)
+    call(function('tt_date_on_ui_destroy'),0)
+    assert call(function('tt_date_on_create'),initialized[7],parent,0)==0
+    click(2);call(function('tt_date_on_ui_destroy'),0)
+    assert bytes(m.u.mem_read(home,4))==struct.pack('<HBB',2028,2,29)
+    # Reopen creates a fresh timer; prepare-unload also releases live timers.
+    assert call(function('tt_date_on_create'),initialized[7],parent,0)==0
+    call(function('tt_datetime_stop_timers'))
+    assert deleted==[t for t,cb in timers]
+    assert backs==[0,0]
+    print('PASS shared P67/N67 list date/time pages: native row dispatch, increments/wrap, leap-day clamp, home date confirmation/cancel, redraw and timer cleanup')
+
 
 
 if __name__=='__main__':main()
