@@ -12,6 +12,9 @@
 #include "timetable.h"
 
 #define TT_PAGE_TITLE TT_APP_NAME
+#ifndef TT_HOME_DATE_HINT
+#define TT_HOME_DATE_HINT " · 点击下天/长按选日"
+#endif
 #define ROW_DATE_CARD 0xFF00u
 #define ROW_SETTINGS  0xFF01u
 #define ROW_SYNC      0xFF03u
@@ -145,7 +148,7 @@ static void build_home_content(void *content)
 
     at = 0;
     at = append_str(head_sub, at, tt_ui_date_text(s_view_year, s_view_month, s_view_day), sizeof(head_sub));
-    at = append_str(head_sub, at, " · 点击下天/长按选日", sizeof(head_sub));
+    at = append_str(head_sub, at, TT_HOME_DATE_HINT, sizeof(head_sub));
     head_sub[at] = '\0';
 
     tt_ui_set_handler(on_home_row);

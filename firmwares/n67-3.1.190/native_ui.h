@@ -1,6 +1,8 @@
 #ifndef TT_N67_NATIVE_UI_H
 #define TT_N67_NATIVE_UI_H
 #include <stdint.h>
+/* Keep the date and its interaction hint within the 304 px subtitle. */
+#define TT_HOME_DATE_HINT " · 换日/长按选日"
 void *tt_n67_font(int pixels);
 void *tt_n67_style_font(uint32_t style);
 void tt_n67_text_font(void *object, void *font, unsigned selector);
