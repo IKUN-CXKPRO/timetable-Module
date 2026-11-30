@@ -15,6 +15,8 @@
 
 #define FW_ID "o66-3.1.33"
 #define FW_VERSION "3.1.33"
+/* ROM build-property value is newline-terminated, not a standalone C string. */
+#define FW_RUNTIME_VERSION_ADDRESS UINT32_C(0x0c64d8f9)
 #define FW_AP_SHA256 "f8d5e314c6297e43d24078c5dc1f3b7205612d9a49f8d29d2ec45a2f959b9df7"
 
 /* Band 10 (o66) 同 Band 11：使用 lvx_list_item + lv_obj_create 容器 */

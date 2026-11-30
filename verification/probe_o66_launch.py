@@ -55,6 +55,7 @@ def main():
             '-Ttext=0x10000000', '--gc-sections', '--entry=tt_home_on_create',
             '--undefined=tt_ui_content_create', '--undefined=tt_ui_label_cn',
             '--undefined=tt_register_driver', '--undefined=tt_ui_stop_timers',
+            '--undefined=tt_about_on_create',
             *map(str, objects), '-o', str(elf)], check=True)
         with elf.open('rb') as stream:
             e = ELFFile(stream)
@@ -202,6 +203,12 @@ def main():
     assert any(objects_by_ptr[p]=='secondary' and flags==0x130 for p,flags in cleared)
     assert all(objects_by_ptr[p] not in ('accessory','badge') for p,_,_,_ in event_bindings)
     assert any(objects_by_ptr[p]=='secondary' for p,_,_,_ in event_bindings)
+    # This firmware has no runtime property getter and its filesystem build
+    # properties may contain only display values. Read the actual ROM line.
+    files['/etc/build.prop']=b'ro.product.device.width=212\n'
+    assert call('tt_about_on_create',0,root,0)==0
+    assert next(value for _,title,value in reversed(rows) if title=='运行固件')=='3.1.33'
+    assert not fds
     text=alloc(64);m.u.mem_write(text,'课程详情'.encode()+b'\0')
     assert call('tt_ui_label_cn',root,text,18)!=0
     assert font_calls==[(18,0),(22,0),(32,0)],font_calls
@@ -216,6 +223,7 @@ def main():
     print('PASS old mkdir->statfs reproduces invalid 0755 write; fixed native mkdir creates first-launch JSON directory')
     print('PASS production first/repeated home creation; native one-arg object wrapper supplies zero init flags')
     print('PASS native title/subtitle child offsets and managed Chinese font creation; no cross-device style-table read')
+    print('PASS about page reads exact ROM firmware version without a property getter or filesystem version key')
     print('PASS native three-argument driver registration, inode fops +16 and private +24')
     print('GUI layout/font rendering and mounted VFS are seams; this is not a Mirage or physical-device display test.')
 

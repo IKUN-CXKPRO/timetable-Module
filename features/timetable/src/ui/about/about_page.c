@@ -83,7 +83,7 @@ static void load_device_and_fw(char *model_buf, int model_cap, char *fw_buf, int
     int got_fw = 0;
     int got_model = 0;
 
-    fd = fw_open("/etc/build.prop", 0, 0);
+    fd = fw_open("/etc/build.prop", 1, 0); /* NuttX O_RDONLY */
     if (fd >= 0) {
         prop_len = fw_read(fd, prop_file, sizeof(prop_file) - 1);
         fw_close(fd);
@@ -103,6 +103,19 @@ static void load_device_and_fw(char *model_buf, int model_cap, char *fw_buf, int
             got_fw = 1;
         }
     }
+#ifdef FW_RUNTIME_VERSION_ADDRESS
+    if (!got_fw) {
+        const volatile char *version = (const volatile char *)(uintptr_t)FW_RUNTIME_VERSION_ADDRESS;
+        int n = 0;
+        while (n + 1 < fw_cap && version[n] != '\0' && version[n] != '\n' && version[n] != '\r') {
+            char c = version[n];
+            if ((c < '0' || c > '9') && c != '.') break;
+            fw_buf[n++] = c;
+        }
+        fw_buf[n] = '\0';
+        got_fw = n > 0 && (version[n] == '\0' || version[n] == '\n' || version[n] == '\r');
+    }
+#endif
     if (!got_fw) {
         copy_str(fw_buf, "未知", fw_cap);
     }
