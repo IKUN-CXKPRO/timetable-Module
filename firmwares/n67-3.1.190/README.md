@@ -18,7 +18,7 @@ LVGL 原语、页面和桌面入口，避免原始移植包中部分错名/未�
 | 设备节点 | 三参数 register_driver；字符类型 1，fops +16 / private +28 |
 | 应用与页面 | 60 字节 app，名称回调 +28；112 字节 page，signal +48 / create +72 / resume +76 |
 | UI | LVGL v8；事件码为 +8 的低 7 位，user data +12；复用 MC 属性/颜色映射，字体在标签构造前继承 |
-| 时间/日期 | 复用 10 Pro 滚轮页面；使用 N67 原生 zoom picker，visible rows +0x2d8 / mode +0x2da；确认按钮、遮罩路径映射到 N67 系统资源 |
+| 时间/日期 | 与 P67 共用 O66/Q66 列表选择逻辑：月份、日期、小时、分钟加减及确认；主页长按日期卡片进入同一选择页 |
 | 图标 | 由同一图标生成 v8 TRUE_COLOR_ALPHA：4 字节头 + BGRA8888，96×96 |
 | 同步 | 五参数直接 RX；原生 SAR MTU 在 connection +0x4a；两个 owner loop / 88 字节定时器 |
 | 文件 | 使用实际 rename；64 位 lseek；stat 的 mode +8 / size +24 |
@@ -57,7 +57,7 @@ python3 verification/test_n67_installer_entry.py
 ```
 
 已通过：实际 stage1→stage2→本模块构造器→原生设备节点/应用/12 页注册；重复注册与桌面刷新；
-共享时间/日期页的原生滚轮范围、选中值、取值与确认写回；插件握手、接收/取消/重开、重试与卸载准备；
+共享时间/日期列表页的行事件、数值循环、闰年日期、确认写回、取消及计时器清理；插件握手、接收/取消/重开、重试与卸载准备；
 JSON 提交，生产 UnQLite 批量写入/追加/重开/读回，原生日程缓存与提醒刷新，成功/失败/取消通知深拷贝。
 
 这些是精确固件指令和生产 ARM 代码的探针检查。堆、VFS/挂载、GUI 分配/布局、虚拟列表 viewport、
