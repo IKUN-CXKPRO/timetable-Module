@@ -465,13 +465,21 @@ static int managed_setting(const char *key)
 }
 int tt_course_settings_save(const tt_course_settings *p)
 {
-    static tt_course_table scratch;
     const char *temp=TT_COURSE_JSON_PATH ".settings.part";
     uint32_t start=0,end=0,close=0;int any_root=0;
     if(!p || p->count>TT_REMINDER_LIMIT)return -1;
     for(unsigned i=0;i<p->count;i++)if(p->times[i]>TT_REMINDER_MAX_MINUTES || (i && p->times[i]<=p->times[i-1]))return -1;
-    if(tt_course_table_load(&scratch))return -1;
-    j_cur c={s_json_buf,c_strlen(s_json_buf),0};
+    int source=((int (*)(const char *,int,...))(uintptr_t)FW_OPEN)(TT_COURSE_JSON_PATH,1);
+    if(source<0)return -1;
+    uint32_t length=0;int failed=0;
+    while(length+1<JSON_BUF_CAP){
+        int got=((int (*)(int,void *,uint32_t))(uintptr_t)FW_READ)(source,s_json_buf+length,JSON_BUF_CAP-1-length);
+        if(got<0){failed=1;break;}if(!got)break;length+=(uint32_t)got;
+    }
+    if(length+1==JSON_BUF_CAP){char extra;int got=((int (*)(int,void *,uint32_t))(uintptr_t)FW_READ)(source,&extra,1);if(got!=0)failed=1;}
+    if(((int (*)(int))(uintptr_t)FW_CLOSE)(source))failed=1;
+    if(failed || !length)return -1;s_json_buf[length]=0;
+    j_cur c={s_json_buf,length,0};
     if(!j_expect(&c,'{'))return -1;
     while(c.pos<c.len && j_peek(&c)!='}'){
         char key[24];if(j_peek(&c)==','){c.pos++;continue;}

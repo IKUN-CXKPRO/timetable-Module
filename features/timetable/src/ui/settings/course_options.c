@@ -66,6 +66,7 @@ static void render_options(void)
         prev=add(prev,"增加 1 小时",0,2,0);prev=add(prev,"减少 1 小时",0,3,0);
         prev=add(prev,"选择 / 取消此时间",0,4,selected(s_custom));
     }
+    prev=add(prev,"原生日程兼容性","单次提醒，扩展仅保存",998,0);
     (void)add(prev,"完成","返回设置",999,0);
 }
 static void refresh(void)
@@ -77,10 +78,14 @@ static void refresh(void)
     ((void (*)(void *,unsigned,int,int))(uintptr_t)FW_LVX_OBJECT_ALIGN)(s_content,TT_ALIGN_TOP_MID,0,TT_CONTENT_TOP);
     render_options();
 }
+static void save_pending(void)
+{
+    if(s_pending){s_pending=0;s_error=tt_course_settings_save(&s_options);}
+}
 static void tick(void *unused)
 {
     (void)unused;
-    if(s_pending){s_pending=0;s_error=tt_course_settings_save(&s_options);}
+    save_pending();
     if(s_dirty){s_dirty=0;refresh();}
 }
 int32_t tt_options_on_create(uint32_t p,uint32_t root,uint32_t data)
@@ -95,9 +100,9 @@ int32_t tt_options_on_create(uint32_t p,uint32_t root,uint32_t data)
 }
 int32_t tt_options_on_signal(uint32_t p,uint32_t e,uint32_t d){(void)p;(void)e;(void)d;return 0;}
 int32_t tt_options_on_resume(uint32_t p){(void)p;return 0;}
-int32_t tt_options_on_pause(uint32_t p){(void)p;if(s_pending)tick(0);return 0;}
+int32_t tt_options_on_pause(uint32_t p){(void)p;save_pending();return 0;}
 void tt_options_stop_timer(void){
-    if(s_pending)tick(0);
+    save_pending();
     if(s_timer)((void (*)(void *))(uintptr_t)FW_LV_TIMER_DELETE)(s_timer);
     s_timer=0;s_root=0;s_content=0;s_dirty=0;
 }

@@ -154,6 +154,7 @@ def main():
     allocations, released = {}, []
     fail_node = [0]
     fail_write = [False]
+    fail_read = [False]
     heap = 0x20100000
     errno = 0x20070000
     def err(n): m.put(errno, n); return 0xffffffff
@@ -197,6 +198,7 @@ def main():
         if flags & 32: files[p] = bytearray()
         fd = max([2, *fds])+1; fds[fd] = p; offsets[fd] = 0; return fd
     def readf(u):
+        if fail_read[0]: return err(5)
         fd, p, n = (reg(u, i) for i in range(3))
         if fd not in fds: return err(9)
         b = files[fds[fd]][offsets[fd]:offsets[fd]+n]; offsets[fd] += len(b)
@@ -341,7 +343,10 @@ def main():
     old=bytes(files[target]);fail_write[0]=True
     assert call('tt_course_settings_save',prefs)!=0 and bytes(files[target])==old
     fail_write[0]=False
-    print('PASS settings save preserves unrelated JSON settings and atomically publishes all options; failed write preserves prior file')
+    fail_read[0]=True
+    assert call('tt_course_settings_save',prefs)!=0 and bytes(files[target])==old
+    fail_read[0]=False
+    print('PASS settings save preserves unrelated JSON settings and atomically publishes all options; read/write failures preserve prior file')
 
     def item(title, start):
         b = bytearray(192); title = title.encode(); b[:len(title)] = title

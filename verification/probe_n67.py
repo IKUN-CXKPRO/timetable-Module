@@ -141,7 +141,7 @@ def main():
     print('PASS native one-argument object factory, v8 event byte/mask, font inheritance before label construction, property and color translation')
     # P67/N67 now select the same list interaction as O66/Q66. Run actual
     # shared pages, row event dispatch and target UI adapter; layout is a seam.
-    text=[];bindings=[];backs=[];timers=[];deleted=[]
+    text=[];bindings=[];backs=[];timers=[];deleted=[];destroyed=[]
     def object_new(u):return allocate('user',1024)
     def label_new(u):
         assert styles[-1][0:3]==(reg(u,0),87,0x20083000)
@@ -152,7 +152,7 @@ def main():
         0xc263e08:lambda u:text.append(string(reg(u,1)).decode())or 0,
         0xc23af58:lambda u:0,0xc23afe2:lambda u:0,0xc23c8b8:lambda u:0,
         0xc23ba44:lambda u:0,0xc23baba:lambda u:0,0xc275500:object_new,
-        0xc242784:lambda u:0,
+        0xc242784:lambda u:destroyed.append(reg(u,0))or 0,
         0xc241158:lambda u:bindings.append(tuple(reg(u,i)for i in range(4)))or 1,
         0xc44d684:lambda u:backs.append(reg(u,0))or 0,
         0xc25a288:timer,0xc258698:lambda u:deleted.append(reg(u,0))or 0})
@@ -214,7 +214,12 @@ def main():
     for kind,flag in [(1,22),(2,23)]:
         call(function('tt_course_options_open'),kind)
         call(function('tt_options_on_create'),initialized[12],parent,0)
-        click(0);call(timers[-1][1],0);assert saves[-1][flag]==1
+        click(0)
+        if kind==1:
+            before=len(destroyed);call(function('tt_options_on_pause'),0)
+            assert len(destroyed)==before,'pause must not destroy an event target'
+        else:call(timers[-1][1],0)
+        assert saves[-1][flag]==1
         call(function('tt_options_on_ui_destroy'),0)
     print('PASS settings summary, reminder multi-select, alarm/countdown entries and toggles, deferred persistence and return')
 
