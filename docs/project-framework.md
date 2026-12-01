@@ -54,7 +54,7 @@ project/
 ├── AGENTS.MD                         开发、复用和提交规范
 ├── REFERENCES.MD                     本地研究资料索引，默认不入库
 ├── README.md                         用户构建入口与目标列表
-├── LICENSE / LICENSES/               项目及组件许可证
+├── LICENSE                          项目许可证；第三方源码保留各自声明
 ├── build.py                          统一构建与单包路由入口
 ├── module/timetable/
 │   ├── module.toml                   模块清单
