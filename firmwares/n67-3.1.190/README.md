@@ -68,4 +68,4 @@ JSON 提交，生产 UnQLite 批量写入/追加/重开/读回，原生日程缓
 否则会执行只返回机器码表的 `stage1.bin`，不创建安装界面。
 构建回读和产物检查均验证入口；Lua 回归从容器实际入口执行，检查标题、状态、按钮和事件绑定。
 
-输出：`dist/n67-3.1.190/timetable.elf`、`timetable.ko`、`timetable-installer.bin`。
+输出：`dist/n67-3.1.190/timetable-n67-3.1.190.elf`、`timetable-n67-3.1.190.ko`、`timetable-installer.bin`。

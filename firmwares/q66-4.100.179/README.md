@@ -56,5 +56,5 @@ python3 verification/probe_notifications.py --target q66-4.100.179 /path/to/vela
 探针执行生产 ARM 代码与选定固件函数，堆、文件/挂载操作、时钟、无线、系统事件投递和显示等为显式接缝。
 不代表蓝牙、闪存或 UI 的完整实机运行。尚未真机验证，产物状态保持 `NOT_PROBED`。
 
-输出：`dist/q66-4.100.179/timetable.elf`、`timetable.ko`、`timetable-installer.bin`。
+输出：`dist/q66-4.100.179/timetable-q66-4.100.179.elf`、`timetable-q66-4.100.179.ko`、`timetable-installer.bin`。
 已有模块驻留时，先重启设备，再安装本目标的新版安装包。

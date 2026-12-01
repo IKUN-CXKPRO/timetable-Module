@@ -3,7 +3,7 @@
  *
  * 复用自 Research/Minecraft/ELF/loader/bootstrap.c：
  * 在无 insmod 的固件上，从 Lua 持有的 Umem 字符串通过 NSH exec 进入，
- * 读取 /data/timetable/timetable.elf，重定位 ET_REL ARM 段，刷新 I/D 缓存并调用 .init_array。
+ * 读取 /data/timetable/timetable-<model>-<firmware>.elf，重定位 ET_REL ARM 段，刷新 I/D 缓存并调用 .init_array。
  */
 #include <stdint.h>
 
