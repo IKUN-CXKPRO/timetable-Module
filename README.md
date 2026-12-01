@@ -9,6 +9,10 @@
 | Xiaomi Smart Band 9 Pro（N67） | 3.1.190 | `n67-3.1.190` |
 | Xiaomi Smart Band 10（O66） | 3.1.33 | `o66-3.1.33` |
 
+1.0.1 新增课程提醒时间多选、闹钟与倒计时设置入口，插件为 0.1.5。
+完整选项能同步及写入日程 DB；原生多次提醒和闹钟/倒计时触发尚未接通。
+格式及限制见 [提醒设置说明](documentation/sync/reminder-settings.md)。
+
 ## 快速开始
 
 ```bash
