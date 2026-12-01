@@ -1,4 +1,4 @@
-# 10pro-3.101.043 — Xiaomi Smart Band 10 Pro / 3.101.043（p67tc）
+# p67-3.101.043 — Xiaomi Smart Band 10 Pro / 3.101.043（p67tc）
 #
 # 本文件是项目的固件目标登记入口：build.py 只扫描 firmwares/*/profile.toml 来发现目标。
 # 地址表在 platform/abi/firmware.h（唯一一份），本文件只放目标身份与构建参数。
@@ -6,8 +6,8 @@
 schema = 1
 
 # 项目内使用的稳定目标 ID，同时决定 dist/<target-id>/ 输出目录。
-target_id = "10pro-3.101.043"
-device = "10pro"
+target_id = "p67-3.101.043"
+device = "p67"
 
 # 固件包标识（安装器资源目录与 dist 内文件名都取它）
 firmware_key = "xiaomi-band-10-pro-3.101.043"

@@ -1,5 +1,5 @@
 {
-  "target": "10pro-3.101.043",
+  "target": "p67-3.101.043",
   "firmware_sha256": "519307675665e4866d722a8119a98589c397b614ac3294cb87bfc86de45756ec",
   "source": "Canopus manager/target/canopus_manager_target.c at 1c95d3c06b6bee38077a7de908e65da7334a1c9a; q66 .188 bindings recovered from exact AP, not .179 offsets",
   "status": "STATIC_AND_ARM_PROBE_PASSED_PHYSICAL_NOT_PROBED",

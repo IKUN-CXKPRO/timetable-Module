@@ -2,7 +2,7 @@
 """产物自检：只做当前阶段真正有用的检查。
 
     python3 verification/check_artifacts.py                 # 检查全部已构建目标
-    python3 verification/check_artifacts.py 10pro-3.101.043
+    python3 verification/check_artifacts.py p67-3.101.043
 
 检查项：
   1. 模块 ELF 是 ELF32 little-endian ARM 可重定位对象（ET_REL / EM_ARM）

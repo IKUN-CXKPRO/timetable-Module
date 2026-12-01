@@ -1,11 +1,11 @@
 /*
- * layout.h — 10pro 原生 UI 布局常量
+ * layout.h — p67 原生 UI 布局常量
  *
  * 与同目录 profile.toml 一一对应；设备端 C 代码只引用这里的名字，
  * 不得在页面里散落裸数字。换机型时替换该目录即可。
  */
-#ifndef TIMETABLE_PRESENTATION_10PRO_LAYOUT_H
-#define TIMETABLE_PRESENTATION_10PRO_LAYOUT_H
+#ifndef TIMETABLE_PRESENTATION_P67_LAYOUT_H
+#define TIMETABLE_PRESENTATION_P67_LAYOUT_H
 
 /* LVGL 对齐枚举（与固件 lvx 页面 API 一致）。 */
 #define TT_ALIGN_TOP_MID 2u
@@ -25,4 +25,4 @@
 /* P67 and N67 share the O66/Q66 date and time selection interaction. */
 #define TT_USE_LIST_DATETIME_PICKER 1
 
-#endif /* TIMETABLE_PRESENTATION_10PRO_LAYOUT_H */
+#endif /* TIMETABLE_PRESENTATION_P67_LAYOUT_H */

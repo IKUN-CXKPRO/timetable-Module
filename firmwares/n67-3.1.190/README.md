@@ -5,7 +5,7 @@
 构建：`CONBINE_LTALM054_T1190_09161923_release_6006`，ROM 基址 `0x0c080000`。
 用户提供镜像位于 `固件修改/9p/out190_miwear.watch.n67cn_v3.1.190_full_77174e6a/extracted/data/ota/app/vela_ap.bin`。
 
-设备配置独立放在 `devices/n67`。屏幕为 336×480，通过 `presentation_device="10pro"`
+设备配置独立放在 `devices/n67`。屏幕为 336×480，通过 `presentation_device="p67"`
 直接复用 10 Pro 的布局和同一套业务页面。没有复制另一份课程表项目。
 
 ## 接口与来源

@@ -13,7 +13,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('image',type=Path)
-    parser.add_argument('--target',default='10pro-3.101.043',choices=['10pro-3.101.043','q66-4.100.188','q66-4.100.179','n67-3.1.190','o66-3.1.33'])
+    parser.add_argument('--target',default='p67-3.101.043',choices=['p67-3.101.043','q66-4.100.188','q66-4.100.179','n67-3.1.190','o66-3.1.33'])
     args=parser.parse_args();image=args.image.read_bytes();q66=args.target.startswith('q66-')
     old=args.target=='q66-4.100.179'
     n67=args.target=='n67-3.1.190'

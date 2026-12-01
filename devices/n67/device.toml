@@ -5,5 +5,5 @@ board = "n67cn"
 cpu = "cortex-m33"
 cpu_arch = "armv8-m.main"
 display_profile = "display.toml"
-ui_profile = "../../presentation/devices/10pro/profile.toml"
+ui_profile = "../../presentation/devices/p67/profile.toml"
 input = ["touch"]

@@ -41,8 +41,8 @@ def main():
     for key,value in macros('canopus_band9_loader_config.h').items():
         if key.startswith('CANOPUS_FW_'):
             assert value&1 and BASE<value<BASE+len(image),key
-    assert (ROOT/'devices/n67/display.toml').read_bytes()==(ROOT/'devices/10pro/display.toml').read_bytes()
-    assert profile['presentation_device']=='10pro'
+    assert (ROOT/'devices/n67/display.toml').read_bytes()==(ROOT/'devices/p67/display.toml').read_bytes()
+    assert profile['presentation_device']=='p67'
     print(f'PASS N67 exact SHA256, {entries} function fingerprints, {witnesses} native witnesses, MTU/stat/app/page ABI, version address and 10 Pro geometry')
 
 if __name__=='__main__':main()

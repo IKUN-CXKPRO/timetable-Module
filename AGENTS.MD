@@ -38,7 +38,7 @@
 
 - 设备：Xiaomi Smart Band 10 Pro。
 - 固件版本：3.101.043。
-- Target ID：10pro-3.101.043。
+- Target ID：p67-3.101.043。
 - 系统：Xiaomi Vela / NuttX。
 - 应用名称：课程表。
 - 主要开发语言：Rust，必要时使用 C、ASM 和 Lua。
@@ -311,7 +311,7 @@ AI 必须根据 REFERENCES.MD 中登记的 Module 项目，选择各项目中最
 
 当前 UI 风格及原生 UI 实现优先使用 Chaos。
 
-当前 10pro-3.101.043 的固件适配优先使用参考项目中已经完成的对应版本资料。
+当前 p67-3.101.043 的固件适配优先使用参考项目中已经完成的对应版本资料。
 
 ### 4.3 其他 Module 项目
 
@@ -415,12 +415,12 @@ project/
 │   └── backends/
 │
 ├── devices/
-│   └── 10pro/
+│   └── p67/
 │       ├── device.toml
 │       └── display.toml
 │
 ├── firmwares/
-│   └── 10pro-3.101.043/
+│   └── p67-3.101.043/
 │       ├── profile.toml
 │       ├── capabilities.toml
 │       ├── symbols/
@@ -434,7 +434,7 @@ project/
 │   ├── themes/
 │   ├── layouts/
 │   ├── devices/
-│   │   └── 10pro/
+│   │   └── p67/
 │   └── backends/
 │
 ├── loader/
@@ -495,7 +495,7 @@ AI 可以根据现有参考项目的实际组织方式进行合理调整。
 
 ```text
 devices/
-├── 10pro/
+├── p67/
 ├── 10/
 ├── 9pro/
 ├── 9/
@@ -526,8 +526,8 @@ devices/
 
 ```text
 firmwares/
-├── 10pro-3.101.043/
-├── 10pro-其他版本/
+├── p67-3.101.043/
+├── p67-其他版本/
 ├── 10-对应版本/
 └── 其他机型固件/
 ```
@@ -610,7 +610,7 @@ firmwares/
 例如：
 
 ```text
-firmwares/10pro-3.101.043/
+firmwares/p67-3.101.043/
 ├── profile.toml
 ├── symbols/
 │   ├── system.json
@@ -727,7 +727,7 @@ presentation/
 ├── layouts/
 ├── backends/
 └── devices/
-    ├── 10pro/
+    ├── p67/
     │   ├── profile.toml
     │   └── layout.toml
     ├── 其他窄屏机型/
@@ -812,17 +812,17 @@ Loader 与应用名称应调整为「课程表」。
 推荐：
 
 ```bash
-python3 build.py --target 10pro-3.101.043
+python3 build.py --target p67-3.101.043
 ```
 
 未来应逐步支持：
 
 ```bash
 # 编译指定机型固件
-python3 build.py --target 10pro-3.101.043
+python3 build.py --target p67-3.101.043
 
 # 编译指定机型的全部固件
-python3 build.py --device 10pro
+python3 build.py --device p67
 
 # 编译全部已适配目标
 python3 build.py --all
@@ -831,7 +831,7 @@ python3 build.py --all
 python3 build.py --list-targets
 
 # 清理指定目标缓存
-python3 build.py --target 10pro-3.101.043 --clean
+python3 build.py --target p67-3.101.043 --clean
 ```
 
 具体参数可以按照已有参考项目的成熟命令规范调整。
@@ -888,7 +888,7 @@ dist/<机型固件>/
 当前目标：
 
 ```text
-dist/10pro-3.101.043/
+dist/p67-3.101.043/
 ├── timetable.elf
 └── timetable-installer.bin
 ```
@@ -896,7 +896,7 @@ dist/10pro-3.101.043/
 如果实际加载器使用 .ko 或其他文件形式，可以额外输出：
 
 ```text
-dist/10pro-3.101.043/
+dist/p67-3.101.043/
 ├── timetable.elf
 ├── timetable.ko
 ├── timetable-installer.bin
@@ -918,8 +918,8 @@ dist/10pro-3.101.043/
 
 ```text
 dist/
-├── 10pro-3.101.043/
-├── 10pro-其他固件/
+├── p67-3.101.043/
+├── p67-其他固件/
 └── 其他机型固件/
 ```
 
@@ -1132,7 +1132,7 @@ feat(loader): import canopus watchface loader
 
 feat(ui): import chaos native UI components
 
-feat(symbol): import 10pro-3.101.043 symbols
+feat(symbol): import p67-3.101.043 symbols
 
 feat(profile): add initial firmware target
 
@@ -1328,7 +1328,7 @@ Git Commit
 
 - 阅读 REFERENCES.MD。
 - 查看其中登记的全部相关 Module。
-- 找到适合 10pro-3.101.043 的成熟实现。
+- 找到适合 p67-3.101.043 的成熟实现。
 - 确定各组件的技术来源。
 
 ### P1：构建与加载
@@ -1358,7 +1358,7 @@ Git Commit
 - 完成统一编译入口。
 - 生成 ELF。
 - 生成表盘加载器安装包。
-- 输出至 dist/10pro-3.101.043/。
+- 输出至 dist/p67-3.101.043/。
 
 ### P5：多目标架构
 

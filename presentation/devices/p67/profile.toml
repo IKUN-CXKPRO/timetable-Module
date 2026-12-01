@@ -1,10 +1,10 @@
-# 10pro 原生 UI 布局
+# p67 原生 UI 布局
 #
 # 数值来自目标固件原生页面实测布局（MiSans 24/28，336x480 圆角屏）。
 # 业务页面只引用这里的语义名字，不硬编码坐标。
 
 schema = 1
-device = "10pro"
+device = "p67"
 
 [page]
 title_height = 56

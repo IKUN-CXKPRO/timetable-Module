@@ -2,11 +2,11 @@
 """环间课程表统一构建入口。
 
     python3 build.py --list-targets
-    python3 build.py --target 10pro-3.101.043
-    python3 build.py --device 10pro
+    python3 build.py --target p67-3.101.043
+    python3 build.py --device p67
     python3 build.py --device q66 --universal
     python3 build.py --all
-    python3 build.py --target 10pro-3.101.043 --clean
+    python3 build.py --target p67-3.101.043 --clean
 
 一次构建完成：选目标 -> 编译模块 -> ELF 检查 -> 生成预览块 -> 打包表盘容器
 -> 输出 dist/<target-id>/。
@@ -893,8 +893,8 @@ def package_universal(targets: list[Target]) -> Path:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="环间课程表统一构建入口")
     choice = parser.add_mutually_exclusive_group()
-    choice.add_argument("--target", help="精确固件目标 ID，如 10pro-3.101.043")
-    choice.add_argument("--device", help="机型，如 10pro")
+    choice.add_argument("--target", help="精确固件目标 ID，如 p67-3.101.043")
+    choice.add_argument("--device", help="机型，如 p67")
     choice.add_argument("--all", action="store_true", help="构建全部已适配目标")
     parser.add_argument("--universal", action="store_true", help="配合 --device，将该设备全部已适配固件打包成一个安装器")
     parser.add_argument("--list-targets", action="store_true", help="列出已登记目标")

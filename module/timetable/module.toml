@@ -74,7 +74,7 @@ include_dirs = [
   "include",                          # timetable.h
   "features/timetable/src/ui",        # ui.h
   "features/timetable/src/ui/keyboard",  # pinyin_data.h
-  "presentation/devices/10pro",       # layout.h
+  "presentation/devices/p67",       # layout.h
   "platform/abi",                     # firmware.h
   "services/storage",                 # schedule_store.h / calendar_store.h
   "third_party/unqlite",              # unqlite.h

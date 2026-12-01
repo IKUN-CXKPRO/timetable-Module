@@ -1,7 +1,7 @@
 schema = 1
 target_id = "n67-3.1.190"
 device = "n67"
-presentation_device = "10pro"
+presentation_device = "p67"
 firmware_key = "xiaomi-band-9-pro-3.1.190"
 firmware_version = "3.1.190"
 firmware_build = "CONBINE_LTALM054_T1190_09161923_release_6006"

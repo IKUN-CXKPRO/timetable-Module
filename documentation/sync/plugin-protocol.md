@@ -133,9 +133,9 @@ status：0成功，1参数错误，2不存在，3权限/未握手，4已存在�
 ## 构建与验证
 
 ```sh
-python3 build.py --target 10pro-3.101.043
+python3 build.py --target p67-3.101.043
 python3 verification/test_phone_sync.py
-python3 verification/check_artifacts.py 10pro-3.101.043
+python3 verification/check_artifacts.py p67-3.101.043
 # ARM 探针额外需要 unicorn、pyelftools，以及 clang / ld.lld：
 python3 verification/probe_phone_sync.py /absolute/path/to/3.101.043/vela_ap.bin
 ```

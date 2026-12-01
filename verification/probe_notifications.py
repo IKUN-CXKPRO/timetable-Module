@@ -16,7 +16,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--target',required=True,choices=['q66-4.100.188','q66-4.100.179','10pro-3.101.043','n67-3.1.190','o66-3.1.33'])
+    ap.add_argument('--target',required=True,choices=['q66-4.100.188','q66-4.100.179','p67-3.101.043','n67-3.1.190','o66-3.1.33'])
     ap.add_argument('image',type=Path);args=ap.parse_args()
     fw=ROOT/'firmwares'/args.target;q66=args.target.startswith('q66')
     old=args.target=='q66-4.100.179'
