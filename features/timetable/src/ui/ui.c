@@ -528,4 +528,5 @@ void tt_ui_stop_timers(void)
     tt_home_stop_timer();tt_settings_stop_timer();tt_form_stop_timer();tt_kbd_stop_timer();
     tt_sync_ui_stop_timer();
     tt_datetime_stop_timers();
+    tt_options_stop_timer();
 }

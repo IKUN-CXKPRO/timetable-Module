@@ -7,8 +7,8 @@ schema = 1
 
 module_id = "timetable"          # 设备节点与模块名都取它
 display_name = "环间课程表"
-version = "1.0.0"
-version_code = 1
+version = "1.0.1"
+version_code = 2
 language = "c"
 
 # 表盘容器身份（安装器以表盘形式分发）。
@@ -43,6 +43,7 @@ extra_sources = [
   "features/timetable/src/ui/test/form_page.c",
   "features/timetable/src/ui/test/sub_pages.c",
   "features/timetable/src/ui/settings/settings_page.c",
+  "features/timetable/src/ui/settings/course_options.c",
   "features/timetable/src/ui/keyboard/keyboard_page.c",
   "features/timetable/src/ui/keyboard/pinyin_data.c",   # 由 gen_pinyin_data.py 生成
   "services/storage/schedule_store.c",

@@ -9,7 +9,7 @@
 #include "timetable.h"
 
 #ifndef TT_MODULE_VERSION
-#define TT_MODULE_VERSION "1.0.0"
+#define TT_MODULE_VERSION "1.0.1"
 #endif
 
 #ifndef TT_DEVICE_MODEL

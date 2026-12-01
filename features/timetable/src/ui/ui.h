@@ -23,7 +23,8 @@
 #define TT_PAGE_COURSE_DETAIL 9u
 #define TT_PAGE_ABOUT 10u
 #define TT_PAGE_SYNC 11u
-#define TT_PAGE_COUNT 12u
+#define TT_PAGE_COURSE_OPTIONS 12u
+#define TT_PAGE_COUNT 13u
 
 /* LVGL v8/v9 对齐枚举（已按固件取值换算） */
 #define TT_ALIGN_TOP_LEFT 1u
@@ -166,6 +167,14 @@ int32_t tt_sync_on_destroy(uint32_t page);
 int32_t tt_sync_on_ui_destroy(uint32_t page);
 int32_t tt_sync_on_signal(uint32_t page, uint32_t event, uint32_t payload);
 void tt_sync_ui_stop_timer(void);
+void tt_course_options_open(unsigned kind);
+void tt_options_stop_timer(void);
+int32_t tt_options_on_signal(uint32_t,uint32_t,uint32_t);
+int32_t tt_options_on_create(uint32_t,uint32_t,uint32_t);
+int32_t tt_options_on_resume(uint32_t);
+int32_t tt_options_on_pause(uint32_t);
+int32_t tt_options_on_destroy(uint32_t);
+int32_t tt_options_on_ui_destroy(uint32_t);
 void tt_ui_stop_timers(void);
 void tt_datetime_stop_timers(void);
 

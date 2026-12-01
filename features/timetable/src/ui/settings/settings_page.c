@@ -44,6 +44,8 @@ static void on_settings_row(uint32_t index)
 {
     if (index == 0u) {
         s_sync_pending = 1u;
+    } else if(index>=4u && index<=6u) {
+        tt_course_options_open(index-4u);tt_ui_goto(TT_PAGE_COURSE_OPTIONS);
     }
 }
 
@@ -106,6 +108,19 @@ static void build_settings_content(void *content)
     if (row != 0 && prev != 0) {
         align_to(row, prev, TT_ALIGN_OUT_BOTTOM_MID, 0, TT_ROW_GAP);
     }
+    if(row)prev=row;
+    char reminders[48];int n=0;
+    if(tbl.settings.reminder_on){n=append_str(reminders,n,"已选 ",sizeof(reminders));n=append_num(reminders,n,tbl.settings.count);n=append_str(reminders,n," 个时间",sizeof(reminders));}
+    else n=append_str(reminders,n,"关闭",sizeof(reminders));
+    reminders[n]=0;
+    const char *titles[]={"提醒时间","闹钟提醒","倒计时提醒"};
+    const char *values[]={reminders,tt_ui_switch_text(tbl.settings.alarm_on),tt_ui_switch_text(tbl.settings.countdown_on)};
+    for(unsigned i=0;i<3;i++){
+        row=tt_ui_row(content,titles[i],values[i],4+i);
+        if(row && prev)align_to(row,prev,TT_ALIGN_OUT_BOTTOM_MID,0,TT_ROW_GAP);
+        if(row)prev=row;
+    }
+
 }
 
 static void settings_timer_cb(void *timer)

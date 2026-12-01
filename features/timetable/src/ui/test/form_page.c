@@ -56,6 +56,11 @@ static void build_cal_item(const tt_schedule *d, cal_item *it)
     it->field7 = d->remind_enabled ? (uint32_t)d->remind_min : 0u;
     it->field8 = 0;
     it->has_field8 = 0;
+    for(unsigned j=0;j<sizeof(it->options);j++)((uint8_t *)&it->options)[j]=0;
+    it->has_options=1;
+    it->options.reminder_on=d->remind_enabled;
+    it->options.count=1;it->options.times[0]=d->remind_min;
+    it->options.alarm_on=d->alarm;it->options.countdown_on=d->countdown;
 
     for (i = 0; i + 1u < CAL_TITLE_MAX && d->name[i] != '\0'; i++) it->title[i] = d->name[i];
     it->title[i] = '\0';

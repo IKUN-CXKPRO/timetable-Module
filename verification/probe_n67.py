@@ -8,7 +8,7 @@ from pathlib import Path
 from elftools.elf.elffile import ELFFile
 from collections import deque
 from unicorn import UC_HOOK_CODE
-import argparse, hashlib, struct, tomllib
+import argparse, hashlib, struct, tomllib, json
 from unicorn.arm_const import *
 from phone_sync.machine import Machine, RETURN
 ROOT=Path(__file__).resolve().parents[1]
@@ -107,12 +107,12 @@ def main():
     assert call(write,0,request,1)==1
     assert call(read,0,output,16)==16
     status=struct.unpack('<4I',m.u.mem_read(output,16));assert status==(0x31305454,0,0xc9,15),status
-    assert len(initialized)==12 and len(set(initialized))==12
+    assert len(initialized)==13 and len(set(initialized))==13
     for page in initialized:
         assert word(page+0x30)&1 and word(page+0x48)&1 and word(page+0x4c)&1
-    assert call(write,0,request,1)==1 and len(initialized)==12
+    assert call(write,0,request,1)==1 and len(initialized)==13
     assert notifications.count(0x10000)==2
-    print('PASS native app registration, 60-byte app, 112-byte pages, 12 callbacks, metadata callback +28, repeated registration and launcher refresh')
+    print('PASS native app registration, 60-byte app, 112-byte pages, 13 callbacks, metadata callback +28, repeated registration and launcher refresh')
     assert word(initialized[0]+0x48)==function('tt_home_on_create')
     event=0x2007a000;m.put(event,0,0,0xffffff87,0x12345678)
     assert call(function('tt_n67_event_code'),event)==7
@@ -190,6 +190,34 @@ def main():
     assert deleted==[t for t,cb in timers]
     assert backs==[0,0]
     print('PASS shared P67/N67 list date/time pages: native row dispatch, increments/wrap, leap-day clamp, home date confirmation/cancel, redraw and timer cleanup')
+    # Settings entries open an independent page; mutations are persisted from
+    # the UI timer, never by deleting the current event target in its callback.
+    files['/data/timetable/courses.json']=json.dumps({'name':'Settings test','startDate':'2026-11-30','totalWeeks':18,'courses':[],'settings':{'reminderOn':True,'reminderTimes':[0,10]}}).encode()
+    saves=[];navigations=[]
+    def save_options(u):
+        raw=bytes(m.u.mem_read(reg(u,0),24));saves.append(raw)
+        values=struct.unpack('<10H4B',raw);count,on,alarm,countdown=values[10:]
+        current=json.loads(files['/data/timetable/courses.json']);current['settings']={'reminderTimes':list(values[:count]),'reminderOn':bool(on),'alarmOn':bool(alarm),'countdownOn':bool(countdown)}
+        files['/data/timetable/courses.json']=json.dumps(current).encode();return 0
+    m.hooks[function('tt_course_settings_save')&~1]=save_options
+    m.hooks[0xc49e274]=lambda u:navigations.append(reg(u,0)&0xffff)or 0
+    text.clear();call(function('tt_settings_on_create'),initialized[8],parent,0)
+    assert all(label in text for label in ['提醒时间','闹钟提醒','倒计时提醒'])
+    click(4);assert navigations[-1]==12
+    call(function('tt_options_on_create'),initialized[12],parent,0)
+    assert '已选 · 点击取消' in text and '未选 · 点击选择' in text
+    click(2);assert not saves
+    call(timers[-1][1],0)
+    assert struct.unpack('<10H4B',saves[-1])[10:]==(3,1,0,0)
+    assert struct.unpack('<3H',saves[-1][:6])==(0,5,10)
+    click(999);call(function('tt_options_on_ui_destroy'),0)
+    for kind,flag in [(1,22),(2,23)]:
+        call(function('tt_course_options_open'),kind)
+        call(function('tt_options_on_create'),initialized[12],parent,0)
+        click(0);call(timers[-1][1],0);assert saves[-1][flag]==1
+        call(function('tt_options_on_ui_destroy'),0)
+    print('PASS settings summary, reminder multi-select, alarm/countdown entries and toggles, deferred persistence and return')
+
 
 
 
