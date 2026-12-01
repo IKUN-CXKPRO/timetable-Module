@@ -42,8 +42,14 @@ if identity then
     end
 end
 local version = not identity_invalid and properties["ro.build.version"]
-if not identity then version = fallback_version() end
-local target = version and CONFIG.targets[version]
+if not version and not identity_invalid then version = fallback_version() end
+local targets = {}
+for _, candidate in pairs(CONFIG.targets) do
+    local _, firmware = module_catalog.parse(candidate.module)
+    if not firmware or targets[firmware] then error("模块名称或固件版本重复", 0) end
+    targets[firmware] = candidate
+end
+local target = version and targets[version]
 local startup_error
 if version and not target then
     startup_error = "不支持的固件：" .. tostring(version)
@@ -53,7 +59,7 @@ if not ready and not startup_error then
     startup_error = "此固件没有 os.execute，无法加载模块"
 end
 
-local options = installer_ui.install_options(CONFIG.device_name, version, ready, startup_error)
+local options = installer_ui.install_options(CONFIG.device_name, version, ready, startup_error, CONFIG.supported_versions)
 local view = installer_ui.new(lvgl, options)
 local busy = false
 
@@ -97,7 +103,7 @@ local function install(runner)
         error("安装包缺少有效图标", 0)
     end
 
-    local module_path = stage_file(CONFIG.token .. ".ko", module, runner.checkpoint)
+    local module_path = stage_file(target.module, module, runner.checkpoint)
     stage_file(CONFIG.icon_name, icon, runner.checkpoint)
 
     runner.checkpoint("停止旧同步连接")

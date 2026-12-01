@@ -50,7 +50,44 @@ def elf_header(data: bytes) -> tuple[int, int]:
     return struct.unpack_from("<HH", data, 16)
 
 
+def check_universal(out: Path, metadata: dict) -> None:
+    raw = (out / metadata["container"]["file"]).read_bytes()
+    info = container_module.inspect(out / metadata["container"]["file"])
+    prefix = metadata["resource_prefix"]
+    packed = {item["name"]: item for item in info["files"]}
+    entry = next((item for item in info["files"] if item["index"] == info["entry_index"]), None)
+    check(entry is not None and entry["name"] == prefix + "main.lua", "单安装包入口为 main.lua")
+    check(info["version"] == container_module.version_word(metadata["module_version"]), "单安装包版本与模块一致")
+    check(all(name.startswith(prefix) for name in packed), "单安装包资源使用统一机型目录")
+    versions = set()
+    for target in metadata["targets"]:
+        version, name = target["firmware_version"], target["module_file"]
+        check(version not in versions, f"固件 {version} 路由唯一"); versions.add(version)
+        check(name == f"timetable-{metadata['module_model']}-{version}.elf", f"{version} 模块命名正确")
+        item = packed[prefix + name]
+        payload = container_module.read_block(raw, item["offset"])["data"]
+        check(payload == (out/name).read_bytes() and hashlib.sha256(payload).hexdigest() == target["module_sha256"], f"{version} 内嵌 ELF 与交付一致")
+        check(elf_header(payload) == (1,40), f"{version} ELF 架构正确")
+        if metadata["loader_family"] == "band11-bootstrap":
+            bootstrap = f"bootstrap-{metadata['module_model']}-{version}.bin"
+            binary = container_module.read_block(raw, packed[prefix+bootstrap]["offset"])["data"]
+            check((b"/data/timetable/"+name.encode()+b"\0") in binary, f"{version} bootstrap 读取对应 ELF")
+            check(binary == (ROOT/'build'/target['target_id']/'bootstrap/bootstrap.bin').read_bytes(), f"{version} bootstrap 与本次构建一致")
+    for name, record in metadata["artifacts"].items():
+        check(hashlib.sha256((out/name).read_bytes()).hexdigest() == record["sha256"], f"{name} 哈希一致")
+    check(metadata["device_status"] == "NOT_PROBED", "单安装包如实标记未真机验证")
+
+
 def check_target(target_id: str) -> None:
+    out = DIST / target_id
+    info_path = out / "build-info.json"
+    if info_path.is_file():
+        metadata = json.loads(info_path.read_text(encoding="utf-8"))
+        if metadata.get("kind") == "device-universal":
+            print(f"\n== {target_id} 单安装包 ==")
+            check_universal(out, metadata)
+            return
+
     print(f"\n== {target_id} ==")
     profile = tomllib.loads((ROOT / "firmwares" / target_id / "profile.toml").read_text(encoding="utf-8"))
     module_manifest = tomllib.loads(
@@ -63,11 +100,14 @@ def check_target(target_id: str) -> None:
         check(False, f"{target_id} dist 目录存在")
         return
 
-    module_elf = (out / f"{stem}.elf").read_bytes()
+    metadata = json.loads((out / "build-info.json").read_text(encoding="utf-8"))
+    filename = metadata["module_file"]
+    check(filename == f"{stem}-{metadata['module_model']}-{profile['firmware_version']}.elf", "模块文件名包含机型与固件")
+    module_elf = (out / filename).read_bytes()
     kind, machine = elf_header(module_elf)
     check((kind, machine) == (1, 40), "模块 ELF 为 ELF32 ET_REL / EM_ARM",
           f"type={kind} machine={machine}")
-    check((out / f"{stem}.ko").read_bytes() == module_elf, ".ko 与 .elf 内容一致")
+    check((out / Path(filename).with_suffix(".ko")).read_bytes() == module_elf, ".ko 与 .elf 内容一致")
     check(b".init_array\0" in module_elf, "模块含 .init_array（modlib 构造器入口）")
     check(not any(name in module_elf for name in FORBIDDEN_SECTIONS),
           "无加载器不支持的节（.got/.tdata/.eh_frame）")
@@ -92,14 +132,20 @@ def check_target(target_id: str) -> None:
     entry = next((item for item in info["files"] if item["index"] == info["entry_index"]), None)
     check(entry is not None and entry["type"] == container_module.TYPE_LUA
           and entry["name"] == prefix + "main.lua", "表盘启动入口指向 main.lua")
-    expected = {prefix + "main.lua", prefix + f"{stem}-{firmware_key}.bin",
+    expected = {prefix + "main.lua", prefix + filename,
                 prefix + f"{stem}_icon.bin"}
     check(expected <= set(packed), "容器资源齐全", str(sorted(expected - set(packed))))
     check(all(name.startswith(prefix) for name in packed), "全部资源位于 _lua/<fw>/ 目录")
 
     payload = {name: container_module.read_block(raw, packed[name]["offset"])["data"]
                for name in expected if name in packed}
-    check(payload[prefix + f"{stem}-{firmware_key}.bin"] == module_elf, "容器内嵌 ELF 与 dist 一致")
+    check(payload[prefix + filename] == module_elf, "容器内嵌 ELF 与 dist 一致")
+    loader_family = profile.get("loader", {}).get("loader_family", "insmod")
+    if loader_family in ("band11-bootstrap", "o66-staged", "n67-staged"):
+        stage = "stage2.bin" if loader_family == "n67-staged" else "bootstrap.bin"
+        binary = container_module.read_block(raw, packed[prefix+stage]["offset"])["data"]
+        check(b"/data/timetable/" + filename.encode() + b"\0" in binary,
+              "原生加载器读取对应机型与固件的 ELF")
     icon = payload[prefix + f"{stem}_icon.bin"]
     if profile.get("lvgl_version", 9) == 8:
         header = struct.unpack_from("<I", icon)[0]
@@ -135,7 +181,7 @@ def main(argv: list[str]) -> int:
     if argv:
         targets = argv
     else:
-        targets = sorted(p.name for p in DIST.iterdir() if p.is_dir()) if DIST.is_dir() else []
+        targets = sorted(p.name for p in DIST.iterdir() if p.is_dir() and (p/"build-info.json").is_file()) if DIST.is_dir() else []
     if not targets:
         print("dist/ 下没有可检查的产物，先运行 python3 build.py --all")
         return 1

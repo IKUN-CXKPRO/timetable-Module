@@ -4,6 +4,7 @@
 
 schema = 1
 device_id = "10pro"
+module_model = "p67"
 device_model = "Xiaomi Smart Band 10 Pro"
 board = "p67"
 board_revision = "unknown"

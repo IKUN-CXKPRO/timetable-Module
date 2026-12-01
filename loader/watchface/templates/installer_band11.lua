@@ -43,12 +43,20 @@ local recovery = (function()
 
     function M.select_profile(profiles)
         local properties = read_identity("/etc/build.prop")
-        local profile = properties and profiles[properties["ro.build.version"]]
-        if not profile then return nil, "不支持或无法读取固件版本" end
-        if properties["ro.build.id"] ~= profile.firmware_build then
-            return nil, "固件 Build 不匹配"
+        local by_version = {}
+        for _, candidate in pairs(profiles) do
+            local _, version = module_catalog.parse(candidate.module_file)
+            if not version or version ~= candidate.firmware_version or by_version[version] then
+                return nil, "模块名称与固件配置不匹配"
+            end
+            by_version[version] = candidate
         end
-        return profile
+        local profile = properties and by_version[properties["ro.build.version"]]
+        if not profile then return nil, "不支持或无法读取固件版本", properties and properties["ro.build.version"] end
+        if properties["ro.build.id"] ~= profile.firmware_build then
+            return nil, "固件 Build 不匹配", properties["ro.build.version"]
+        end
+        return profile, nil, properties["ro.build.version"]
     end
 
     function M.recover(profile)
@@ -183,7 +191,7 @@ local native_loader = (function()
 
         local function work()
             checkpoint("校验模块与加载器")
-            local blob = read(resources .. "bootstrap.bin")
+            local blob = read(resources .. (profile.bootstrap_file or "bootstrap.bin"))
             local elf = read(resources .. profile.module_file)
             local icon = read(resources .. CONFIG.icon_name)
             check(blob and #blob == profile.bootstrap_size and M.crc32(blob) == profile.bootstrap_crc, "加载器校验失败")
@@ -193,8 +201,8 @@ local native_loader = (function()
 
             checkpoint("写入模块与图标")
             execute("mkdir " .. CONFIG.data_dir)
-            write(CONFIG.data_dir .. "/timetable.elf", elf)
-            check(read(CONFIG.data_dir .. "/timetable.elf") == elf, "模块回读校验失败")
+            write(CONFIG.data_dir .. "/" .. profile.module_file, elf)
+            check(read(CONFIG.data_dir .. "/" .. profile.module_file) == elf, "模块回读校验失败")
             write(CONFIG.data_dir .. "/" .. CONFIG.icon_name, icon)
             check(read(CONFIG.data_dir .. "/" .. CONFIG.icon_name) == icon, "图标回读校验失败")
 
@@ -230,7 +238,8 @@ local native_loader = (function()
 end)()
 
 local PROFILE = CONFIG.profile
-local selected, profile_err = recovery.select_profile({[PROFILE.firmware_version] = PROFILE})
+local selected, profile_err, actual_version = recovery.select_profile(CONFIG.profiles or {[PROFILE.firmware_version] = PROFILE})
+PROFILE = selected or PROFILE
 local recovery_ok, recovery_res, recovery_msg = false, profile_err, nil
 if selected then
     recovery_ok, recovery_res, recovery_msg = pcall(recovery.recover, PROFILE)
@@ -256,7 +265,7 @@ if control_open then
 end
 local ready = (execute ~= nil) and (control_open ~= nil) and (not already_loaded)
 local status_msg = already_loaded and "环间课程表已加载，无需重复安装" or (recovery_msg or recovery_res)
-local options = installer_ui.install_options(CONFIG.device_name, PROFILE.firmware_version, ready, status_msg)
+local options = installer_ui.install_options(CONFIG.device_name, actual_version, ready, status_msg, CONFIG.supported_versions)
 if already_loaded then
     options.status = "环间课程表已加载\n请前往应用列表打开\n无需重复安装"
 end

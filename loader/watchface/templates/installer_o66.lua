@@ -122,7 +122,7 @@ local native_loader = (function()
 
             execute("mkdir " .. CONFIG.data_dir)
             write(CONFIG.data_dir .. "/bootstrap.bin", stage2)
-            write(CONFIG.data_dir .. "/" .. CONFIG.token .. ".elf", module)
+            write(CONFIG.data_dir .. "/" .. profile.module_file, module)
             write(CONFIG.data_dir .. "/" .. CONFIG.icon_name, icon)
             module = nil; stage2 = nil; icon = nil
             if type(collectgarbage) == "function" then collectgarbage("collect") end
@@ -210,7 +210,7 @@ end
 
 local ready = (execute ~= nil) and (not already_loaded)
 local status_msg = already_loaded and "环间课程表已加载，无需重复安装" or (recovery_msg or recovery_res)
-local options = installer_ui.install_options(CONFIG.device_name, PROFILE.firmware_version, ready, status_msg)
+local options = installer_ui.install_options(CONFIG.device_name, PROFILE.firmware_version, ready, status_msg, CONFIG.supported_versions)
 if already_loaded then
     options.status = "环间课程表已加载\n请前往应用列表打开\n无需重复安装"
 end

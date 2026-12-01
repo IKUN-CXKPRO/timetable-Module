@@ -19,8 +19,8 @@ def main():
     assert hashlib.sha256(image).hexdigest()==profile['firmware_sha256']
     m=Machine(image,False,flash=0xc080000,cpu=UC_CPU_ARM_CORTEX_M33)
     m.u.mem_map(0x3c000000,0x800000);m.u.mem_map(0xe000e000,4096)
-    stages=ROOT/'build/n67-3.1.190/stages';module=(ROOT/'dist/n67-3.1.190/timetable.elf').read_bytes()
-    files={'/data/timetable/stage2.bin':(stages/'stage2.bin').read_bytes(),'/data/timetable/timetable.elf':module}
+    stages=ROOT/'build/n67-3.1.190/stages';module=(ROOT/'dist/n67-3.1.190/timetable-n67-3.1.190.elf').read_bytes()
+    files={'/data/timetable/stage2.bin':(stages/'stage2.bin').read_bytes(),'/data/timetable/timetable-n67-3.1.190.elf':module}
     opened={};allocations={};cursor={'kernel':0x20100000,'user':0x3c200000}
     inode=0x20072000;reserved=[];cache=[];notifications=[]
     def word(p):return struct.unpack('<I',m.u.mem_read(p,4))[0]
@@ -80,7 +80,7 @@ def main():
     assert len(allocations)==1,'stage input/scratch leaked'
     assert cache==[1,0,1,0]
     resident=next(iter(allocations))
-    with (ROOT/'dist/n67-3.1.190/timetable.elf').open('rb') as f:
+    with (ROOT/'dist/n67-3.1.190/timetable-n67-3.1.190.elf').open('rb') as f:
         elf=ELFFile(f)
         symbols={s.name:s['st_value']for s in elf.get_section_by_name('.symtab').iter_symbols()if s.name and s['st_shndx']==1}
     def function(name):return resident+symbols[name]

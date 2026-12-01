@@ -15,7 +15,8 @@ def resources(root, target, module_elf, module_name, run, find_tool):
              '-ffreestanding','-fPIC','-fno-common','-fno-builtin','-fno-jump-tables',
              '-fno-stack-protector','-fno-unwind-tables','-fno-asynchronous-unwind-tables',
              '-fdata-sections','-ffunction-sections','-Os','-Wall','-Wextra','-Werror',
-             '-I'+str(source),'-I'+str(target.directory)]
+             '-I'+str(source),'-I'+str(target.directory),
+             '-DSUPERVISOR_PATH="/data/timetable/'+module_name+'"']
     objects=[]
     for name in ['stage2.c','canopus_arm_reloc.c','canopus_elf32_loader.c']:
         obj=output/(Path(name).stem+'.o');objects.append(obj)

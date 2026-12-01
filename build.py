@@ -4,6 +4,7 @@
     python3 build.py --list-targets
     python3 build.py --target 10pro-3.101.043
     python3 build.py --device 10pro
+    python3 build.py --device q66 --universal
     python3 build.py --all
     python3 build.py --target 10pro-3.101.043 --clean
 
@@ -19,6 +20,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -104,6 +106,19 @@ class Target:
     module: dict = field(default_factory=dict)
 
     @property
+    def model(self) -> str:
+        path = ROOT / "devices" / self.device / "device.toml"
+        meta = tomllib.loads(path.read_text(encoding="utf-8"))
+        return meta.get("module_model", self.device)
+
+    @property
+    def module_filename(self) -> str:
+        model, version = self.model, self.profile["firmware_version"]
+        if not re.fullmatch(r"[a-z0-9_]+", model) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", version):
+            raise SystemExit(f"无效模块机型/固件名称：{model} / {version}")
+        return f"{self.module['module_id']}-{model}-{version}.elf"
+
+    @property
     def out(self) -> Path:
         return BUILD / self.target_id
 
@@ -148,7 +163,7 @@ def select(targets: list[Target], args) -> list[Target]:
     if args.all:
         return targets
     if args.device:
-        picked = [t for t in targets if t.device == args.device]
+        picked = [t for t in targets if t.device == args.device or t.model == args.device]
         if not picked:
             raise SystemExit(f"device {args.device} 没有已适配固件")
         return picked
@@ -277,7 +292,9 @@ def build_module(target: Target) -> Path:
         else:
             trimmed.append(obj)
 
-    elf = target.out / f"{module['module_id']}.elf"
+    legacy = target.out / f"{module['module_id']}.elf"
+    if legacy.is_file(): legacy.unlink()
+    elf = target.out / target.module_filename
     ld_cmd = [ld, "-r"]
     if target.profile.get("loader", {}).get("loader_family") in ("band11-bootstrap", "n67-staged", "o66-staged"):
         ld_cmd += ["-T", str(ROOT / "loader" / "watchface" / "bootstrap" / "reloc_merge.ld")]
@@ -313,7 +330,7 @@ def build_band11_bootstrap(target: Target, module_elf: Path) -> bytes:
     defines = {
         "MODULE_SIZE": f"{len(elf_bytes)}u",
         "MODULE_CRC": f"0x{mod_crc:08x}u",
-        "TT_ELF_PATH": f'"/data/{stem}/{stem}.elf"',
+        "TT_ELF_PATH": f'"/data/{stem}/{target.module_filename}"',
         "TT_DEV_PATH": f'"/dev/{stem}"',
         "FW_EXPECTED_VERSION": f'"{target.profile["firmware_version"]}"',
         "FW_EXPECTED_BUILD": f'"{target.profile["firmware_build"]}"',
@@ -425,7 +442,22 @@ def build_o66_stage1(target: Target, stage2_bytes: bytes) -> bytes:
     return bin_path.read_bytes()
 
 
-def render_installer(target: Target, extra_profile: dict | None = None) -> bytes:
+def band11_profile(target: Target, extra: dict | None = None) -> dict:
+    ldr = target.profile["loader"]
+    profile = {"target_id": target.target_id,
+               "firmware_version": target.profile["firmware_version"],
+               "firmware_build": target.profile["firmware_build"],
+               "lua_version": ldr["lua_version"], "identity_path": ldr["identity_path"],
+               "mailbox_offset": 8}
+    for key in ("pmain", "pmain_error_handler", "os_execute", "io_open", "cache_d_clean",
+                "cache_barrier", "cache_i_invalidate", "mem_code_alias_delta"):
+        profile[key] = int(ldr[key])
+    profile.update(extra or {})
+    return profile
+
+
+def render_installer(target: Target, extra_profile: dict | None = None,
+                     profiles: dict | None = None, targets: dict | None = None) -> bytes:
     module = target.module
     loader_family = target.profile.get("loader", {}).get("loader_family", "insmod")
     progress = (ROOT / "loader" / "watchface" / "lua" / "progress.lua").read_text(encoding="utf-8")
@@ -437,7 +469,7 @@ def render_installer(target: Target, extra_profile: dict | None = None) -> bytes
     if loader_family == "n67-staged":
         template = (ROOT / "loader/watchface/templates/installer_n67.lua").read_text(encoding="utf-8")
         config = {
-            "module_file": f"{stem}-{target.firmware_key}.bin",
+            "module_file": target.module_filename,
             "firmware_version": target.profile["firmware_version"],
             "version_address": target.profile["loader"]["version_address"],
             **(extra_profile or {}),
@@ -450,23 +482,7 @@ def render_installer(target: Target, extra_profile: dict | None = None) -> bytes
     elif loader_family == "band11-bootstrap":
         template = (ROOT / "loader" / "watchface" / "templates" / "installer_band11.lua").read_text(encoding="utf-8")
         ldr = target.profile["loader"]
-        profile = {
-            "target_id": target.target_id,
-            "firmware_version": target.profile["firmware_version"],
-            "firmware_build": target.profile["firmware_build"],
-            "lua_version": ldr["lua_version"],
-            "identity_path": ldr["identity_path"],
-            "pmain": int(ldr["pmain"]),
-            "pmain_error_handler": int(ldr["pmain_error_handler"]),
-            "os_execute": int(ldr["os_execute"]),
-            "io_open": int(ldr["io_open"]),
-            "cache_d_clean": int(ldr["cache_d_clean"]),
-            "cache_barrier": int(ldr["cache_barrier"]),
-            "cache_i_invalidate": int(ldr["cache_i_invalidate"]),
-            "mem_code_alias_delta": int(ldr["mem_code_alias_delta"]),
-            "mailbox_offset": 8,
-            **(extra_profile or {}),
-        }
+        profile = band11_profile(target, extra_profile)
         config = {
             "token": stem,
             "title": f"{module['display_name']} 安装器",
@@ -551,7 +567,7 @@ def render_installer(target: Target, extra_profile: dict | None = None) -> bytes
             "targets": {
                 target.profile["firmware_version"]: {
                     "id": target.firmware_key,
-                    "module": f"{stem}-{target.firmware_key}.bin",
+                    "module": target.module_filename,
                     "icon": f"{stem}_icon.bin",
                 }
             },
@@ -562,6 +578,19 @@ def render_installer(target: Target, extra_profile: dict | None = None) -> bytes
             "-- @PROGRESS@": "local progress = (function()\n" + progress + "\nend)()",
             "-- @DEVICE@": device_hook.read_text(encoding="utf-8").rstrip("\n"),
         }
+
+    if profiles:
+        config["profiles"] = profiles
+    if targets:
+        config["targets"] = targets
+    names = ([p["module_file"] for p in profiles.values()] if profiles else
+             [p["module"] for p in targets.values()] if targets else [target.module_filename])
+    config["module_names"] = names
+    catalogue = (ROOT / "loader/watchface/lua/module_catalog.lua").read_text(encoding="utf-8")
+    replacements["-- @CONFIG@"] = (
+        "local CONFIG = " + lua_value(config) + "\nlocal module_catalog = (function()\n" + catalogue
+        + "\nend)()\nCONFIG.device_name, CONFIG.supported_versions = module_catalog.describe(CONFIG.module_names)"
+    )
 
     source = template
     for marker, replacement in replacements.items():
@@ -589,7 +618,7 @@ def lua_value(value) -> str:
     return str(value)
 
 
-def package_target(target: Target, module_elf: Path, icon: Path) -> None:
+def package_target(target: Target, module_elf: Path, icon: Path, emit_dist: bool = True) -> None:
     module = target.module
     stem = module["module_id"]
     installer = target.out / "installer"
@@ -601,7 +630,7 @@ def package_target(target: Target, module_elf: Path, icon: Path) -> None:
     # 容器内资源与 main.lua 同目录：运行时的 SCRIPT_PATH 就是 _lua/<fw>/ 目录。
     mod_bytes = module_elf.read_bytes()
     icon_bytes = icon.read_bytes()
-    mod_filename = f"{stem}-{target.firmware_key}.bin"
+    mod_filename = target.module_filename
     loader_family = target.profile.get("loader", {}).get("loader_family", "insmod")
     if loader_family == "n67-staged":
         import n67_loader
@@ -697,6 +726,9 @@ def package_target(target: Target, module_elf: Path, icon: Path) -> None:
     (target.out / "container-spec.json").write_text(
         json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    if not emit_dist:
+        print("[5/5] 资源已准备，交由设备单安装包打包")
+        return
     target.dist.mkdir(parents=True, exist_ok=True)
     for stale in target.dist.iterdir():
         if stale.is_file():
@@ -711,8 +743,8 @@ def package_target(target: Target, module_elf: Path, icon: Path) -> None:
     print(f"      {container.name} v{module['version']} id={module['watchface_id']} "
           f"({info['size']} bytes, {len(resources)} 个资源)")
 
-    (target.dist / f"{stem}.elf").write_bytes(module_elf.read_bytes())
-    (target.dist / f"{stem}.ko").write_bytes(module_elf.read_bytes())
+    (target.dist / target.module_filename).write_bytes(module_elf.read_bytes())
+    (target.dist / Path(target.module_filename).with_suffix(".ko")).write_bytes(module_elf.read_bytes())
 
     manifest = {
         "target_id": target.target_id,
@@ -721,6 +753,8 @@ def package_target(target: Target, module_elf: Path, icon: Path) -> None:
         "firmware_version": target.profile["firmware_version"],
         "firmware_sha256": target.profile["firmware_sha256"],
         "module_id": stem,
+        "module_model": target.model,
+        "module_file": target.module_filename,
         "module_version": module["version"],
         "watchface_id": module["watchface_id"],
         "container": {"file": container.name, "size": info["size"],
@@ -737,7 +771,7 @@ def package_target(target: Target, module_elf: Path, icon: Path) -> None:
 
 # --------------------------------------------------------------------------- 主流程
 
-def build_target(target: Target) -> None:
+def build_target(target: Target, emit_dist: bool = True) -> None:
     print(f"\n=== {target.target_id}（{target.device} / {target.firmware_key}）===")
     target.out.mkdir(parents=True, exist_ok=True)
     stem = target.module["module_id"]
@@ -754,26 +788,128 @@ def build_target(target: Target) -> None:
         run([sys.executable, str(ROOT / "toolchain" / "packaging" / "make_icon.py"), str(icon)],
             "生成应用图标")
     module_elf = build_module(target)
-    package_target(target, module_elf, icon)
-    print(f"完成：{target.dist}")
+    package_target(target, module_elf, icon, emit_dist)
+    print(f"完成：{target.dist if emit_dist else target.out}")
+
+
+def package_universal(targets: list[Target]) -> Path:
+    """One device, exact per-firmware ELF/bootstrap pairs, one watchface entry."""
+    first = targets[0]
+    if len({t.device for t in targets}) != 1 or len({t.model for t in targets}) != 1:
+        raise SystemExit("单安装包必须属于同一设备")
+    versions = [t.profile["firmware_version"] for t in targets]
+    if len(set(versions)) != len(versions):
+        raise SystemExit("同一固件版本有多个构建，不能仅按版本号选择，请拆分目标")
+    families = {t.profile.get("loader", {}).get("loader_family", "insmod") for t in targets}
+    if len(families) != 1:
+        raise SystemExit("同一单安装包不能混用不同加载器系列")
+    family = next(iter(families))
+    if len(targets) > 1 and family not in ("band11-bootstrap", "insmod"):
+        raise SystemExit(f"{family} 尚未提供多固件路由；当前该设备可打包单固件")
+    targets = sorted(targets, key=lambda t: tuple(map(int, t.profile["firmware_version"].split("."))))
+    for target in targets:
+        build_target(target, emit_dist=False)
+    first = targets[0]
+    stem = first.module["module_id"]
+    resources: dict[str, bytes] = {}
+    profiles, routes = {}, {}
+    for target in targets:
+        folder = target.out / "installer" / "_lua" / target.firmware_key
+        current = {path.name: path.read_bytes() for path in folder.iterdir() if path.is_file()}
+        if len(targets) == 1:
+            resources = current
+            break
+        icon_name = f"{stem}_icon.bin"
+        if icon_name in resources and resources[icon_name] != current[icon_name]:
+            raise SystemExit("同机型各固件图标格式不一致，不能共用安装包图标")
+        resources[icon_name] = current[icon_name]
+        filename = target.module_filename
+        resources[filename] = current[filename]
+        if family == "band11-bootstrap":
+            bootstrap = f"bootstrap-{target.model}-{target.profile['firmware_version']}.bin"
+            resources[bootstrap] = current["bootstrap.bin"]
+            profiles[target.profile["firmware_version"]] = band11_profile(target, {
+                "module_file": filename, "module_size": len(current[filename]),
+                "module_crc": zlib.crc32(current[filename]) & 0xffffffff,
+                "bootstrap_file": bootstrap, "bootstrap_size": len(current["bootstrap.bin"]),
+                "bootstrap_crc": zlib.crc32(current["bootstrap.bin"]) & 0xffffffff,
+                "icon_size": len(current[icon_name]), "icon_crc": zlib.crc32(current[icon_name]) & 0xffffffff,
+            })
+        else:
+            routes[target.profile["firmware_version"]] = {
+                "id": target.firmware_key, "module": filename, "icon": icon_name,
+            }
+    if len(targets) > 1:
+        resources["main.lua"] = render_installer(
+            first, profiles.get(first.profile["firmware_version"]), profiles or None, routes or None)
+    root = BUILD / "universal" / first.device
+    root.mkdir(parents=True, exist_ok=True)
+    for name, data in resources.items():
+        (root / name).write_bytes(data)
+    luac = find_tool(["luac", "/opt/homebrew/bin/luac"])
+    if luac:
+        run([luac, "-p", str(root / "main.lua")], "校验单安装包 Lua")
+    prefix = f"_lua/{stem}-{first.model}/"
+    spec = {
+        "id": first.module["watchface_id"], "name": first.module["watchface_name"],
+        "style_name": first.module["display_name"], "version": first.module["version"],
+        "preview": str(first.out / "preview.block"),
+        "preview_size": (int(first.display["width"]), int(first.display["height"])),
+        "entry_index": list(resources).index("main.lua"),
+        "files": [{"name": prefix+name, "path": str(root/name)} for name in resources],
+    }
+    out = DIST / first.device
+    out.mkdir(parents=True, exist_ok=True)
+    for path in out.iterdir():
+        if path.is_file(): path.unlink()
+    container = out / f"{stem}-{first.model}-installer.bin"
+    info = container_module.build(spec, container)
+    problems = container_module.verify(container, spec)
+    if problems:
+        raise SystemExit("单安装包回读校验失败：" + "；".join(problems))
+    members = []
+    for target in targets:
+        filename = target.module_filename
+        (out / filename).write_bytes(resources[filename])
+        members.append({"target_id": target.target_id, "firmware_version": target.profile["firmware_version"],
+                        "firmware_build": target.profile["firmware_build"],
+                        "firmware_sha256": target.profile["firmware_sha256"], "module_file": filename,
+                        "module_sha256": sha256_file(out / filename)})
+    manifest = {
+        "kind": "device-universal", "device": first.device, "module_model": first.model,
+        "module_version": first.module["version"], "resource_prefix": prefix,
+        "loader_family": family, "targets": members,
+        "container": {"file": container.name, "size": info["size"]},
+        "artifacts": {p.name: {"size": p.stat().st_size, "sha256": sha256_file(p)}
+                      for p in sorted(out.iterdir()) if p.is_file()},
+        "device_status": "NOT_PROBED",
+    }
+    (out / "build-info.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+    (root / "container-spec.json").write_text(json.dumps(spec, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+    print(f"\n单安装包：{container}（{', '.join(t.profile['firmware_version'] for t in targets)}）")
+    return container
 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="环间课程表统一构建入口")
-    parser.add_argument("--target", help="精确固件目标 ID，如 10pro-3.101.043")
-    parser.add_argument("--device", help="机型，如 10pro")
-    parser.add_argument("--all", action="store_true", help="构建全部已适配目标")
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--target", help="精确固件目标 ID，如 10pro-3.101.043")
+    choice.add_argument("--device", help="机型，如 10pro")
+    choice.add_argument("--all", action="store_true", help="构建全部已适配目标")
+    parser.add_argument("--universal", action="store_true", help="配合 --device，将该设备全部已适配固件打包成一个安装器")
     parser.add_argument("--list-targets", action="store_true", help="列出已登记目标")
     parser.add_argument("--clean", action="store_true", help="清理该目标的中间产物与产物")
     args = parser.parse_args(argv)
 
+    if args.universal and not args.device:
+        parser.error("--universal 必须与 --device 一起使用")
     targets = load_targets()
     if args.list_targets:
         widths = max(len(t.target_id) for t in targets)
         for t in targets:
             module = t.module
             print(f"{t.target_id.ljust(widths)}  device={t.device}  "
-                  f"fw={t.profile['firmware_version']}  module={module['module_id']} {module['version']}")
+                  f"fw={t.profile['firmware_version']}  module={module['module_id']} {module['version']}  elf={t.module_filename}")
         return 0
 
     selected = select(targets, args)
@@ -783,8 +919,14 @@ def main(argv: list[str]) -> int:
                 if path.exists():
                     shutil.rmtree(path)
                     print(f"清理 {path}")
+        if args.universal:
+            for path in (BUILD/"universal"/selected[0].device, DIST/selected[0].device):
+                if path.exists():shutil.rmtree(path);print(f"清理 {path}")
         return 0
 
+    if args.universal:
+        package_universal(selected)
+        return 0
     for t in selected:
         build_target(t)
     return 0

@@ -13,14 +13,16 @@ local COLOR_TEXT = 0xFFFFFF
 local COLOR_STATUS = 0xDCE6F5  -- 状态文字（MC: 0xFFFFFF）
 local COLOR_ACCENT = 0x2F6BFF  -- 按钮（MC: 0x43812C 绿）
 
-function M.install_options(device, version, ready, message)
+function M.install_options(device, version, ready, message, supported)
     local detail = tostring(device or "未知设备") .. " · " .. tostring(version or "未知固件")
-    return {
+    local options = {
         title = "环间课程表",
         status = ready
             and (detail .. "\n准备安装\n请点击下方按钮")
             or ("暂时无法安装\n" .. tostring(message or "系统接口不可用")),
     }
+    if supported then options.status = options.status .. "\n适配：" .. supported end
+    return options
 end
 
 function M.new(lvgl, options)

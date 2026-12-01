@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Execute the packaged Q66 entry for both supported versions and rejection cases.
+LuaLVGL, files, NSH and native execution are explicit seams; no device claim.
+"""
+from pathlib import Path
+import json, struct, sys, tomllib
+from lupa.lua54 import LuaRuntime
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'toolchain/packaging'))
+import watchface_container as container
+
+STUBS=rb'''
+SCRIPT_PATH='/res/'
+FILES={}; WRITES={}; READS={}; COMMANDS={}; LABELS={}; LOADED=false
+MEMORY={[0x20001008]=0x20002000,[0x20002000]=0x20003000,[0x20003010]=0x7ffffffe,[0x20003030]=BOOTWORD}
+local function native_open(path,mode)
+    if path=='/dev/timetable' and not LOADED then return nil end
+    if mode=='rb' and path~='/dev/timetable' and FILES[path]==nil then return nil end
+    local file={path=path,pos=1}
+    if mode=='wb' then FILES[path]='' end
+    function file:read(n)
+        table.insert(READS,self.path)
+        local data=self.path=='/dev/timetable' and string.pack('<I4I4I4I4',0x31305454,0,0xc9,15) or FILES[self.path]
+        if n=='*a' then return data end
+        local result=data:sub(self.pos,self.pos+n-1);self.pos=self.pos+#result;return result
+    end
+    function file:write(data)
+        table.insert(WRITES,self.path);FILES[self.path]=(FILES[self.path] or '')..data;return self
+    end
+    function file:close() return true end
+    return file
+end
+io.open=(function(original) return function(path,mode) return original(path,mode) end end)(native_open)
+local function native_execute(command)
+    table.insert(COMMANDS,command)
+    local addr,path=command:match('^mw (%x+) 4 > (.+)$')
+    if addr then FILES[path]=string.format('value=0x%08x',assert(MEMORY[tonumber(addr,16)],addr));return 0 end
+    local at,value=command:match('^mw (%x+)=(%x+)$')
+    if at then MEMORY[tonumber(at,16)]=tonumber(value,16);return 0 end
+    if command:match('^exec 0x%x+ > ') then MEMORY[0x20003010]=0;LOADED=true end
+    return 0
+end
+local real_tostring=tostring
+tostring=function(value)
+    if value==native_open then return string.format('function: 0x%x',OPEN_ADDRESS) end
+    if value==native_execute then return string.format('function: 0x%x',EXEC_ADDRESS) end
+    return real_tostring(value)
+end
+os.execute=native_execute
+debug.upvalueid=function() return '0x20001000' end
+local function object(parent,properties)
+    local value={properties=properties}
+    function value:clear_flag() end
+    function value:add_flag() end
+    function value:set(changes) for k,v in pairs(changes) do self.properties[k]=v end end
+    function value:onevent(event,callback) if event==1 then INSTALL_CLICK=callback end end
+    return value
+end
+package.preload.lvgl=function() return {
+    Object=object,Label=function(parent,properties)
+        table.insert(LABELS,properties.text);local value=object(parent,properties)
+        if properties.height==140 then STATUS=value end;return value
+    end,
+    Timer=function(config)
+        TIMER={cb=config.cb};function TIMER:resume()end;function TIMER:delete() self.deleted=true end;return TIMER
+    end,
+    HOR_RES=function()return 212 end,VER_RES=function()return 520 end,
+    Font=function()return 1 end,OPA=function(n)return n end,
+    FLAG={SCROLLABLE=1,CLICKABLE=2},ALIGN={CENTER=1},EVENT={CLICKED=1,DELETE=2}
+} end
+'''
+
+def check(path,version,build=None,identity=True,corrupt=False):
+    metadata=json.loads((path.parent/'build-info.json').read_text())
+    packed=container.inspect(path);raw=path.read_bytes();prefix=metadata['resource_prefix']
+    resources={item['name'][len(prefix):]:container.read_block(raw,item['offset'])['data'] for item in packed['files']}
+    chosen=next((t for t in metadata['targets'] if t['firmware_version']==version),metadata['targets'][0])
+    profile=tomllib.loads((ROOT/'firmwares'/chosen['target_id']/'profile.toml').read_text())
+    bootstrap=f"bootstrap-q66-{chosen['firmware_version']}.bin"
+    vm=LuaRuntime(encoding=None,unpack_returned_tuples=True)
+    g=vm.globals();g[b'BOOTWORD']=struct.unpack_from('<I',resources[bootstrap])[0]
+    g[b'OPEN_ADDRESS']=profile['loader']['io_open'];g[b'EXEC_ADDRESS']=profile['loader']['os_execute']
+    vm.execute(STUBS)
+    if corrupt:
+        name=chosen["module_file"];resources[name]=b"!"+resources[name][1:]
+    for name,data in resources.items():g[b'FILES'][b'/res/'+name.encode()]=data
+    if identity:
+        actual_build=build if build is not None else chosen['firmware_build']
+        g[b'FILES'][b'/etc/build.prop']=f'ro.build.version={version}\nro.build.id={actual_build}\n'.encode()
+    entry=next(item for item in packed['files'] if item['index']==packed['entry_index'])
+    assert entry['name']==prefix+'main.lua'
+    vm.execute(resources['main.lua'])
+    assert len(g[b'WRITES'])==0 and len(g[b'COMMANDS'])==0,'injection before click'
+    status=g[b'STATUS'][b'properties'][b'text'].decode()
+    assert '4.100.179' in status and '4.100.188' in status,status
+    supported=identity and version in [t['firmware_version'] for t in metadata['targets']] and build is None and not corrupt
+    g[b'INSTALL_CLICK']()
+    vm.execute(b'for n=1,100 do if not TIMER or TIMER.deleted then break end;TIMER.cb() end')
+    if supported:
+        filename=chosen['module_file'];data=g[b'FILES'][b'/data/timetable/'+filename.encode()]
+        assert data==resources[filename]
+        assert '安装完成' in g[b'STATUS'][b'properties'][b'text'].decode()
+        reads=list(g[b'READS'].values())
+        assert b'/res/'+bootstrap.encode() in reads
+        for target in metadata['targets']:
+            if target!=chosen:assert b'/res/'+target['module_file'].encode() not in reads
+        assert g[b'FILES'][b'/dev/timetable']==b'R'
+    else:
+        assert len(g[b'COMMANDS'])==len(g[b'WRITES'])==0,'unsupported identity executed a native command'
+    return status
+
+def main():
+    path=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'dist/q66/timetable-q66-installer.bin'
+    for version in ['4.100.179','4.100.188']:check(path,version)
+    check(path,'4.100.179',corrupt=True)
+    check(path,'4.100.999');check(path,'4.100.188',build='wrong-build');check(path,'4.100.188',identity=False)
+    print('PASS packaged Q66 Lua: both firmware routes select matching ELF/bootstrap, stage and register; unsupported/missing version, wrong build and corrupt ELF execute no native commands')
+    print('NSH execution, memory, VFS and display are seams; not a device injection test.')
+if __name__=='__main__':main()

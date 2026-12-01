@@ -11,7 +11,9 @@
 #error "CANOPUS_BAND9_SUPERVISOR_SIZE is required"
 #endif
 
-#define SUPERVISOR_PATH "/data/timetable/timetable.elf"
+#ifndef SUPERVISOR_PATH
+#error "SUPERVISOR_PATH must name the exact model/firmware ELF"
+#endif
 
 #ifndef CANOPUS_BAND9_IMAGE_MPU_LEASE
 #define CANOPUS_BAND9_IMAGE_MPU_LEASE 0

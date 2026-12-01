@@ -2,7 +2,7 @@
 -- @CONFIG@
 -- @UI@
 -- @BACKEND@
-local view=installer_ui.new(lvgl,installer_ui.install_options("小米手环9 Pro","3.1.190",true))
+local view=installer_ui.new(lvgl,installer_ui.install_options(CONFIG.device_name,CONFIG.firmware_version,true,nil,CONFIG.supported_versions))
 local busy=false
 local function u32(s,n) return string.unpack("<I4",s,n+1) end
 view:on_click(function()
