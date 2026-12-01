@@ -66,7 +66,8 @@ static void render_options(void)
         prev=add(prev,"增加 1 小时",0,2,0);prev=add(prev,"减少 1 小时",0,3,0);
         prev=add(prev,"选择 / 取消此时间",0,4,selected(s_custom));
     }
-    prev=add(prev,"原生日程兼容性","单次提醒，扩展仅保存",998,0);
+    if(s_kind!=1 && s_kind!=2)
+        prev=add(prev,"原生日程兼容性","单次提醒，扩展仅保存",998,0);
     (void)add(prev,"完成","返回设置",999,0);
 }
 static void refresh(void)
