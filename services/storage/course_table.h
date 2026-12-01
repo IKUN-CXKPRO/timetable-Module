@@ -5,6 +5,7 @@
 #define TIMETABLE_COURSE_TABLE_H
 
 #include <stdint.h>
+#include "course_settings.h"
 
 #define TT_MAX_PERIODS 16
 #define TT_MAX_COURSES 48
@@ -39,6 +40,7 @@ typedef struct {
     tt_period_time periods[TT_MAX_PERIODS];
     uint8_t course_count;
     tt_course courses[TT_MAX_COURSES];
+    tt_course_settings settings;
 } tt_course_table;
 
 /* 从 /data/timetable/courses.json 读取课表；若文件不存在则写入内置示例 JSON 并解析。 */

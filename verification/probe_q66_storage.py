@@ -119,14 +119,14 @@ def main():
             '-I'+str(ROOT/'features/phone_sync/protocol'),
             '-c', str(source), '-o', str(tmp/'seams.o')], check=True)
         stems = ['aeabi_mem', 'softfp', 'unqlite_port', 'calendar_store',
-                 'chaos_connect', 'chaos_files', 'chaos_io', 'calendar_reload']
+                 'chaos_connect', 'chaos_files', 'chaos_io', 'calendar_reload', 'course_table']
         selected = [str(next(objects.glob('*-'+s+'.o'))) for s in stems]
         elf = tmp/'probe.elf'
         subprocess.run([shutil.which('ld.lld') or '/opt/homebrew/bin/ld.lld',
             '-Ttext=0x10000000', '--gc-sections', '--entry=cal_sync_batch',
             '--undefined=cal_load', '--undefined=cal_append', '--undefined=cal_last_error',
             '--undefined=probe_dispatch', '--undefined=cc_io_rename',
-            '--undefined=cal_replace',
+            '--undefined=cal_replace', '--undefined=tt_course_settings_save',
             *selected, str(objects/'unqlite.trimmed.o'), str(tmp/'seams.o'),
             '-o', str(elf)], check=True)
         with elf.open('rb') as f:
@@ -328,9 +328,26 @@ def main():
     assert not any(p.endswith('.part') for p in files)
     print('PASS production HELLO / OPEN_WRITE / WRITE / COMMIT preserves and replaces exact JSON bytes')
 
+    import json
+    original={'name':'keep','courses':[],'settings':{'sameLength':False,'perPeriodMinutes':[40,50],'themeId':'ink','reminderMinutes':20,'unknown':'keep'}}
+    files[target]=bytearray(json.dumps(original).encode())
+    prefs=0x20067000
+    m.u.mem_write(prefs,struct.pack('<10H4B',0,5,10,0,0,0,0,0,0,0,3,1,1,1))
+    assert call('tt_course_settings_save',prefs)==0
+    saved=json.loads(bytes(files[target]));assert saved['name']=='keep'
+    assert saved['settings']['sameLength'] is False and saved['settings']['unknown']=='keep'
+    assert saved['settings']['reminderTimes']==[0,5,10]
+    assert saved['settings']['alarmOn'] and saved['settings']['countdownOn']
+    old=bytes(files[target]);fail_write[0]=True
+    assert call('tt_course_settings_save',prefs)!=0 and bytes(files[target])==old
+    fail_write[0]=False
+    print('PASS settings save preserves unrelated JSON settings and atomically publishes all options; failed write preserves prior file')
+
     def item(title, start):
-        b = bytearray(168); title = title.encode(); b[:len(title)] = title
-        struct.pack_into('<II', b, 112, start, start+3600); return bytes(b)
+        b = bytearray(192); title = title.encode(); b[:len(title)] = title
+        struct.pack_into('<II', b, 112, start, start+3600)
+        struct.pack_into('<10H4B',b,166,0,5,10,0,0,0,0,0,0,0,3,1,1,1);b[190]=1
+        return bytes(b)
     entries = [item('First class', 1796083200), item('第二节课', 1796090400)]
     p, out = 0x20068000, 0x20069000
     m.u.mem_write(p, b''.join(entries))
@@ -346,11 +363,11 @@ def main():
     expected_notify=['topic','ui'] if compact else ['model','topic','ui']
     assert len(scheduled) == 2 and notifications == expected_notify, (scheduled, notifications)
     assert call('cal_load', out, 4) == 2
-    assert bytes(m.u.mem_read(out, 336)) == b''.join(entries)
+    assert bytes(m.u.mem_read(out, 384)) == b''.join(entries)
     third = item('Append', 1796097600); m.u.mem_write(p, third)
     assert call('cal_append', p) == 0
     assert call('cal_load', out, 4) == 3
-    assert bytes(m.u.mem_read(out, 504)) == b''.join([*entries, third])
+    assert bytes(m.u.mem_read(out, 576)) == b''.join([*entries, third])
     assert cache()[-1] == ('Append', 1796097600, 1796101200)
     assert len(cache()) == 3 and len(cancelled) == 2
     assert notifications == expected_notify*2
@@ -381,7 +398,7 @@ def main():
     assert word(syms['calendar_notices']) == 5
     assert word(syms['calendar_failures']) == 1
     fail_write[0] = False
-    print('PASS native PB decode / cache replacement / reminder cancellation + registration / target calendar events and UI refresh; failure preserves cache')
+    print('PASS DB roundtrip retains reminderTimes/alarm/countdown extension; stock PB accepts extension, cache/reminders/UI refresh and failure preserves cache')
     print(f'PASS production UnQLite create / batch / append / reopen / readback; peak stack {stacktop-lowest[0]} bytes')
 
 

@@ -13,6 +13,7 @@
 #define TIMETABLE_CALENDAR_STORE_H
 
 #include <stdint.h>
+#include "course_settings.h"
 
 #define CAL_MAX_ITEMS 64
 #define CAL_TITLE_MAX 48
@@ -29,6 +30,9 @@ typedef struct {
     uint32_t field8;
     uint8_t has_field8;
     char field9[CAL_TEXT_MAX];
+    /* Module extension 100, ignored safely by stock protobuf decoders. */
+    tt_course_settings options;
+    uint8_t has_options;
 } cal_item;
 
 /* 库文件是否存在及其字节数（-1 打不开） */

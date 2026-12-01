@@ -24,6 +24,7 @@ static void course(tt_course_table *t,int i,const char *title,int day,int period
 }
 int main(void) {
     tt_course_table t={0};
+    tt_course_settings_default(&t.settings);
     t.start_year=2026;t.start_month=11;t.start_day=30;t.total_weeks=2;
     t.period_count=3;
     t.periods[0]=(tt_period_time){1,8,0,8,40};
@@ -46,6 +47,12 @@ int main(void) {
     assert(written[4].start<written[2].start && written[2].start<written[1].start);
     assert(written[1].end==cal_at(2026,11,30,16,0));
     assert(written[1].field7==10);
+    t.settings.count=3;t.settings.times[0]=0;t.settings.times[1]=5;t.settings.times[2]=10;
+    t.settings.alarm_on=1;t.settings.countdown_on=1;
+    assert(tt_course_sync_to_calendar(&t)==5);
+    assert(written[0].has_options && written[0].options.count==3);
+    assert(written[0].options.alarm_on && written[0].options.countdown_on);
+    assert(written[0].field7==0);
     write_result=-1;assert(tt_course_sync_to_calendar(&t)==-2);
     write_result=0;t.course_count=0;
     assert(tt_course_sync_to_calendar(&t)==0 && written_count==0);

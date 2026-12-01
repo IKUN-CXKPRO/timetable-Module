@@ -194,6 +194,24 @@ static void pb_read_str(pb_reader *r, char *dst, uint32_t cap)
     dst[i] = '\0';
 }
 
+static void parse_options(pb_reader *r,tt_course_settings *out)
+{
+    while(r->ok && r->pos<r->len){
+        uint32_t key=pb_varint(r);if((key&7)!=0){r->ok=0;return;}
+        uint32_t value=pb_varint(r);
+        switch(key>>3){
+        case 1:out->reminder_on=value!=0;break;
+        case 2:if(value<=TT_REMINDER_MAX_MINUTES && out->count<TT_REMINDER_LIMIT){
+            int duplicate=0;for(unsigned i=0;i<out->count;i++)if(out->times[i]==value)duplicate=1;
+            if(!duplicate)out->times[out->count++]=(uint16_t)value;
+        }break;
+        case 3:out->alarm_on=value!=0;break;
+        case 4:out->countdown_on=value!=0;break;
+        default:break;
+        }
+    }
+}
+
 static void parse_item(pb_reader *r, cal_item *it)
 {
     it->title[0] = '\0';
@@ -206,6 +224,8 @@ static void parse_item(pb_reader *r, cal_item *it)
     it->field7 = 0;
     it->field8 = 0;
     it->has_field8 = 0;
+    it->has_options = 0;
+    for(unsigned i=0;i<sizeof(it->options);i++)((uint8_t *)&it->options)[i]=0;
 
     while (r->ok && r->pos < r->len) {
         uint32_t key = pb_varint(r);
@@ -224,6 +244,10 @@ static void parse_item(pb_reader *r, cal_item *it)
             else if (field == 2) pb_read_str(r, it->field2, CAL_TEXT_MAX);
             else if (field == 3) pb_read_str(r, it->field3, CAL_TEXT_MAX);
             else if (field == 9) pb_read_str(r, it->field9, CAL_TEXT_MAX);
+            else if(field==100){
+                uint32_t n;const uint8_t *bytes=pb_bytes(r,&n);
+                if(bytes){pb_reader extra={bytes,n,0,1};parse_options(&extra,&it->options);if(!extra.ok){r->ok=0;return;}it->has_options=1;}
+            }
             else {
                 uint32_t skip = 0;
                 (void)pb_bytes(r, &skip);
@@ -348,10 +372,17 @@ static void write_item(pb_writer *w, const cal_item *it)
     if (it->has_field8 || it->field8 != 0) w_uint(&sub, 8, it->field8);
     w_str(&sub, 9, it->field9);
 
-    if (sub.overflow) {
-        /* 放不下就丢尾字段，至少保证结构合法 */
-        sub.len = sub.cap;
+    if(it->has_options){
+        uint8_t buffer[64];pb_writer extra={buffer,sizeof(buffer),0,0};
+        if(it->options.count>TT_REMINDER_LIMIT){w->overflow=1;return;}
+        w_uint(&extra,1,it->options.reminder_on);
+        for(unsigned i=0;i<it->options.count;i++)w_uint(&extra,2,it->options.times[i]);
+        w_uint(&extra,3,it->options.alarm_on);w_uint(&extra,4,it->options.countdown_on);
+        w_key(&sub,100,2);w_varint(&sub,extra.len);
+        if(extra.overflow || sub.len+extra.len>sub.cap)sub.overflow=1;
+        else{for(unsigned i=0;i<extra.len;i++)sub.p[sub.len++]=extra.p[i];}
     }
+    if (sub.overflow) {w->overflow=1;return;}
 
     w_key(w, 1, 2);
     w_varint(w, sub.len);

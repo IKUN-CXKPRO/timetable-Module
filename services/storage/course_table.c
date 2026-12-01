@@ -306,10 +306,60 @@ static void parse_courses(j_cur *c, tt_course_table *tbl)
     (void)j_expect(c, ']');
 }
 
+const uint16_t tt_reminder_presets[TT_REMINDER_PRESET_COUNT] = {0,5,10,15,30,60,1440,2880,10080};
+void tt_course_settings_default(tt_course_settings *p)
+{
+    zero_mem(p,sizeof(*p));p->reminder_on=1;p->count=1;p->times[0]=10;
+}
+int tt_course_settings_toggle(tt_course_settings *p,uint16_t minutes)
+{
+    if(minutes>TT_REMINDER_MAX_MINUTES)return -1;
+    unsigned i=0;while(i<p->count && p->times[i]<minutes)i++;
+    if(i<p->count && p->times[i]==minutes){
+        for(unsigned j=i+1;j<p->count;j++)p->times[j-1]=p->times[j];p->count--;return 0;
+    }
+    if(p->count>=TT_REMINDER_LIMIT)return -1;
+    for(unsigned j=p->count;j>i;j--)p->times[j]=p->times[j-1];
+    p->times[i]=minutes;p->count++;return 0;
+}
+static int j_bool(j_cur *c,uint8_t *out)
+{
+    j_ws(c);
+    if(c->pos+4<=c->len && c->p[c->pos]=='t' && c->p[c->pos+1]=='r' && c->p[c->pos+2]=='u' && c->p[c->pos+3]=='e'){*out=1;c->pos+=4;return 1;}
+    if(c->pos+5<=c->len && c->p[c->pos]=='f' && c->p[c->pos+1]=='a' && c->p[c->pos+2]=='l' && c->p[c->pos+3]=='s' && c->p[c->pos+4]=='e'){*out=0;c->pos+=5;return 1;}
+    j_skip(c);return 0;
+}
+static void parse_settings(j_cur *c,tt_course_settings *p)
+{
+    uint16_t legacy=10;int has_times=0;
+    if(!j_expect(c,'{')){j_skip(c);return;}
+    while(c->pos<c->len && j_peek(c)!='}'){
+        char key[24];if(j_peek(c)==','){c->pos++;continue;}
+        if(!j_str(c,key,sizeof(key)) || !j_expect(c,':'))break;
+        if(str_eq(key,"reminderOn"))j_bool(c,&p->reminder_on);
+        else if(str_eq(key,"alarmOn"))j_bool(c,&p->alarm_on);
+        else if(str_eq(key,"countdownOn"))j_bool(c,&p->countdown_on);
+        else if(str_eq(key,"reminderMinutes")){
+            int32_t n;if(j_int(c,&n)){if(n>=0 && (uint32_t)n<=TT_REMINDER_MAX_MINUTES)legacy=(uint16_t)n;}else j_skip(c);
+        }else if(str_eq(key,"reminderTimes") && j_peek(c)=='['){
+            c->pos++;has_times=1;p->count=0;
+            while(c->pos<c->len && j_peek(c)!=']'){
+                int32_t n;if(j_peek(c)==','){c->pos++;continue;}
+                if(j_int(c,&n)){
+                    int exists=0;for(unsigned i=0;i<p->count;i++)if(p->times[i]==n)exists=1;
+                    if(n>=0 && (uint32_t)n<=TT_REMINDER_MAX_MINUTES && !exists)(void)tt_course_settings_toggle(p,(uint16_t)n);
+                }else j_skip(c);
+            }(void)j_expect(c,']');
+        }else j_skip(c);
+    }(void)j_expect(c,'}');
+    if(!has_times){p->count=1;p->times[0]=legacy;}
+}
+
 static void parse_json(const char *json, uint32_t len, tt_course_table *tbl)
 {
     j_cur c;
     zero_mem(tbl, sizeof(*tbl));
+    tt_course_settings_default(&tbl->settings);
     c.p = json;
     c.len = len;
     c.pos = 0u;
@@ -331,6 +381,8 @@ static void parse_json(const char *json, uint32_t len, tt_course_table *tbl)
             if (j_int(&c, &v)) tbl->total_weeks = (uint8_t)v;
         } else if (str_eq(key, "periodTimes")) {
             parse_periods(&c, tbl);
+        } else if (str_eq(key, "settings")) {
+            parse_settings(&c, &tbl->settings);
         } else if (str_eq(key, "courses")) {
             parse_courses(&c, tbl);
         } else {
@@ -383,12 +435,82 @@ int tt_course_table_load(tt_course_table *out)
             (void)write_f(fd, s_builtin_json, blen);
             (void)close_f(fd);
         }
-        parse_json(s_builtin_json, blen, out);
+        c_strcpy(s_json_buf,JSON_BUF_CAP,s_builtin_json);
+        parse_json(s_json_buf, blen, out);
         return 0;
     }
 
     parse_json(s_json_buf, total, out);
     return 0;
+}
+
+/* Merge only managed settings, preserving the course JSON and other plugin
+ * settings verbatim. Publish with fsync+rename so a failed save keeps the old file. */
+static char s_settings_json[JSON_BUF_CAP];
+typedef struct {uint32_t at;int full;} settings_writer;
+static void settings_bytes(settings_writer *w,const char *p,uint32_t n)
+{
+    if(n>=JSON_BUF_CAP-w->at){w->full=1;return;}
+    for(uint32_t i=0;i<n;i++)s_settings_json[w->at++]=p[i];
+}
+static void settings_text(settings_writer *w,const char *s){settings_bytes(w,s,c_strlen(s));}
+static void settings_number(settings_writer *w,uint32_t n)
+{
+    char b[10];unsigned len=0;do{b[len++]=(char)('0'+n%10);n/=10;}while(n);
+    while(len)settings_bytes(w,&b[--len],1);
+}
+static int managed_setting(const char *key)
+{
+    return str_eq(key,"reminderOn") || str_eq(key,"reminderMinutes") || str_eq(key,"reminderTimes") || str_eq(key,"alarmOn") || str_eq(key,"countdownOn");
+}
+int tt_course_settings_save(const tt_course_settings *p)
+{
+    static tt_course_table scratch;
+    const char *temp=TT_COURSE_JSON_PATH ".settings.part";
+    uint32_t start=0,end=0,close=0;int any_root=0;
+    if(!p || p->count>TT_REMINDER_LIMIT)return -1;
+    for(unsigned i=0;i<p->count;i++)if(p->times[i]>TT_REMINDER_MAX_MINUTES || (i && p->times[i]<=p->times[i-1]))return -1;
+    if(tt_course_table_load(&scratch))return -1;
+    j_cur c={s_json_buf,c_strlen(s_json_buf),0};
+    if(!j_expect(&c,'{'))return -1;
+    while(c.pos<c.len && j_peek(&c)!='}'){
+        char key[24];if(j_peek(&c)==','){c.pos++;continue;}
+        if(!j_str(&c,key,sizeof(key)) || !j_expect(&c,':'))return -1;
+        any_root=1;j_ws(&c);uint32_t a=c.pos;j_skip(&c);
+        if(str_eq(key,"settings")){start=a;end=c.pos;}
+    }
+    close=c.pos;if(!j_expect(&c,'}'))return -1;
+    settings_writer w={0,0};
+    settings_bytes(&w,s_json_buf,start?start:close);
+    if(!start)settings_text(&w,any_root?",\"settings\":":"\"settings\":");
+    settings_text(&w,"{");
+    if(start && s_json_buf[start]=='{'){
+        j_cur old={s_json_buf,end,start+1};
+        while(old.pos<old.len && j_peek(&old)!='}'){
+            char key[24];if(j_peek(&old)==','){old.pos++;continue;}
+            uint32_t a=old.pos;
+            if(!j_str(&old,key,sizeof(key)) || !j_expect(&old,':'))return -1;
+            j_skip(&old);
+            if(!managed_setting(key)){settings_bytes(&w,s_json_buf+a,old.pos-a);settings_text(&w,",");}
+        }
+    }
+    settings_text(&w,"\"reminderOn\":");settings_text(&w,p->reminder_on?"true":"false");
+    settings_text(&w,",\"reminderMinutes\":");settings_number(&w,p->count?p->times[0]:0);
+    settings_text(&w,",\"reminderTimes\":[");
+    for(unsigned i=0;i<p->count;i++){if(i)settings_text(&w,",");settings_number(&w,p->times[i]);}
+    settings_text(&w,"],\"alarmOn\":");settings_text(&w,p->alarm_on?"true":"false");
+    settings_text(&w,",\"countdownOn\":");settings_text(&w,p->countdown_on?"true":"false");
+    settings_text(&w,"}");settings_bytes(&w,s_json_buf+(start?end:close),c.len-(start?end:close));
+    if(w.full)return -28;
+    int fd=((int (*)(const char *,int,...))(uintptr_t)FW_OPEN)(temp,2|4|32,0666);
+    if(fd<0)return -1;
+    uint32_t at=0;int rc=0;
+    while(at<w.at){int n=((int (*)(int,const void *,uint32_t))(uintptr_t)FW_WRITE)(fd,s_settings_json+at,w.at-at);if(n<=0){rc=-1;break;}at+=(uint32_t)n;}
+    if(!rc && ((int (*)(int))(uintptr_t)FW_FSYNC)(fd))rc=-1;
+    if(((int (*)(int))(uintptr_t)FW_CLOSE)(fd))rc=-1;
+    if(!rc)rc=((int (*)(const char *,const char *))(uintptr_t)FW_RENAME)(temp,TT_COURSE_JSON_PATH);
+    if(rc)((int (*)(const char *))(uintptr_t)FW_UNLINK)(temp);
+    return rc;
 }
 
 /* ---- 日期/周次计算与系统日程同步 ---- */
@@ -492,7 +614,9 @@ int tt_course_sync_to_calendar(const tt_course_table *tbl)
             batch[count].start = cal_at(y, m, d, sh, sm);
             batch[count].end = cal_at(y, m, d, eh, em);
             batch[count].field6 = 0u;
-            batch[count].field7 = 10u; /* 课前 10 分钟提醒 */
+            batch[count].options=tbl->settings;
+            batch[count].has_options=1;
+            batch[count].field7 = tbl->settings.reminder_on && tbl->settings.count ? tbl->settings.times[0] : 0u;
             count++;
         }
     }
