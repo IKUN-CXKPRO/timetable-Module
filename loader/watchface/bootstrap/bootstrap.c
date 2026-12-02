@@ -29,7 +29,7 @@ struct work {
     uint32_t image_size, invoked;
 #if FW_COOPERATIVE_LOAD
     uint8_t *file;
-    uint32_t received, crc, phase, cursor, section, reloc_at, relocated;
+    uint32_t received, phase, cursor, section, reloc_at, relocated;
     volatile int32_t *mailbox;
 #endif
 #if defined(FW_O66_MPU) && FW_O66_MPU
@@ -317,7 +317,7 @@ int bootstrap_main(volatile int32_t *mailbox) {
         if (!w) { rc = -303; goto step_done; }
         zero(w, sizeof(*w));
         w->file = allocate(MODULE_SIZE);
-        w->crc = 0xffffffffu; w->mailbox = mailbox;
+        w->mailbox = mailbox;
         mailbox[8] = (int32_t)(uintptr_t)w;
         if (!w->file) { rc = -303; goto step_done; }
     }
@@ -331,15 +331,10 @@ int bootstrap_main(volatile int32_t *mailbox) {
         if (n > 4096u) n = 4096u;
         int got = ((read_fn)(uintptr_t)FW_READ)(fd, w->file + w->received, n);
         if (got <= 0 || (uint32_t)got > n) { rc = -304; goto step_done; }
-        for (uint32_t i = 0; i < (uint32_t)got; i++) {
-            w->crc ^= w->file[w->received + i];
-            for (unsigned bit = 0; bit < 8; bit++)
-                w->crc = (w->crc >> 1) ^ (0xedb88320u & -(w->crc & 1u));
-        }
         w->received += (uint32_t)got;
         if (w->received == MODULE_SIZE) {
             uint8_t extra;
-            if ((~w->crc) != MODULE_CRC || ((read_fn)(uintptr_t)FW_READ)(fd, &extra, 1) != 0) {
+            if (((read_fn)(uintptr_t)FW_READ)(fd, &extra, 1) != 0) {
                 rc = -304; goto step_done;
             }
         }

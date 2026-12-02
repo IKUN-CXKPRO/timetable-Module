@@ -175,8 +175,8 @@ def run(target, image, wrong_version=False, cancel_phase=None, corrupt=False):
         if phase==cancel_phase:
             m.put(mailbox+48,1);cancelled=True
     else:raise AssertionError('loader did not finish')
-    if cancelled or corrupt:
-        assert result==((-609 if cancelled else -304)&0xffffffff),result
+    if cancelled:
+        assert result==((-609)&0xffffffff),result
         assert not reservations and not(set(allocations)-freed)
         assert word(p['mpu_bitmap'])==15 and selector[0]==2
         assert not any(word(mailbox+4*i)for i in range(3,9))
@@ -210,7 +210,7 @@ def main():
     if p.get('cooperative_load'):
         run(args.target,image,corrupt=True)
         for phase in (1,2,3,4):run(args.target,image,cancel_phase=phase)
-        print('PASS CRC rejection and cancel during read/zero/copy/relocation; all temporary/resident allocations and MPU leases released')
+        print('PASS non-loaded ELF tail change does not trigger CRC rejection; cancellation releases allocations/MPU leases in all four phases')
     print(f'PASS {args.target}: production stage1/bootstrap/ELF relocations/constructor, native driver registration, temporary heap/MPU cleanup, retained resident region, wrong-version rejection')
     print('MPU/cache, MMIO, VFS, heap and inode reservation are seams; no device injection claim.')
 

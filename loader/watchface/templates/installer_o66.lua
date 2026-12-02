@@ -205,7 +205,7 @@ local native_loader = (function()
                     steps = steps + 1
                     check(steps <= 2048, "加载步骤超限")
                     local phase, completed = word(mailbox + 36), word(mailbox + 40)
-                    local names = {"读取并校验课表模块", "准备模块内存", "复制模块内容", "重定位模块"}
+                    local names = {"读取课表模块", "准备模块内存", "复制模块内容", "重定位模块"}
                     local detail
                     if phase == 4 then detail = string.format("已处理 %d 项", completed)
                     else
