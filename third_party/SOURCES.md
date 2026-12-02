@@ -102,3 +102,14 @@ Chaos 与 Canopus 均为 AGPL-3.0-only。本项目沿用 AGPL-3.0-only（见根�
 - Connect 沿用上述 ChaosConnect 组件，日程缓存更新沿用本项目 N67 实现，通知沿用
   Canopus 消息构造方式。O66 的 L2、VFS、旧 nanopb、日程和通知绑定按用户提供的精确
   3.1.33 AP 针对性提取，未混用 Canopus 3.1.28 的函数地址；研究目录保持只读。
+
+## O66 / 3.1.28
+
+- 复用既有 O66 3.1.33 UI、日程刷新、Connect 和通知实现，独立配置精确 3.1.28 ABI。
+- MC `ELF/scripts/match_o66.py` 及对应 `body-matches.json` 提供两版完整函数对应证据；
+  Canopus 精确 3.1.28 的通知、L2、应用和加载资料用于核对。旧 Canopus UI 包有错名与
+  代际冲突，实际使用精确 AP 原语及现有 O66 v9 ABI。保留 AGPL-3.0-only。
+- 固件 SHA-256 为 `fb726472416e99ba11d1c20ce8f0d4f0831a6e9a673d63bb5918e2c3921d8845`。
+  来源与验证范围见 `firmwares/o66-3.1.28/README.md`，未作真机验证。
+- O66 bootstrap 的 Thumb 分支重定位复用已内嵌的 `loader/watchface/n67/canopus_arm_reloc.*`，
+  延续上述 Canopus 固定版本及 AGPL-3.0-only 来源；保留 O66 的可执行节与 Thumb 目标校验。

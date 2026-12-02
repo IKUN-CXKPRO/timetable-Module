@@ -7,7 +7,7 @@
 | Xiaomi Smart Band 10 Pro（P67） | 3.101.043 | `p67-3.101.043` |
 | Xiaomi Smart Band 11（Q66） | 4.100.188 / 4.100.179 | `q66-4.100.188` / `q66-4.100.179` |
 | Xiaomi Smart Band 9 Pro（N67） | 3.1.190 | `n67-3.1.190` |
-| Xiaomi Smart Band 10（O66） | 3.1.33 | `o66-3.1.33` |
+| Xiaomi Smart Band 10（O66） | 3.1.28 / 3.1.33 | `o66-3.1.28` / `o66-3.1.33` |
 
 1.0.1 新增课程提醒时间多选、闹钟与倒计时设置入口，插件为 0.1.5。
 完整选项能同步及写入日程 DB；原生多次提醒和闹钟/倒计时触发尚未接通。
@@ -20,7 +20,8 @@ python3 build.py --list-targets                 # 列出已适配目标
 python3 build.py --target p67-3.101.043       # 编译 + 打包
 python3 build.py --target q66-4.100.179         # Band 11 / .179
 python3 build.py --target n67-3.1.190           # Band 9 Pro
-python3 build.py --target o66-3.1.33            # Band 10
+python3 build.py --target o66-3.1.28            # Band 10 / .28
+python3 build.py --target o66-3.1.33            # Band 10 / .33
 python3 build.py --device q66 --universal       # Q66 两个固件合成一个安装包
 python3 build.py --all
 python3 build.py --target p67-3.101.043 --clean
@@ -41,7 +42,7 @@ dist/p67-3.101.043/
 
 容器内 3 个资源，统一在 `_lua/xiaomi-band-10-pro-3.101.043/` 下（= 运行期 `SCRIPT_PATH`）：`main.lua`、`timetable-p67-3.101.043.elf`（模块）、`timetable_icon.bin`。
 其它目标输出到各自的 `dist/<target-id>/`。N67 安装包包含 6 个资源，额外携带 stage1、stage2 和精确固件加载配置。
-O66 包含 5 个资源，复用 MC 分阶段安装器，UI 使用 Q66 的窄屏布局；支持插件同步、原生日程刷新和操作结果通知。详见 [O66 适配说明](firmwares/o66-3.1.33/README.md)。
+O66 包含 5 个资源，复用 MC 分阶段安装器，UI 使用 Q66 的窄屏布局；支持插件同步、原生日程刷新和操作结果通知。详见 [O66 3.1.28 说明](firmwares/o66-3.1.28/README.md) 和 [3.1.33 说明](firmwares/o66-3.1.33/README.md)。
 
 ## 同机型多固件单安装包
 
@@ -55,8 +56,9 @@ python3 verification/check_artifacts.py q66
 Q66 包含 4.100.179 和 4.100.188 各自的 ELF/bootstrap；Lua 解析模块名中的机型与固件，
 显示适配列表，读取运行版本后选择对应资源。版本未知或不支持时不执行注入，既有精确 Build 校验保留。
 原 `--device q66` 仍分别生成每个固件的独立包；`--universal` 必须配合 `--device`。
-P67 使用 `--device p67`；当前 N67/O66 只有一个固件，单包模式也可使用。
-新增多个固件时需要使用同一加载器系列；当前多固件路由支持 Q66 bootstrap 和 P67 insmod 系列。
+P67 使用 `--device p67`；O66 使用 `--device o66 --universal` 将 3.1.28 / 3.1.33 合成一个包，输出 `dist/o66/timetable-o66-installer.bin`。
+N67 当前只有一个固件，单包模式也可使用。
+新增多个固件时需要使用同一加载器系列；当前多固件路由支持 Q66 bootstrap、O66 staged 和 P67 insmod 系列。
 
 所有设备模块统一命名为 `timetable-<model>-<firmware>.elf`，包括构建产物、容器资源和设备暂存路径。
 例如 `timetable-p67-3.101.043.elf`、`timetable-q66-4.100.179.elf`、

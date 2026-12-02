@@ -151,7 +151,7 @@ project/
 | P67 / 手环 10 Pro | `p67-3.101.043` | 336×480 | `p67` | `insmod`（默认） |
 | Q66 / 手环 11 | `q66-4.100.179`、`q66-4.100.188` | 212×520 | `q66` | `band11-bootstrap` |
 | N67 / 手环 9 Pro | `n67-3.1.190` | 336×480 | `p67` | `n67-staged` |
-| O66 / 手环 10 | `o66-3.1.33` | 212×520 | `q66` | `o66-staged` |
+| O66 / 手环 10 | `o66-3.1.28`、`o66-3.1.33` | 212×520 | `q66` | `o66-staged` |
 
 ### 4.3 固件 `firmwares/<target-id>/profile.toml`
 
@@ -240,7 +240,7 @@ dist/p67-3.101.043/
 
 Lua 从 ELF 文件名提取机型和固件，显示适配列表并选择匹配资源。它不是通过文件名生成 Symbol：每个 ELF 仍必须单独使用该固件的 ABI 编译。Q66 的每个 ELF 配对自己的 bootstrap；未知或缺失版本不注入。Q66 保留精确 Build 检查，N67 当前按 ROM 中的 `3.1.190` 版本判断。
 
-当前多固件聚合路由支持 `insmod` 和 `band11-bootstrap`。N67/O66 可生成当前单固件的设备包；将来登记第二个固件时还需扩展对应路由。不同 loader family、同版本多个 Build 均不能直接聚合。
+当前多固件聚合路由支持 `insmod`、`band11-bootstrap` 和 `o66-staged`。O66 的每个固件独立携带 ELF、stage1 和 bootstrap；使用 `--device o66 --universal` 生成双固件安装包。N67 可生成当前单固件的设备包，将来登记第二个固件时还需扩展对应路由。不同 loader family、同版本多个 Build 均不能直接聚合。
 
 ## 6. 加载器与原生应用生命周期
 
