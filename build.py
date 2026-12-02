@@ -372,7 +372,13 @@ def build_band11_bootstrap(target: Target, module_elf: Path) -> bytes:
     flags = list(ARM_FLAGS) + ["-fPIC", "-Os", "-ffunction-sections", "-fdata-sections", "-Wall", "-Wextra"]
     flags += [f"-D{k}={v}" for k, v in defines.items()]
     run([clang, *flags, "-c", str(boot_src), "-o", str(obj)], "编译 Band 11 bootstrap")
-    run([ld, "--gc-sections", "-T", str(boot_ld), str(obj), "-o", str(elf)], "链接 Band 11 bootstrap")
+    objects = [obj]
+    if ldr.get("loader_family") == "o66-staged":
+        reloc = out / "arm_reloc.o"
+        run([clang, *flags, "-c", str(ROOT / "loader/watchface/n67/canopus_arm_reloc.c"),
+             "-o", str(reloc)], "编译 O66 Thumb 重定位组件")
+        objects.append(reloc)
+    run([ld, "--gc-sections", "-T", str(boot_ld), *map(str, objects), "-o", str(elf)], "链接 Band 11 bootstrap")
     run([objcopy, "-O", "binary", str(elf), str(bin_path)], "提取 bootstrap.bin")
     return bin_path.read_bytes()
 

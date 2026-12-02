@@ -6,6 +6,9 @@
  * 读取 /data/timetable/timetable-<model>-<firmware>.elf，重定位 ET_REL ARM 段，刷新 I/D 缓存并调用 .init_array。
  */
 #include <stdint.h>
+#if defined(FW_O66_MPU) && FW_O66_MPU
+#include "../n67/canopus_arm_reloc.h"
+#endif
 
 #define REG32(p) (*(volatile uint32_t *)(uintptr_t)(p))
 
@@ -184,6 +187,12 @@ static int load_module(struct work *w, const uint8_t *file, uint32_t length) {
                 if (!(sections[s->info].flags & 4u) || !(sections[symbol->section].flags & 4u) ||
                     (lo & 0xf800u) != 0xf000u || (hi & 0xd000u) != (kind == 10 ? 0xd000u : 0x9000u) ||
                     (kind == 10 && !(value & 1u))) return -406;
+#if defined(FW_O66_MPU) && FW_O66_MPU
+                /* Reuse the complete Canopus branch relocation primitive
+                 * already used by the N67 loader. Preserve endpoint guards. */
+                (void)sign;
+                if (canopus_arm_rel_apply(kind, place, value, p) != CANOPUS_RELOC_OK) return -406;
+#else
                 uint32_t bits = (sign << 24) | ((1u ^ ((hi >> 13) & 1u) ^ sign) << 23) |
                                 ((1u ^ ((hi >> 11) & 1u) ^ sign) << 22) | ((lo & 1023u) << 12) | ((hi & 2047u) << 1);
                 int32_t addend = (int32_t)(bits << 7) >> 7;
@@ -194,6 +203,7 @@ static int load_module(struct work *w, const uint8_t *file, uint32_t length) {
                 hi = (hi & 0xd000u) | ((1u ^ ((bits >> 23) & 1u) ^ sign) << 13) |
                      ((1u ^ ((bits >> 22) & 1u) ^ sign) << 11) | ((bits >> 1) & 2047u);
                 put32(place, lo | (hi << 16));
+#endif
             } else if (kind == 42) {
                 int32_t addend = (int32_t)(before << 1) >> 1;
                 put32(place, (before & 0x80000000u) | ((value + (uint32_t)addend - p) & 0x7fffffffu));
