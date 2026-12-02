@@ -348,6 +348,9 @@ def build_band11_bootstrap(target: Target, module_elf: Path) -> bytes:
         "FW_CACHE_BARRIER": f'0x{int(ldr["cache_barrier"]):08x}u',
         "FW_CACHE_I_INVALIDATE": f'0x{int(ldr["cache_i_invalidate"]):08x}u',
     }
+    if ldr.get("cooperative_load"):
+        defines["FW_COOPERATIVE_LOAD"] = "1u"
+        defines["FW_LSEEK"] = f'0x{int(ldr["fw_lseek"]):08x}u'
     if ldr.get("loader_family") == "o66-staged":
         defines.update({
             "FW_O66_MPU": "1u",
@@ -370,6 +373,7 @@ def build_band11_bootstrap(target: Target, module_elf: Path) -> bytes:
     boot_src = ROOT / "loader" / "watchface" / "bootstrap" / "bootstrap.c"
     boot_ld = ROOT / "loader" / "watchface" / "bootstrap" / "bootstrap.ld"
     flags = list(ARM_FLAGS) + ["-fPIC", "-Os", "-ffunction-sections", "-fdata-sections", "-Wall", "-Wextra"]
+    if ldr.get("cooperative_load"): flags.append("-mrestrict-it")
     flags += [f"-D{k}={v}" for k, v in defines.items()]
     run([clang, *flags, "-c", str(boot_src), "-o", str(obj)], "编译 Band 11 bootstrap")
     objects = [obj]
@@ -435,6 +439,8 @@ def build_o66_stage1(target: Target, stage2_bytes: bytes) -> bytes:
         "FW_CACHE_I_INVALIDATE": f'0x{int(ldr["cache_i_invalidate"]):08x}u',
     }
 
+    if ldr.get("cooperative_load"):
+        defines["FW_COOPERATIVE_LOAD"] = "1u"
     obj = out / "o66_stage1.o"
     elf = out / "o66_stage1.elf"
     bin_path = out / "stage1.bin"

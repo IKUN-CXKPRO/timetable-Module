@@ -19,12 +19,12 @@ from o66_addresses import address_map
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(target, image, wrong_version=False):
+def run(target, image, wrong_version=False, cancel_phase=None, corrupt=False):
     profile = tomllib.loads((ROOT/'firmwares'/target/'profile.toml').read_text())
     assert hashlib.sha256(image).hexdigest() == profile['firmware_sha256']
     p = profile['loader']
     a = address_map(target)
-    m = Machine(image, False, flash=0xc100000 if target.startswith('n66-') else 0xc0a0000)
+    m = Machine(image, False, flash=0xc100000 if target.startswith('n66-') else 0xc0a0000,cpu=UC_CPU_ARM_CORTEX_M33)
     u = m.u
     u.mem_map(0x3c330000, 0xcc0000)
     u.mem_map(0xe000e000, 0x2000)
@@ -37,6 +37,10 @@ def run(target, image, wrong_version=False):
         '/data/timetable/bootstrap.bin': (out/'bootstrap/bootstrap.bin').read_bytes(),
         '/data/timetable/'+module_name: (out/module_name).read_bytes(),
     }
+    if corrupt:
+        path='/data/timetable/'+module_name
+        files[path]=files[path][:-1]+bytes([files[path][-1]^1])
+    cooperative = p.get('cooperative_load',False)
     code, mailbox = 0x20100000, 0x20110000
     stage = bytearray((out/'o66_stage1/stage1.bin').read_bytes())
     struct.pack_into('<I', stage, 8, mailbox)
@@ -111,6 +115,11 @@ def run(target, image, wrong_version=False):
         fds[r(uc, 0)][1] += len(data)
         return len(data)
 
+    def seek_file(uc):
+        fd, low, high = r(uc,0), r(uc,2), uc.reg_read(UC_ARM_REG_R3)
+        assert high==0 and word(uc.reg_read(UC_ARM_REG_SP))==0
+        fds[fd][1]=low;uc.reg_write(UC_ARM_REG_R1,0);return low
+
     def close_file(uc):
         del fds[r(uc, 0)]
         return 0
@@ -131,6 +140,7 @@ def run(target, image, wrong_version=False):
                     p['fw_read']&~1: read_file, p['fw_close']&~1: close_file,
                     a(0xc4e10a8): memset, a(0xc390e10): lambda uc: 0,
                     a(0xc390b2c): lambda uc: 0, a(0xc529218): reserve})
+    if cooperative:m.hooks[p['fw_lseek']&~1]=seek_file
     def mpu_alloc(uc):
         bitmap=word(p['mpu_bitmap'])
         region=next(i for i in range(8) if not bitmap&(1<<i))
@@ -145,15 +155,36 @@ def run(target, image, wrong_version=False):
                     p['cache_d_clean']&~1:lambda uc:0,p['cache_barrier']&~1:lambda uc:0,
                     p['cache_i_invalidate']&~1:lambda uc:0})
     trace = deque(maxlen=16)
-    u.hook_add(UC_HOOK_CODE, lambda uc, addr, size, data: trace.append(addr))
-    u.reg_write(UC_ARM_REG_SP, 0x20060000)
-    u.reg_write(UC_ARM_REG_LR, RETURN|1)
-    try:
-        u.emu_start(code|1, RETURN, count=40000000)
-    except Exception:
-        print('ARM trace', [hex(addr) for addr in trace]); raise
-    assert u.reg_read(UC_ARM_REG_PC) == RETURN, list(map(hex, trace))
-    result = word(mailbox)
+    count=[0]; peak=0; phases=set(); cancelled=False
+    def observe(uc,addr,size,data):trace.append(addr);count[0]+=1
+    u.hook_add(UC_HOOK_CODE,observe)
+    for step in range(2049):
+        count[0]=0
+        u.reg_write(UC_ARM_REG_XPSR,0x01000000)
+        u.reg_write(UC_ARM_REG_SP,0x20060000);u.reg_write(UC_ARM_REG_LR,RETURN|1)
+        try:u.emu_start(code|1,RETURN,count=600000 if cooperative else 40000000)
+        except Exception:
+            print('ARM trace',[hex(addr)for addr in trace]);raise
+        assert u.reg_read(UC_ARM_REG_PC)==RETURN,('slice exceeded UI budget',step,list(map(hex,trace)))
+        peak=max(peak,count[0]);result=word(mailbox)
+        assert not fds, 'file descriptor crossed exec/task boundary'
+        if result!=1:break
+        assert cooperative
+        phase=word(mailbox+36);phases.add(phase)
+        assert word(mailbox+16)!=0 and word(mailbox+32)!=0,'pending state was freed'
+        if phase==cancel_phase:
+            m.put(mailbox+48,1);cancelled=True
+    else:raise AssertionError('loader did not finish')
+    if cancelled or corrupt:
+        assert result==((-609 if cancelled else -304)&0xffffffff),result
+        assert not reservations and not(set(allocations)-freed)
+        assert word(p['mpu_bitmap'])==15 and selector[0]==2
+        assert not any(word(mailbox+4*i)for i in range(3,9))
+        return
+    if cooperative and not wrong_version:
+        assert result == 0, (hex(result), step, phases, list(map(hex,trace)))
+        assert phases=={1,2,3,4} and step>100,(phases,step)
+        print(f'PASS bounded slices: {step+1} returns to UI, peak {peak} ARM instructions/exec')
     if wrong_version:
         assert result == (-602)&0xffffffff and not allocations and not opened
         return
@@ -175,6 +206,11 @@ def main():
     image = args.image.read_bytes()
     run(args.target, image)
     run(args.target, image, wrong_version=True)
+    p=tomllib.loads((ROOT/'firmwares'/args.target/'profile.toml').read_text())['loader']
+    if p.get('cooperative_load'):
+        run(args.target,image,corrupt=True)
+        for phase in (1,2,3,4):run(args.target,image,cancel_phase=phase)
+        print('PASS CRC rejection and cancel during read/zero/copy/relocation; all temporary/resident allocations and MPU leases released')
     print(f'PASS {args.target}: production stage1/bootstrap/ELF relocations/constructor, native driver registration, temporary heap/MPU cleanup, retained resident region, wrong-version rejection')
     print('MPU/cache, MMIO, VFS, heap and inode reservation are seams; no device injection claim.')
 

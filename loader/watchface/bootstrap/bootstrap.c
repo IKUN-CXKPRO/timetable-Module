@@ -27,6 +27,11 @@ struct work {
     struct mapped_section sections[64];
     uint8_t *image;
     uint32_t image_size, invoked;
+#if FW_COOPERATIVE_LOAD
+    uint8_t *file;
+    uint32_t received, crc, phase, cursor, section, reloc_at, relocated;
+    volatile int32_t *mailbox;
+#endif
 #if defined(FW_O66_MPU) && FW_O66_MPU
     uint32_t lease_region, lease_owned, lease_active, lease_prior_base;
 #endif
@@ -137,6 +142,9 @@ static int load_module(struct work *w, const uint8_t *file, uint32_t length) {
         h->shnum < 2 || h->shnum > 64 || h->shentsize != 40 || h->shoff % 4 ||
         !span(h->shoff, (uint32_t)h->shnum * 40u, length)) return -401;
     sections = (const void *)(file + h->shoff);
+#if FW_COOPERATIVE_LOAD
+    if (w->phase == 0) {
+#endif
     for (uint32_t i = 1; i < h->shnum; i++) {
         const struct elf_section *s = sections + i;
         if (s->type != 8 && !span(s->offset, s->size, length)) return -402;
@@ -154,6 +162,43 @@ static int load_module(struct work *w, const uint8_t *file, uint32_t length) {
 #if defined(FW_O66_MPU) && FW_O66_MPU
     if (map_o66_mpu(w) != 0) return -403;
 #endif
+#if FW_COOPERATIVE_LOAD
+        w->phase = 1;
+    }
+    if (w->phase == 1) {
+        uint32_t n = w->image_size - w->cursor;
+        if (n > 4096u) n = 4096u;
+        zero(w->image + w->cursor, n);
+        w->cursor += n;
+        w->mailbox[9] = 2; w->mailbox[10] = w->cursor; w->mailbox[11] = w->image_size;
+        if (w->cursor == w->image_size) { w->phase = 2; w->section = 1; w->cursor = 0; }
+        return 1;
+    }
+    if (w->phase == 2) {
+        while (w->section < h->shnum) {
+            const struct elf_section *s = sections + w->section;
+            if ((s->flags & 2u) && s->size) {
+                uint8_t *dest = w->image + w->sections[w->section].offset;
+                w->sections[w->section].address = (uint32_t)(uintptr_t)dest -
+                    ((s->flags & 4u) ? FW_MEMORY_CODE_ALIAS_DELTA : 0u);
+                if (s->type != 8) {
+                    uint32_t n = s->size - w->cursor;
+                    if (n > 4096u) n = 4096u;
+                    copy(dest + w->cursor, file + s->offset + w->cursor, n);
+                    w->cursor += n;
+                    if (w->cursor < s->size) return 1;
+                }
+            }
+            w->section++; w->cursor = 0;
+            w->mailbox[9] = 3; w->mailbox[10] = w->section; w->mailbox[11] = h->shnum;
+            return 1;
+        }
+        w->phase = 3; w->section = 1;
+    }
+    uint32_t remaining = 128u;
+    for (uint32_t i = w->section; i < h->shnum; i++) {
+        w->section = i;
+#else
     zero(w->image, w->image_size);
     for (uint32_t i = 1; i < h->shnum; i++) {
         const struct elf_section *s = sections + i;
@@ -163,13 +208,28 @@ static int load_module(struct work *w, const uint8_t *file, uint32_t length) {
         if (s->type != 8) copy(dest, file + s->offset, s->size);
     }
     for (uint32_t i = 1; i < h->shnum; i++) {
+#endif
         const struct elf_section *s = sections + i;
         if (s->type != 9) { if (s->type == 4) return -404; continue; }
         if (s->info >= h->shnum || !(sections[s->info].flags & 2u)) continue;
         if (s->link >= h->shnum || s->entsize != 8 || s->size % 8) return -404;
         const struct elf_section *table = sections + s->link;
         if (table->type != 2 || table->entsize != 16 || table->size % 16) return -404;
-        for (uint32_t j = 0; j < s->size; j += 8) {
+#if FW_COOPERATIVE_LOAD
+        uint32_t first = w->reloc_at;
+        w->reloc_at = 0;
+#else
+        uint32_t first = 0;
+#endif
+        for (uint32_t j = first; j < s->size; j += 8) {
+#if FW_COOPERATIVE_LOAD
+            if (!remaining--) {
+                w->reloc_at = j;
+                w->mailbox[9] = 4; w->mailbox[10] = w->relocated;
+                return 1;
+            }
+            w->relocated++;
+#endif
             const struct elf_rel *r = (const void *)(file + s->offset + j);
             uint32_t kind = r->info & 255u, index = r->info >> 8;
             if (!kind) continue;
@@ -241,6 +301,63 @@ static int load_module(struct work *w, const uint8_t *file, uint32_t length) {
 
 __attribute__((used, noinline))
 int bootstrap_main(volatile int32_t *mailbox) {
+#if FW_COOPERATIVE_LOAD
+    typedef int (*open_fn)(const char *, int, ...);
+    typedef int (*read_fn)(int, void *, uint32_t);
+    typedef int64_t (*seek_fn)(int, int64_t, int);
+    typedef int (*close_fn)(int);
+    struct work *w = (void *)(uintptr_t)(uint32_t)mailbox[8];
+    int fd = -1, rc = -301;
+    if (!identity((const char *)FW_VERSION_ADDR, FW_EXPECTED_VERSION)) { rc = -201; goto step_done; }
+    if (mailbox[12]) { rc = -609; goto step_done; }
+    if (!w) {
+        fd = ((open_fn)(uintptr_t)FW_OPEN)(TT_DEV_PATH, 1);
+        if (fd >= 0) { rc = -515; goto step_done; }
+        w = allocate(sizeof(*w));
+        if (!w) { rc = -303; goto step_done; }
+        zero(w, sizeof(*w));
+        w->file = allocate(MODULE_SIZE);
+        w->crc = 0xffffffffu; w->mailbox = mailbox;
+        mailbox[8] = (int32_t)(uintptr_t)w;
+        if (!w->file) { rc = -303; goto step_done; }
+    }
+    if (w->received < MODULE_SIZE) {
+        /* Each exec has its own file table: reopen/seek/close within the slice. */
+        fd = ((open_fn)(uintptr_t)FW_OPEN)(TT_ELF_PATH, 1);
+        if (fd < 0 || ((seek_fn)(uintptr_t)FW_LSEEK)(fd, w->received, 0) != w->received) {
+            rc = -304; goto step_done;
+        }
+        uint32_t n = MODULE_SIZE - w->received;
+        if (n > 4096u) n = 4096u;
+        int got = ((read_fn)(uintptr_t)FW_READ)(fd, w->file + w->received, n);
+        if (got <= 0 || (uint32_t)got > n) { rc = -304; goto step_done; }
+        for (uint32_t i = 0; i < (uint32_t)got; i++) {
+            w->crc ^= w->file[w->received + i];
+            for (unsigned bit = 0; bit < 8; bit++)
+                w->crc = (w->crc >> 1) ^ (0xedb88320u & -(w->crc & 1u));
+        }
+        w->received += (uint32_t)got;
+        if (w->received == MODULE_SIZE) {
+            uint8_t extra;
+            if ((~w->crc) != MODULE_CRC || ((read_fn)(uintptr_t)FW_READ)(fd, &extra, 1) != 0) {
+                rc = -304; goto step_done;
+            }
+        }
+        mailbox[9] = 1; mailbox[10] = w->received; mailbox[11] = MODULE_SIZE;
+        rc = 1; goto step_done;
+    }
+    rc = load_module(w, w->file, MODULE_SIZE);
+step_done:
+    if (fd >= 0) ((close_fn)(uintptr_t)FW_CLOSE)(fd);
+    if (rc == 1) { mailbox[0] = rc; return rc; }
+    if (w) {
+        if (!w->invoked) release_image(w);
+        else { mailbox[1] = (int32_t)(uintptr_t)w->image; mailbox[2] = (int32_t)w->image_size; }
+        release(w->file); release(w); mailbox[8] = 0;
+    }
+    mailbox[0] = rc;
+    return rc;
+#else
     typedef int (*open_fn)(const char *, int, ...);
     typedef int (*read_fn)(int, void *, uint32_t);
     typedef int (*close_fn)(int);
@@ -280,6 +397,7 @@ done:
     }
     release(file); release(w); mailbox[0] = rc;
     return rc;
+#endif
 }
 
 __attribute__((naked, used, section(".text.entry")))

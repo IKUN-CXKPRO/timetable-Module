@@ -32,6 +32,8 @@ image_format = "lvgl8-rgb565a8"
 [loader]
 elf_type = "ET_REL"
 loader_family = "o66-staged"
+cooperative_load = true
+fw_lseek = 205075517
 max_module_size = 524288
 lua_version = "Lua 5.4"
 identity_path = "/etc/build.prop"

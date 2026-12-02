@@ -33,7 +33,11 @@ end)()
 
 local native_loader = (function()
     local M = {}
-    local owner, busy
+    local owner, busy, cancel_active
+
+    function M.cancel()
+        if cancel_active then cancel_active() end
+    end
 
     function M.release()
         if not busy then owner = nil end
@@ -71,11 +75,17 @@ local native_loader = (function()
             check(run(string.format("mw %08x=%08x", addr, value)), "写入内存失败")
         end
         local function write_words(addr, words)
-            for i, value in ipairs(words) do store(addr + (i - 1) * 4, value) end
+            for i, value in ipairs(words) do
+                store(addr + (i - 1) * 4, value)
+                if profile.cooperative_load and i % 16 == 0 then
+                    checkpoint(string.format("正在准备加载器\n%d/%d", i, #words))
+                end
+            end
         end
 
         local region, saved_selector, prior_base, prior_limit
         local cave, mailbox
+        local native_started, cancelled = false, false
 
         local function addr_of(value)
             local text = tostring(value)
@@ -107,6 +117,18 @@ local native_loader = (function()
                 region = nil
             end
             if saved_selector then store(profile.mpu_rnr, saved_selector); saved_selector = nil end
+        end
+
+        cancel_active = function()
+            cancelled = true
+            if native_started then
+                store(mailbox + 48, 1) -- cooperative native cancellation flag
+                check(run(string.format("exec 0x%08x", cave + 1)), "加载器清理命令失败")
+                check(word(mailbox) == 0xfffffd9f, "加载器尚未停止") -- -609
+                native_started = false
+            end
+            cleanup()
+            cancel_active = nil; busy = false; owner = nil
         end
 
         local function work()
@@ -145,6 +167,9 @@ local native_loader = (function()
             words[3] = mailbox
             local stage1_address = cave + 0x100
             write_words(stage1_address, words)
+            if profile.cooperative_load then
+                for i = 0, 12 do store(mailbox + i * 4, 0) end
+            end
             store(mailbox, 0x7ffffffe)
             write_words(cave, {
                 0x4803B510, 0x47984B03, 0x60104A01, 0xBF00BD10,
@@ -171,8 +196,29 @@ local native_loader = (function()
                 string.format("exec 0x%08x", profile.mpu_sync),
                 string.format("exec 0x%08x", cave + 1),
             }
+            native_started = profile.cooperative_load == true
             local executed = run(table.concat(commands, "; "))
             local result = word(mailbox)
+            if profile.cooperative_load then
+                local steps = 0
+                while executed and result == 1 do
+                    steps = steps + 1
+                    check(steps <= 2048, "加载步骤超限")
+                    local phase, completed = word(mailbox + 36), word(mailbox + 40)
+                    local names = {"读取并校验课表模块", "准备模块内存", "复制模块内容", "重定位模块"}
+                    local detail
+                    if phase == 4 then detail = string.format("已处理 %d 项", completed)
+                    else
+                        local total = word(mailbox + 44)
+                        detail = string.format("%d%%", total > 0 and math.floor(completed * 100 / total) or 0)
+                    end
+                    checkpoint("正在加载课程表\n" .. (names[phase] or "准备中") .. "\n" .. detail)
+                    check(not cancelled, "安装已取消")
+                    executed = run(string.format("exec 0x%08x", cave + 1))
+                    result = word(mailbox)
+                end
+                if result ~= 1 and result ~= 0x7ffffffe then native_started = false end
+            end
             check(result ~= 0x7ffffffe, "第一阶段未响应")
             if result >= 0x80000000 then result = result - 0x100000000 end
             check(executed and result == 0, "模块加载失败，错误码：" .. result)
@@ -181,9 +227,11 @@ local native_loader = (function()
 
         check(not busy, "正在安装，请稍候"); busy = true
         local ok, result = pcall(work)
-        local cleaned, cleanup_error = pcall(cleanup)
+        local cleaned, cleanup_error = pcall(function()
+            if native_started then cancel_active() else cleanup() end
+        end)
         busy = false
-        if cleaned then owner = nil end
+        if cleaned then owner = nil; cancel_active = nil end
         if not cleaned then error("安装准备区清理失败：" .. tostring(cleanup_error), 0) end
         if not ok then error(result, 0) end
         return result
@@ -261,6 +309,16 @@ local runner = progress.new(lvgl, function(text) view:set_status(text) end, func
         view:set_status("安装失败\n" .. tostring(msg))
     end
 end)
+
+if PROFILE.cooperative_load and lvgl.EVENT and lvgl.EVENT.DELETE and type(view.root.onevent) == "function" then
+    view.root:onevent(lvgl.EVENT.DELETE, function()
+        -- Stop the coroutine before reclaiming the state it suspended with.
+        runner.cancel()
+        local ok, err = pcall(native_loader.cancel)
+        if not ok then print("[timetable-loader] 清理失败：" .. tostring(err)) end
+        busy = false
+    end)
+end
 
 view:on_click(function()
     if busy or not ready then return end

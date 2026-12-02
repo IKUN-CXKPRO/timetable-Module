@@ -12,6 +12,7 @@ import watchface_container as container
 STUBS=rb'''
 SCRIPT_PATH='/res/'
 FILES={}; WRITES={}; READS={}; COMMANDS={}; LABELS={}; LOADED=false
+NATIVE_CALLS=0
 MEMORY={[0x20001008]=0x20002000,[0x20002000]=0x20003000,[0x20003010]=0x7ffffffe,[0x20003030]=BOOTWORD}
 local function native_open(path,mode)
     if path=='/dev/timetable' and not LOADED then return nil end
@@ -37,7 +38,17 @@ local function native_execute(command)
     if addr then FILES[path]=string.format('value=0x%08x',assert(MEMORY[tonumber(addr,16)],addr));return 0 end
     local at,value=command:match('^mw (%x+)=(%x+)$')
     if at then MEMORY[tonumber(at,16)]=tonumber(value,16);return 0 end
-    if O66 and command:find('exec 0x20003021',1,true) then MEMORY[0x20003f20]=0;LOADED=true end
+    if O66 and command:find('exec 0x20003021',1,true) then
+        NATIVE_CALLS=NATIVE_CALLS+1
+        if COOPERATIVE and MEMORY[0x20003f50]==1 then
+            MEMORY[0x20003f20]=0xfffffd9f
+        elseif COOPERATIVE and NATIVE_CALLS<220 then
+            MEMORY[0x20003f20]=1
+            MEMORY[0x20003f44]=math.min(4,1+math.floor(NATIVE_CALLS/55))
+            MEMORY[0x20003f48]=NATIVE_CALLS*128
+            MEMORY[0x20003f4c]=65536
+        else MEMORY[0x20003f20]=0;LOADED=true end
+    end
     if command:match('^exec 0x%x+ > ') then MEMORY[0x20003010]=0;LOADED=true end
     return 0
 end
@@ -54,7 +65,7 @@ local function object(parent,properties)
     function value:clear_flag() end
     function value:add_flag() end
     function value:set(changes) for k,v in pairs(changes) do self.properties[k]=v end end
-    function value:onevent(event,callback) if event==1 then INSTALL_CLICK=callback end end
+    function value:onevent(event,callback) if event==1 then INSTALL_CLICK=callback elseif event==2 then DELETE_CALLBACK=callback end end
     return value
 end
 package.preload.lvgl=function() return {
@@ -71,7 +82,7 @@ package.preload.lvgl=function() return {
 } end
 '''
 
-def check(path,version,build=None,identity=True,corrupt=False):
+def check(path,version,build=None,identity=True,corrupt=False,cancel=False):
     metadata=json.loads((path.parent/'build-info.json').read_text())
     if 'targets' not in metadata:
         metadata['targets']=[metadata.copy()]
@@ -85,6 +96,7 @@ def check(path,version,build=None,identity=True,corrupt=False):
     g=vm.globals();g[b'BOOTWORD']=struct.unpack_from('<I',resources[bootstrap])[0]
     g[b'OPEN_ADDRESS']=profile['loader']['io_open'];g[b'EXEC_ADDRESS']=profile['loader']['os_execute']
     g[b'O66']=o66
+    g[b'COOPERATIVE']=profile['loader'].get('cooperative_load',False)
     display=tomllib.loads((ROOT/'devices'/profile['device']/'display.toml').read_text())
     g[b'DISPLAY_WIDTH']=display['width'];g[b'DISPLAY_HEIGHT']=display['height']
     vm.execute(STUBS)
@@ -106,11 +118,20 @@ def check(path,version,build=None,identity=True,corrupt=False):
         assert all(t['firmware_version'] in status for t in metadata['targets']),status
     supported=identity and version in [t['firmware_version'] for t in metadata['targets']] and (o66 or build is None) and not corrupt
     g[b'INSTALL_CLICK']()
-    vm.execute(b'for n=1,100 do if not TIMER or TIMER.deleted then break end;TIMER.cb() end')
+    if cancel:
+        vm.execute(b'for n=1,80 do if NATIVE_CALLS>0 then break end;TIMER.cb() end')
+        assert g[b'NATIVE_CALLS']>0 and not g[b'LOADED']
+        g[b'DELETE_CALLBACK']()
+        assert g[b'TIMER'][b'deleted'] and not g[b'LOADED']
+        assert g[b'MEMORY'][profile['loader']['mpu_bitmap']]==15
+        assert g[b'MEMORY'][0x20003f20]==0xfffffd9f
+        return status
+    vm.execute(b'for n=1,500 do if not TIMER or TIMER.deleted then break end;TIMER.cb() end')
     if supported:
         filename=chosen['module_file'];data=g[b'FILES'][b'/data/timetable/'+filename.encode()]
         assert data==resources[filename]
         assert '安装完成' in g[b'STATUS'][b'properties'][b'text'].decode()
+        if profile['loader'].get('cooperative_load'):assert g[b'NATIVE_CALLS']==220
         reads=list(g[b'READS'].values())
         assert b'/res/'+bootstrap.encode() in reads
         if o66:
@@ -131,6 +152,7 @@ def main():
     versions=[t['firmware_version'] for t in metadata['targets']]
     for version in versions:check(path,version)
     check(path,'0.0.0');check(path,versions[0],identity=False)
+    if metadata['module_model']=='n66':check(path,versions[0],cancel=True)
     if metadata['module_model']=='q66':
         check(path,versions[0],corrupt=True)
         check(path,versions[0],build='wrong-build')

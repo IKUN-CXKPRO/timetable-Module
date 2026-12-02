@@ -25,7 +25,17 @@ int o66_stage1_main(volatile int32_t *mailbox) {
     int fd = -1, leased = 0, rc = -601;
     if (!mailbox) return rc;
     mailbox[0] = rc;
-
+#if FW_COOPERATIVE_LOAD
+    if (mailbox[4]) {
+        raw = (void *)(uintptr_t)(uint32_t)mailbox[4];
+        image = (void *)(uintptr_t)(uint32_t)mailbox[3];
+        region = (uint32_t)mailbox[5]; saved_selector = (uint32_t)mailbox[6];
+        prior_base = (uint32_t)mailbox[7]; leased = 1;
+        rc = CALL(int (*)(void), (uint32_t)(uintptr_t)image | 1u)();
+        goto done;
+    }
+    if (mailbox[12]) { rc = -609; goto done; }
+#endif
     rc = -602;
     if (!identity((const char *)(uintptr_t)FW_VERSION_ADDR, FW_EXPECTED_VERSION)) goto done;
 
@@ -69,8 +79,16 @@ int o66_stage1_main(volatile int32_t *mailbox) {
                                 FW_EXEC_ACCESS_ATTR, FW_EXEC_MEM_ATTR);
     if (rc) { rc = -607; goto done; }
     leased = 1;
+#if FW_COOPERATIVE_LOAD
+    mailbox[3] = (int32_t)(uintptr_t)image; mailbox[4] = (int32_t)(uintptr_t)raw;
+    mailbox[5] = region; mailbox[6] = saved_selector; mailbox[7] = prior_base;
+#endif
     rc = CALL(int (*)(void), base | 1u)();
 done:
+#if FW_COOPERATIVE_LOAD
+    if (rc == 1) { mailbox[0] = rc; return rc; }
+    for (unsigned i = 3; i <= 7; i++) mailbox[i] = 0;
+#endif
     if (region < FW_MPU_REGION_COUNT) {
         if (leased) {
             WORD(FW_MPU_RNR) = region;
