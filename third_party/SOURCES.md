@@ -113,3 +113,9 @@ Chaos 与 Canopus 均为 AGPL-3.0-only。本项目沿用 AGPL-3.0-only（见根�
   来源与验证范围见 `firmwares/o66-3.1.28/README.md`，未作真机验证。
 - O66 bootstrap 的 Thumb 分支重定位复用已内嵌的 `loader/watchface/n67/canopus_arm_reloc.*`，
   延续上述 Canopus 固定版本及 AGPL-3.0-only 来源；保留 O66 的可执行节与 Thumb 目标校验。
+
+## N66 / 3.1.35
+
+- 参考 Canopus `targets/xiaomi-band-9-3.1.32/` 的原生应用、LVGL v8、Connect、通知与 Loader ABI 资料；从用户提供的精确 3.1.35 AP 重新确定入口与结构差异，不混用 .32 地址。
+- 复用本项目 N67/Canopus v8 字体继承、卡片构造与 MC 属性映射，新增 `platform/backends/n66/` 的 RGB565 及 192×490 适配；日程复用 O66/N67 的 item28/list48 刷新流程；Loader 复用现有 O66 staged 与内嵌 Canopus 重定位核心。沿用 AGPL-3.0-only。
+- 精确目标资料放在 `firmwares/n66-3.1.35/`，未提交原始固件，未进行真机验证。

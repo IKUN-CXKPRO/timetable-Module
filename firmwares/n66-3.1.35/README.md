@@ -17,3 +17,19 @@ python3 build.py --target n66-3.1.35
 产物：`dist/n66-3.1.35/timetable-n66-3.1.35.elf` 和 `timetable-installer.bin`。
 
 未进行真机注入验证；主机 ARM 探针的硬件、堆、文件系统及定时器边界使用显式模拟，不能代替设备结果。
+
+验证命令（ARM 探针需 Unicorn / pyelftools / Capstone；Lua 入口需 lupa）：
+
+```sh
+python3 verification/check_artifacts.py n66-3.1.35
+python3 verification/probe_o66_loader.py --target n66-3.1.35 /path/to/vela_ap.bin
+python3 verification/probe_n66_ui.py /path/to/vela_ap.bin
+python3 verification/probe_phone_sync.py --target n66-3.1.35 /path/to/vela_ap.bin
+python3 verification/probe_q66_storage.py --target n66-3.1.35 /path/to/vela_ap.bin
+python3 verification/probe_notifications.py --target n66-3.1.35 /path/to/vela_ap.bin
+python3 verification/test_universal_installer.py dist/n66-3.1.35/timetable-installer.bin
+```
+
+已通过以上检查：完整 staged 加载链、构造器与 native driver 登记、原生应用登记与桌面元数据、首次/重复首页、字体继承和 RGB565 属性转换、列表时间确认、Connect 接收门控/取消/重连/异步卸载、真实 UnQLite 写入与回读、native nanopb/list/reminder 刷新、通知深拷贝及上下文生命周期。数据库峰值探针栈用量 1624 B。固件不匹配或缺失版本时，Lua 入口不写文件、不执行原生命令。
+
+上述探针运行生产 ARM 代码与对应固件指令，但 GUI 排版、字库引擎、VFS/堆、MPU/缓存、AES 与无线传输等边界按各脚本说明模拟。原生多次提醒、闹钟和倒计时触发仍保持主 README 中的既有限制。
