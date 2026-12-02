@@ -163,7 +163,8 @@ class ConnectTests(unittest.TestCase):
         self.request(0x21,struct.pack('<I',0)+b'new')
         self.assertEqual(self.request(0x22,struct.pack('<I',zlib.crc32(b'new')))[0],0)
         self.assertEqual(self.c.cc_test_sync_notices(),notices+1)
-        self.assertEqual(self.open_write('/data/timetable/courses.json',8192)[0],13)
+        self.assertEqual(self.open_write('/data/timetable/courses.json',8192)[0],0)
+        self.assertEqual(self.request(0x23)[0],0)
         self.assertEqual(self.open_write('/data/timetable/courses.json',0)[0],13)
 
     def test_transfer_failure_cancel_and_timeout_notices(self):
@@ -188,11 +189,12 @@ class ConnectTests(unittest.TestCase):
         self.assertEqual(self.c.cc_files_tick(15100),1)
         self.assertEqual(self.c.cc_test_sync_failures(),failures+2)
         self.request(1)
-        self.assertEqual(self.open_write('/data/timetable/courses.json',8192)[0],13)
-        self.assertEqual(self.c.cc_test_sync_failures(),failures+3)
+        self.assertEqual(self.open_write('/data/timetable/courses.json',8192)[0],0)
+        self.assertEqual(self.request(0x23)[0],0)
+        self.assertEqual(self.c.cc_test_sync_failures(),failures+2)
         self.assertEqual(self.open_write('/data/other.json',3)[0],0)
         self.request(0x23)
-        self.assertEqual(self.c.cc_test_sync_cancellations(),cancellations+2)
+        self.assertEqual(self.c.cc_test_sync_cancellations(),cancellations+3)
 
     def test_documented_hello_vector(self):
         expected_frame,expected_packet=[bytes.fromhex(line) for line in

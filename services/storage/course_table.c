@@ -2,6 +2,7 @@
  * course_table.c — 净室实现的课程表 JSON 解析、内置示例与系统日程同步
  */
 #include <stdint.h>
+#include "../../platform/abi/mini_inc/stdlib.h"
 
 #include "calendar_store.h"
 #include "course_table.h"
@@ -9,7 +10,7 @@
 #include "schedule_store.h"
 #include "timetable.h"
 
-#define JSON_BUF_CAP 8192
+#define JSON_INITIAL_CAP 8192u
 
 static const char s_builtin_json[] =
 "{\n"
@@ -49,7 +50,29 @@ static const char s_builtin_json[] =
 "  ]\n"
 "}\n";
 
-static char s_json_buf[JSON_BUF_CAP];
+/* The course file is parsed after the transfer is committed.  Grow these
+ * buffers with the file instead of imposing the old 8191-byte parser limit. */
+static char *s_json_buf;
+static uint32_t s_json_cap;
+static char *s_settings_json;
+static uint32_t s_settings_cap;
+
+static int json_reserve(char **buffer, uint32_t *capacity, uint32_t needed)
+{
+    uint32_t next;
+    char *grown;
+    if (needed <= *capacity) return 1;
+    next = *capacity ? *capacity : JSON_INITIAL_CAP;
+    while (next < needed) {
+        if (next > 0x7FFFFFFFu) return 0;
+        next *= 2u;
+    }
+    grown = (char *)realloc(*buffer, next);
+    if (!grown) return 0;
+    *buffer = grown;
+    *capacity = next;
+    return 1;
+}
 
 static void zero_mem(void *p, uint32_t n)
 {
@@ -414,17 +437,29 @@ int tt_course_table_load(tt_course_table *out)
     close_fn close_f = (close_fn)(uintptr_t)FW_CLOSE;
     int fd;
     uint32_t total = 0;
+    int failed = 0;
 
     if (out == 0) return -1;
     fd = open_f(TT_COURSE_JSON_PATH, 1); /* NuttX O_RDONLY = 1 */
     if (fd >= 0) {
-        while (total + 1u < JSON_BUF_CAP) {
-            int got = read_f(fd, s_json_buf + total, JSON_BUF_CAP - 1u - total);
-            if (got <= 0) break;
+        while (1) {
+            uint32_t available;
+            if (!json_reserve(&s_json_buf, &s_json_cap, total + 2u)) {
+                failed = 1;
+                break;
+            }
+            available = s_json_cap - 1u - total;
+            int got = read_f(fd, s_json_buf + total, available);
+            if (got < 0) {
+                failed = 1;
+                break;
+            }
+            if (got == 0) break;
             total += (uint32_t)got;
         }
-        s_json_buf[total] = '\0';
         (void)close_f(fd);
+        if (failed) return -1;
+        s_json_buf[total] = '\0';
     }
 
     if (total == 0u) {
@@ -435,7 +470,8 @@ int tt_course_table_load(tt_course_table *out)
             (void)write_f(fd, s_builtin_json, blen);
             (void)close_f(fd);
         }
-        c_strcpy(s_json_buf,JSON_BUF_CAP,s_builtin_json);
+        if (!json_reserve(&s_json_buf, &s_json_cap, blen + 1u)) return -1;
+        c_strcpy(s_json_buf, s_json_cap, s_builtin_json);
         parse_json(s_json_buf, blen, out);
         return 0;
     }
@@ -446,11 +482,14 @@ int tt_course_table_load(tt_course_table *out)
 
 /* Merge only managed settings, preserving the course JSON and other plugin
  * settings verbatim. Publish with fsync+rename so a failed save keeps the old file. */
-static char s_settings_json[JSON_BUF_CAP];
 typedef struct {uint32_t at;int full;} settings_writer;
 static void settings_bytes(settings_writer *w,const char *p,uint32_t n)
 {
-    if(n>=JSON_BUF_CAP-w->at){w->full=1;return;}
+    if (n > 0xFFFFFFFFu - w->at - 1u ||
+        !json_reserve(&s_settings_json, &s_settings_cap, w->at + n + 1u)) {
+        w->full=1;
+        return;
+    }
     for(uint32_t i=0;i<n;i++)s_settings_json[w->at++]=p[i];
 }
 static void settings_text(settings_writer *w,const char *s){settings_bytes(w,s,c_strlen(s));}
@@ -472,11 +511,13 @@ int tt_course_settings_save(const tt_course_settings *p)
     int source=((int (*)(const char *,int,...))(uintptr_t)FW_OPEN)(TT_COURSE_JSON_PATH,1);
     if(source<0)return -1;
     uint32_t length=0;int failed=0;
-    while(length+1<JSON_BUF_CAP){
-        int got=((int (*)(int,void *,uint32_t))(uintptr_t)FW_READ)(source,s_json_buf+length,JSON_BUF_CAP-1-length);
+    while(1){
+        uint32_t available;
+        if(!json_reserve(&s_json_buf,&s_json_cap,length+2u)){failed=1;break;}
+        available=s_json_cap-1u-length;
+        int got=((int (*)(int,void *,uint32_t))(uintptr_t)FW_READ)(source,s_json_buf+length,available);
         if(got<0){failed=1;break;}if(!got)break;length+=(uint32_t)got;
     }
-    if(length+1==JSON_BUF_CAP){char extra;int got=((int (*)(int,void *,uint32_t))(uintptr_t)FW_READ)(source,&extra,1);if(got!=0)failed=1;}
     if(((int (*)(int))(uintptr_t)FW_CLOSE)(source))failed=1;
     if(failed || !length)return -1;s_json_buf[length]=0;
     j_cur c={s_json_buf,length,0};

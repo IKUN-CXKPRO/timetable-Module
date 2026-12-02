@@ -795,7 +795,7 @@ static void ccf_handle_open_write(uint16_t req,
     }
     expected = ccf_get_u32(p + used);
     overwrite = p[used + 4u];
-    if(ccf_strcmp(path,"/data/timetable/courses.json")==0 && (expected==0||expected>8191u)){ccf_send(CCF_OP_OPEN_WRITE,req,CCF_ST_TOO_LARGE,0,0);return;}
+    if(expected==0){ccf_send(CCF_OP_OPEN_WRITE,req,CCF_ST_TOO_LARGE,0,0);return;}
     if(expected>32u*1024u*1024u){ccf_send(CCF_OP_OPEN_WRITE,req,CCF_ST_TOO_LARGE,0,0);return;}
     if (!ccf_write_allowed(path)) {
         ccf_send(CCF_OP_OPEN_WRITE, req, CCF_ST_ACCESS, 0, 0);
