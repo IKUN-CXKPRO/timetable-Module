@@ -14,17 +14,18 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('image',type=Path)
-    parser.add_argument('--target',default='p67-3.101.043',choices=['p67-3.101.043','q66-4.100.188','q66-4.100.179','n67-3.1.190','o66-3.1.33','o66-3.1.28'])
+    parser.add_argument('--target',default='p67-3.101.043',choices=['p67-3.101.043','q66-4.100.188','q66-4.100.179','n67-3.1.190','o66-3.1.33','o66-3.1.28','n66-3.1.35'])
     args=parser.parse_args();image=args.image.read_bytes();q66=args.target.startswith('q66-')
     old=args.target=='q66-4.100.179'
     n67=args.target=='n67-3.1.190'
     o66=args.target.startswith('o66-')
+    n66=args.target=='n66-3.1.35'
     native_addr = address_map(args.target) if o66 else lambda v:v
     expected=tomllib.loads((ROOT/'firmwares'/args.target/'profile.toml').read_text())['firmware_sha256']
     assert hashlib.sha256(image).hexdigest()==expected
     abi={k:int(v,0) for k,v in re.findall(r'#define (\w+) (0x[0-9a-fA-F]+|[0-9]+)u?',(ROOT/'firmwares'/args.target/'sync_abi.h').read_text())}
     buffered=abi.get('L2_RX_BUFFERED',0)
-    m=Machine(image,initialize_data=not (q66 or n67 or o66),flash=0xc0a0000 if o66 else 0xc080000 if n67 else 0xc0c0000)
+    m=Machine(image,initialize_data=not (q66 or n67 or o66 or n66),flash=0xc100000 if n66 else 0xc0a0000 if o66 else 0xc080000 if n67 else 0xc0c0000)
     with tempfile.TemporaryDirectory() as tmp:
         tmp=Path(tmp);objects=[]
         for name in ['platform/backends/chaos_connect/bridge.c','features/phone_sync/protocol/chaos_connect.c','verification/phone_sync/arm.c','platform/abi/aeabi_mem.c']:
@@ -56,21 +57,26 @@ def main():
         m.u.mem_write(conn+6,struct.pack('<H',h))
         # Initialize the firmware's actual field, independently of the port's
         # macro. Otherwise a wrong offset in the port also makes the test pass.
-        native_mtu_offset=0x4a if n67 else 0x52 if old or o66 else 0x6c
+        native_mtu_offset=0x4a if n67 or n66 else 0x52 if old or o66 else 0x6c
         m.u.mem_write(conn+native_mtu_offset,struct.pack('<H',4096))
-        if q66 or n67 or o66:
-            mtu_reader=native_addr(0xc59adc2) if o66 else 0xc54bdb6 if n67 else 0xc98ca84 if old else 0xc997c72
-            expected=bytes([0xb4 if n67 or o66 else 0xb5,0xf8,native_mtu_offset,0x30])
-            off=mtu_reader-(0xc0a0000 if o66 else 0xc080000 if n67 else 0xc0c0000)
+        if q66 or n67 or o66 or n66:
+            mtu_reader=0xc558c66 if n66 else native_addr(0xc59adc2) if o66 else 0xc54bdb6 if n67 else 0xc98ca84 if old else 0xc997c72
+            expected=bytes([0xb4 if n67 or o66 or n66 else 0xb5,0xf8,native_mtu_offset,0x30])
+            off=mtu_reader-(0xc100000 if n66 else 0xc0a0000 if o66 else 0xc080000 if n67 else 0xc0c0000)
             assert image[off:off+4]==expected,'Native SAR MTU instruction changed'
-            m.u.reg_write(UC_ARM_REG_R4 if n67 or o66 else UC_ARM_REG_R5,conn)
+            m.u.reg_write(UC_ARM_REG_R4 if n67 or o66 or n66 else UC_ARM_REG_R5,conn)
             m.u.emu_start(mtu_reader|1,mtu_reader+4,count=1)
             assert m.u.reg_read(UC_ARM_REG_R3)==4096
+        if n66:
+            # Independent native timer producers identify the two task owners.
+            # The miwear_bluetooth frontend loop is a third loop, not SAR's owner.
+            assert struct.unpack_from('<I',image,0xc3cfdb4-0xc100000)[0]==abi['BT_LOOP']
+            assert struct.unpack_from('<I',image,0xc2a2fc8-0xc100000)[0]==abi['OWNER_LOOP']
         m.put(abi['OWNER_LOOP'],0x2005c000);m.put(abi['BT_LOOP'],0x2005d000)
-        if q66 or n67 or o66:
+        if q66 or n67 or o66 or n66:
             # Execute the exact native lookup: sessions and SAR connections
             # use distinct lists, even though both contain a handle field.
-            session_head=native_addr(0x2009269c) if o66 else 0x200aef64 if n67 else 0x200a5024 if old else 0x200a525c
+            session_head=0x2007c6a4 if n66 else native_addr(0x2009269c) if o66 else 0x200aef64 if n67 else 0x200a5024 if old else 0x200a525c
             m.put(session_head,session[0],session[0]);m.put(session[0],session_head,session_head)
             m.u.mem_write(session[0]+14,struct.pack('<H',h))
             assert call(abi['L2_SESSION'],h)==session[0]
@@ -99,10 +105,10 @@ def main():
             original.append(bytes(m.u.mem_read(p,n)));return 0
         m.hooks[abi['L2_RX']&~1]=passthrough
         m.hooks[0x20017000]=passthrough # pre-existing hook must be chained
-        m.hooks[native_addr(0xc594f00) if o66 else 0xc5469e0 if n67 else 0xc986c28 if old else 0xc9918d8 if q66 else 0xc7d05b4]=lambda u:crypto
+        m.hooks[0xc553894 if n66 else native_addr(0xc594f00) if o66 else 0xc5469e0 if n67 else 0xc986c28 if old else 0xc9918d8 if q66 else 0xc7d05b4]=lambda u:crypto
         m.u.mem_write(crypto,bytes(range(64))+b'\x01'+bytes(15));before=bytes(m.u.mem_read(crypto,64))
-        for addr in ([native_addr(v) for v in [0xc1d9730,0xc1d9758,0xc15dbe8,0xc160594,0xc15ec6c]] if o66 else [0xc16c354,0xc16c37c,0xc12e7e4,0xc13115c,0xc12e7f4] if n67 else [0xc7f5868,0xc7f55b8,0xc36d234,0xc36d260,0xc36da08] if old else [0xc7fe44c,0xc7fe19c,0xc36db60,0xc36db8c,0xc36e334] if q66 else [0xc702828,0xc702850,0xc240de8,0xc240e4c,0xc240df8]):m.hooks[addr]=lambda u:0
-        if q66 or n67 or o66:
+        for addr in ([0xc217f68,0xc217f90,0xc19307a,0xc193b04,0xc19308a] if n66 else [native_addr(v) for v in [0xc1d9730,0xc1d9758,0xc15dbe8,0xc160594,0xc15ec6c]] if o66 else [0xc16c354,0xc16c37c,0xc12e7e4,0xc13115c,0xc12e7f4] if n67 else [0xc7f5868,0xc7f55b8,0xc36d234,0xc36d260,0xc36da08] if old else [0xc7fe44c,0xc7fe19c,0xc36db60,0xc36db8c,0xc36e334] if q66 else [0xc702828,0xc702850,0xc240de8,0xc240e4c,0xc240df8]):m.hooks[addr]=lambda u:0
+        if q66 or n67 or o66 or n66:
             def memcpy(u):
                 dst=u.reg_read(UC_ARM_REG_R0);src=u.reg_read(UC_ARM_REG_R1);n=u.reg_read(UC_ARM_REG_R2)
                 if n:m.u.mem_write(dst,bytes(m.u.mem_read(src,n)))
@@ -111,11 +117,11 @@ def main():
                 dst=u.reg_read(UC_ARM_REG_R0);value=u.reg_read(UC_ARM_REG_R1)&255;n=u.reg_read(UC_ARM_REG_R2)
                 if n:m.u.mem_write(dst,bytes([value])*n)
                 return dst
-            m.hooks[native_addr(0xc4e1208) if o66 else 0xc4b49f0 if n67 else 0xc721410 if old else 0xc721100]=memcpy;m.hooks[native_addr(0xc4e10a8) if o66 else 0xc4b49c0 if n67 else 0xc720f08 if old else 0xc721458]=memset
+            m.hooks[0xc534998 if n66 else native_addr(0xc4e1208) if o66 else 0xc4b49f0 if n67 else 0xc721410 if old else 0xc721100]=memcpy;m.hooks[0xc534d20 if n66 else native_addr(0xc4e10a8) if o66 else 0xc4b49c0 if n67 else 0xc720f08 if old else 0xc721458]=memset
         def aes(u):
             n=u.reg_read(UC_ARM_REG_R1);sp=u.reg_read(UC_ARM_REG_SP);src=word(sp+4);dst=word(sp+8)
             m.u.mem_write(dst,bytes(x^0xa5 for x in m.u.mem_read(src,n)));m.u.mem_write(u.reg_read(UC_ARM_REG_R3),bytes(16));return 0
-        m.hooks[native_addr(0xc160c74) if o66 else 0xc131944 if n67 else 0xc36d986 if old else 0xc36e2b2 if q66 else 0xc242650]=aes
+        m.hooks[0xc197b10 if n66 else native_addr(0xc160c74) if o66 else 0xc131944 if n67 else 0xc36d986 if old else 0xc36e2b2 if q66 else 0xc242650]=aes
         attempts=[];fail=[True]
         def send(u):
             p=u.reg_read(UC_ARM_REG_R1);n=struct.unpack('<H',m.u.mem_read(p+8,2))[0];payload=word(p+4)

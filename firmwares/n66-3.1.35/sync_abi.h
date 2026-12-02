@@ -11,7 +11,9 @@
 #define L2_TIMER 0x0c28bcddu
 #define L2_TIMER_DELETE 0x0c28b9c5u
 #define OWNER_LOOP 0x20098cfcu
-#define BT_LOOP 0x200852e8u
+/* Native SAR timer producer 0x0c3cfd68 loads this loop; the
+ * miwear_bluetooth frontend loop at 0x200852e8 is a different task. */
+#define BT_LOOP 0x200ac580u
 #define TIMER_INIT 0x0c1d7175u
 #define TIMER_START 0x0c1d72adu
 #define TIMER_SIZE 0x00000058u
