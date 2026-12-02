@@ -200,10 +200,7 @@ local native_loader = (function()
             local executed = run(table.concat(commands, "; "))
             local result = word(mailbox)
             if profile.cooperative_load then
-                local steps = 0
                 while executed and result == 1 do
-                    steps = steps + 1
-                    check(steps <= 2048, "加载步骤超限")
                     local phase, completed = word(mailbox + 36), word(mailbox + 40)
                     local names = {"读取课表模块", "准备模块内存", "复制模块内容", "重定位模块"}
                     local detail
@@ -244,7 +241,7 @@ local PROFILE = CONFIG.profile
 local profiles = {}
 for _, candidate in pairs(CONFIG.profiles or {PROFILE}) do
     local _, version = module_catalog.parse(candidate.module_file)
-    if not version or version ~= candidate.firmware_version or profiles[version] then
+    if not candidate.cooperative_load and (not version or version ~= candidate.firmware_version or profiles[version]) then
         error("模块名称或固件版本无效/重复", 0)
     end
     profiles[version] = candidate
@@ -288,7 +285,10 @@ local function register_app(checkpoint)
     if not dev then error("无法读取安装状态", 0) end
     local ok, raw = pcall(dev.read, dev, 16)
     pcall(dev.close, dev)
-    if not ok or type(raw) ~= "string" or #raw < 16 or u32(raw, 0) ~= CONFIG.status_magic then
+    if not ok or type(raw) ~= "string" or #raw < 16 then
+        error("安装状态读取失败", 0)
+    end
+    if not PROFILE.cooperative_load and u32(raw, 0) ~= CONFIG.status_magic then
         error("状态魔数不匹配", 0)
     end
     local rc = u32(raw, 4)

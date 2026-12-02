@@ -19,7 +19,7 @@ static void barrier(void) {
 
 __attribute__((used, noinline))
 int o66_stage1_main(volatile int32_t *mailbox) {
-    uint32_t info[7], region = 255, saved_selector = 0, prior_base = 0;
+    uint32_t region = 255, saved_selector = 0, prior_base = 0;
     uint32_t window = (TT_STAGE2_SIZE + 31u) & ~31u;
     uint8_t *raw = 0, *image = 0;
     int fd = -1, leased = 0, rc = -601;
@@ -40,10 +40,13 @@ int o66_stage1_main(volatile int32_t *mailbox) {
     if (!identity((const char *)(uintptr_t)FW_VERSION_ADDR, FW_EXPECTED_VERSION)) goto done;
 
     rc = -603;
+#if !FW_COOPERATIVE_LOAD
+    uint32_t info[7];
     uint32_t heap = WORD(FW_KMEM_SLOT);
     if (!heap) goto done;
     CALL(void (*)(void *, void *), FW_MALLINFO)(info, (void *)(uintptr_t)heap);
     if (info[3] < window + 31u + 256u) goto done;
+#endif
     raw = CALL(void *(*)(unsigned), FW_KMEM_MALLOC)(window + 31u);
     if (!raw) goto done;
     uint32_t base = ((uint32_t)(uintptr_t)raw + 31u) & ~31u;

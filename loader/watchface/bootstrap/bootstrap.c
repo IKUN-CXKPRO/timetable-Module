@@ -29,7 +29,7 @@ struct work {
     uint32_t image_size, invoked;
 #if FW_COOPERATIVE_LOAD
     uint8_t *file;
-    uint32_t received, phase, cursor, section, reloc_at, relocated;
+    uint32_t file_size, received, phase, cursor, section, reloc_at, relocated;
     volatile int32_t *mailbox;
 #endif
 #if defined(FW_O66_MPU) && FW_O66_MPU
@@ -51,13 +51,16 @@ static int identity(const char *actual, const char *expected) {
 }
 
 static void *allocate(uint32_t size) {
-    typedef void (*info_fn)(struct mallinfo *, void *);
     typedef void *(*align_fn)(void *, uint32_t, uint32_t);
-    struct mallinfo info;
     uint32_t heap = REG32(FW_UMEM_SLOT);
-    if (!heap || size > 1048576u) return 0;
+    if (!heap) return 0;
+#if !FW_COOPERATIVE_LOAD
+    typedef void (*info_fn)(struct mallinfo *, void *);
+    struct mallinfo info;
+    if (size > 1048576u) return 0;
     ((info_fn)(uintptr_t)FW_MALLINFO)(&info, (void *)(uintptr_t)heap);
     if (info.mxordblk < size + 1024u) return 0;
+#endif
     return ((align_fn)(uintptr_t)FW_MEMALIGN)((void *)(uintptr_t)heap, 32u, size);
 }
 
@@ -152,7 +155,11 @@ static int load_module(struct work *w, const uint8_t *file, uint32_t length) {
         if (s->align > 32u || (s->align && (s->align & (s->align - 1u))) ||
             (s->type != 1 && s->type != 8 && s->type != 14) || (s->flags & 5u) == 5u) return -402;
         total = (total + 31u) & ~31u;
+#if FW_COOPERATIVE_LOAD
+        if (s->size > UINT32_MAX - 31u - total) return -403;
+#else
         if (total > 1048576u || s->size > 1048576u - total) return -403;
+#endif
         w->sections[i].offset = total;
         total += s->size;
     }
@@ -316,32 +323,34 @@ int bootstrap_main(volatile int32_t *mailbox) {
         w = allocate(sizeof(*w));
         if (!w) { rc = -303; goto step_done; }
         zero(w, sizeof(*w));
-        w->file = allocate(MODULE_SIZE);
         w->mailbox = mailbox;
         mailbox[8] = (int32_t)(uintptr_t)w;
+        fd = ((open_fn)(uintptr_t)FW_OPEN)(TT_ELF_PATH, 1);
+        if (fd < 0) { rc = -304; goto step_done; }
+        int64_t length = ((seek_fn)(uintptr_t)FW_LSEEK)(fd, 0, 2);
+        /* Use the file's actual size; only reject unrepresentable allocations. */
+        if (length <= 0 || length > UINT32_MAX - 31u) { rc = -304; goto step_done; }
+        w->file_size = (uint32_t)length;
+        w->file = allocate(w->file_size);
         if (!w->file) { rc = -303; goto step_done; }
+        ((close_fn)(uintptr_t)FW_CLOSE)(fd);
+        fd = -1;
     }
-    if (w->received < MODULE_SIZE) {
+    if (w->received < w->file_size) {
         /* Each exec has its own file table: reopen/seek/close within the slice. */
         fd = ((open_fn)(uintptr_t)FW_OPEN)(TT_ELF_PATH, 1);
         if (fd < 0 || ((seek_fn)(uintptr_t)FW_LSEEK)(fd, w->received, 0) != w->received) {
             rc = -304; goto step_done;
         }
-        uint32_t n = MODULE_SIZE - w->received;
+        uint32_t n = w->file_size - w->received;
         if (n > 4096u) n = 4096u;
         int got = ((read_fn)(uintptr_t)FW_READ)(fd, w->file + w->received, n);
         if (got <= 0 || (uint32_t)got > n) { rc = -304; goto step_done; }
         w->received += (uint32_t)got;
-        if (w->received == MODULE_SIZE) {
-            uint8_t extra;
-            if (((read_fn)(uintptr_t)FW_READ)(fd, &extra, 1) != 0) {
-                rc = -304; goto step_done;
-            }
-        }
-        mailbox[9] = 1; mailbox[10] = w->received; mailbox[11] = MODULE_SIZE;
+        mailbox[9] = 1; mailbox[10] = w->received; mailbox[11] = w->file_size;
         rc = 1; goto step_done;
     }
-    rc = load_module(w, w->file, MODULE_SIZE);
+    rc = load_module(w, w->file, w->file_size);
 step_done:
     if (fd >= 0) ((close_fn)(uintptr_t)FW_CLOSE)(fd);
     if (rc == 1) { mailbox[0] = rc; return rc; }

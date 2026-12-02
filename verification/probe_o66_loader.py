@@ -117,8 +117,12 @@ def run(target, image, wrong_version=False, cancel_phase=None, corrupt=False):
 
     def seek_file(uc):
         fd, low, high = r(uc,0), r(uc,2), uc.reg_read(UC_ARM_REG_R3)
-        assert high==0 and word(uc.reg_read(UC_ARM_REG_SP))==0
-        fds[fd][1]=low;uc.reg_write(UC_ARM_REG_R1,0);return low
+        whence = word(uc.reg_read(UC_ARM_REG_SP))
+        assert high == 0 and whence in (0, 2)
+        position = low + (len(files[fds[fd][0]]) if whence == 2 else 0)
+        fds[fd][1] = position
+        uc.reg_write(UC_ARM_REG_R1, 0)
+        return position
 
     def close_file(uc):
         del fds[r(uc, 0)]

@@ -328,7 +328,6 @@ def build_band11_bootstrap(target: Target, module_elf: Path) -> bytes:
     out.mkdir(parents=True)
 
     defines = {
-        "MODULE_SIZE": f"{len(elf_bytes)}u",
         "TT_ELF_PATH": f'"/data/{stem}/{target.module_filename}"',
         "TT_DEV_PATH": f'"/dev/{stem}"',
         "FW_EXPECTED_VERSION": f'"{target.profile["firmware_version"]}"',
@@ -348,6 +347,7 @@ def build_band11_bootstrap(target: Target, module_elf: Path) -> bytes:
         "FW_CACHE_I_INVALIDATE": f'0x{int(ldr["cache_i_invalidate"]):08x}u',
     }
     if not ldr.get("cooperative_load"):
+        defines["MODULE_SIZE"] = f"{len(elf_bytes)}u"
         defines["MODULE_CRC"] = f"0x{mod_crc:08x}u"
     if ldr.get("cooperative_load"):
         defines["FW_COOPERATIVE_LOAD"] = "1u"
