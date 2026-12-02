@@ -1,0 +1,80 @@
+# n66-3.1.35 — Xiaomi Smart Band 9 / 3.1.35
+schema = 1
+
+target_id = "n66-3.1.35"
+device = "n66"
+presentation_device = "n66"
+
+firmware_key = "xiaomi-band-9-3.1.35"
+firmware_version = "3.1.35"
+firmware_build = "5e6aab1:nx_bestbsp_ap"
+firmware_sha256 = "03e838857f68a98688173053c19990571c44a561cbb90d92a7fa798c85a32522"
+
+architecture = "armv8-m.main"
+cpu = "cortex-m33"
+instruction_set = "thumb2"
+float_abi = "soft"
+module_loader = "o66-staged-kmem-mpu"
+phone_sync = true
+extra_sources = [
+  "platform/backends/o66/calendar_reload.c",
+  "features/phone_sync/protocol/chaos_connect.c",
+  "features/phone_sync/protocol/chaos_files.c",
+  "platform/backends/chaos_connect/chaos_io.c",
+  "platform/backends/chaos_connect/bridge.c",
+  "platform/backends/n66/native_ui.c",
+]
+
+image_format = "lvgl8-rgb565a8"
+
+[loader]
+elf_type = "ET_REL"
+loader_family = "o66-staged"
+max_module_size = 524288
+lua_version = "Lua 5.4"
+identity_path = "/etc/build.prop"
+stage0_storage = "lua-owned-string"
+stage0_size = 4096
+stage0_mailbox_offset = 3840
+stage0_exec_size = 3840
+mpu_region_count = 8
+mpu_bitmap = 537636308
+mpu_type_addr = 3758157204
+mair0_addr = 3758157248
+mair0_expected = 4486946
+mpu_rnr = 3758157208
+mpu_rbar = 3758157212
+mpu_rlar = 3758157216
+mpu_sync = 206710915
+rw_access_attr = 0
+exec_access_attr = 1
+image_access_attr = 0
+exec_mem_attr = 1
+icache_ctrl = 134193152
+dcache_ctrl = 134201344
+cache_d_clean = 206767879
+cache_barrier = 206710915
+cache_i_invalidate = 202380987
+umem_slot = 537384684
+umem_descriptor = 1014152256
+mem_data_begin = 1014152256
+mem_data_end = 1023344640
+mem_code_alias_delta = 0
+kmem_slot = 537384404
+kmem_begin = 537768480
+kmem_end = 538309244
+kmem_malloc = 202813173
+kmem_free = 202810533
+mpu_allocate = 206711373
+mpu_configure = 206710997
+mpu_release = 206711461
+os_execute = 203113652
+io_open = 203084016
+fw_version_addr = 207604285
+fw_build_addr = 209169327
+fw_open = 205079585
+fw_read = 205075943
+fw_close = 205063133
+fw_memalign = 202811993
+fw_mallinfo = 202810881
+fw_free = 202810389

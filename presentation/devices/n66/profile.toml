@@ -1,0 +1,7 @@
+schema = 1
+device_id = "n66"
+width = 192
+height = 490
+content_width = 192
+row_gap = 8
+card_top = 4

@@ -9,7 +9,13 @@
 #include "notification.h"
 
 _Static_assert(NOTIFY_MESSAGE_SIZE % 8u == 0, "notification alignment");
-_Static_assert(NOTIFY_CONTEXT_OFFSET + 4u == NOTIFY_MESSAGE_SIZE, "notification context slot");
+_Static_assert(NOTIFY_CONTEXT_OFFSET + 4u <= NOTIFY_MESSAGE_SIZE, "notification context slot");
+#ifndef NOTIFY_TITLE_OFFSET
+#define NOTIFY_TITLE_OFFSET 12u
+#define NOTIFY_SOURCE_OFFSET 16u
+#endif
+_Static_assert(NOTIFY_TITLE_OFFSET + 4u <= NOTIFY_MESSAGE_SIZE, "notification title slot");
+_Static_assert(NOTIFY_SOURCE_OFFSET + 4u <= NOTIFY_MESSAGE_SIZE, "notification source slot");
 static uint32_t pending[7];
 static uint32_t enabled;
 static void *ui_timer;
@@ -53,8 +59,8 @@ static void deliver(uint32_t kind)
     put32(message, 0x54424c00u + kind);
     put32(message+4, 0x54494d45u);
     put32(message+8, ++serial);
-    put32(message+12, (uint32_t)(uintptr_t)titles[kind]);
-    put32(message+16, (uint32_t)(uintptr_t)"环间课程表");
+    put32(message+NOTIFY_TITLE_OFFSET, (uint32_t)(uintptr_t)titles[kind]);
+    put32(message+NOTIFY_SOURCE_OFFSET, (uint32_t)(uintptr_t)"环间课程表");
     put32(message+20, (uint32_t)(uintptr_t)bodies[kind]);
     put32(message+28, (uint32_t)(uintptr_t)"/data/timetable/timetable_icon.bin");
     put32(message+32, (uint32_t)(uintptr_t)"/data/timetable/timetable_icon.bin");

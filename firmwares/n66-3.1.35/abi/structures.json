@@ -1,0 +1,51 @@
+{
+  "target": "n66-3.1.35",
+  "lvgl": {
+    "major": 8,
+    "color_bits": 16,
+    "image_pixel_bytes": 3,
+    "font_property": 87,
+    "text_color_property": 85,
+    "event_code_offset": 8,
+    "event_user_data_offset": 12
+  },
+  "app": {
+    "size": 44,
+    "name_callback": 20,
+    "pages": 28,
+    "hidden": 40
+  },
+  "page": {
+    "size": 112,
+    "signal": 48,
+    "create": 72,
+    "resume": 76,
+    "pause": 88,
+    "destroy": 92,
+    "ui_destroy": 96
+  },
+  "driver": {
+    "argument_count": 3,
+    "inode_fops": 16,
+    "inode_private": 28
+  },
+  "calendar": {
+    "protobuf_item": 28,
+    "list_payload": 48,
+    "alarm_id": 32,
+    "reminder_minutes": 24
+  },
+  "notification": {
+    "size": 88,
+    "title": 16,
+    "source": 12,
+    "reminder": 76,
+    "context": 80,
+    "event": 27
+  },
+  "connect": {
+    "rx_args": 5,
+    "mtu": 74,
+    "uv_timer_size": 88
+  }
+}

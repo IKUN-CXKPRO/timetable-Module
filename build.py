@@ -618,6 +618,18 @@ def package_target(target: Target, module_elf: Path, icon: Path, emit_dist: bool
     icon_bytes = icon.read_bytes()
     mod_filename = target.module_filename
     loader_family = target.profile.get("loader", {}).get("loader_family", "insmod")
+    if target.profile.get("image_format") == "lvgl8-rgb565a8":
+        # N66 LVGL v8 TRUE_COLOR_ALPHA: RGB565 little-endian + alpha per pixel.
+        import struct
+        width = int.from_bytes(icon_bytes[4:6], "little")
+        height = int.from_bytes(icon_bytes[6:8], "little")
+        stride = int.from_bytes(icon_bytes[8:10], "little")
+        pixels = bytearray()
+        for y in range(height):
+            for x in range(width):
+                b, g, r, a = icon_bytes[12+y*stride+x*4:16+y*stride+x*4]
+                pixels += struct.pack("<HB", (r>>3)<<11 | (g>>2)<<5 | b>>3, a)
+        icon_bytes = struct.pack("<I", 5 | width<<10 | height<<21) + pixels
     if loader_family == "n67-staged":
         import n67_loader
         # LVGL v8 TRUE_COLOR_ALPHA: 4-byte header plus BGRA8888 pixels.

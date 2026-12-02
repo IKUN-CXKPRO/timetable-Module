@@ -1,0 +1,437 @@
+{
+  "target": "n66-3.1.35",
+  "firmware_sha256": "03e838857f68a98688173053c19990571c44a561cbb90d92a7fa798c85a32522",
+  "source": "Exact 3.1.35 AP; native callsites, N67 and O66 instruction correspondences, Canopus Band 9 3.1.32 ABI reference",
+  "symbols": {
+    "CAL_PB_STREAM": {
+      "value": "0xc59ec49",
+      "entry_32_bytes": "30b40025034cc560c0e9004130bc8260704700bf59e3590c2de9f04100260546"
+    },
+    "CAL_PB_DECODE": {
+      "value": "0xc59f9dd",
+      "entry_32_bytes": "2de9f0438db0804668460f461646fef7d9fb00284dd0002519e013f0c00c54d1"
+    },
+    "CAL_PB_RELEASE": {
+      "value": "0xc59fb29",
+      "entry_32_bytes": "91b100b587b00a4601466846fef734fb38b16846fef7dafc6846fef73ffb0028"
+    },
+    "CAL_PB_FIELDS": {
+      "value": "0x2c7605f4"
+    },
+    "CAL_LIST": {
+      "value": "0x2006ea70"
+    },
+    "CAL_LOADED": {
+      "value": "0x20098948"
+    },
+    "CAL_LIST_APPEND": {
+      "value": "0xc28b309",
+      "entry_32_bytes": "b0b50546006800af0830fff73dfc044688b1014600222846fff7cfff2146aa68"
+    },
+    "CAL_REGISTER": {
+      "value": "0xc5035d1",
+      "entry_32_bytes": "f0b59db0044608af50b9354b03200093344a354b354962f45df95437bd46f0bd"
+    },
+    "CAL_CANCEL": {
+      "value": "0xc4f5961",
+      "entry_32_bytes": "80b5002200affff7c1ff80bd2de9f04f00244ff0010adff8148185b0dff81091"
+    },
+    "CAL_FREE": {
+      "value": "0xc28b8d1",
+      "entry_32_bytes": "80b5044a00af904202d008b1def69afd80bd00bff0e7062098b5c46800afd4e9"
+    },
+    "CAL_DATA_CHANGED_EVENT": {
+      "value": "0x1b0001"
+    },
+    "CAL_EVENT_PUBLISH": {
+      "value": "0xc448821",
+      "entry_32_bytes": "2de9f041804600af0c200e46154622f51ffb044648b30023c0e900868360edb9"
+    },
+    "CAL_UI_REFRESH": {
+      "value": "0xc2b55e1",
+      "entry_32_bytes": "2de9f0438bb09e4e02af306858b99d4b032000939c4a9d4b9d49b0f653f92437"
+    },
+    "NOTIFY_INSERT": {
+      "value": "0xc4f9a11",
+      "entry_32_bytes": "2de9f04182b0044602af40b90320304b304a31496bf43effbd46bde8f08173f7"
+    },
+    "L2_RX": {
+      "value": "0xc5594a5",
+      "entry_32_bytes": "2de9f04186b00d4616461f46bdf8308000f036ff38b3022e044651d0238a03f0"
+    },
+    "L2_SEND": {
+      "value": "0xc5596f5",
+      "entry_32_bytes": "f0b500230c468bb009a90546c089099326782789fef79afd5048fdf7b3fc0328"
+    },
+    "L2_SESSION": {
+      "value": "0xc55a325",
+      "entry_32_bytes": "07494b688b4203d107e05b688b4204d0da898242f9d118467047002318467047"
+    },
+    "L2_CRYPTO": {
+      "value": "0xc557015",
+      "entry_32_bytes": "f0b583b00f4615461e46fcf739fc044690f8400000f0030001281fd1e06cc0f4"
+    },
+    "L2_CONNECTIONS": {
+      "value": "0x2007c680"
+    },
+    "L2_RX_BUFFERED": {
+      "value": "0x0"
+    },
+    "L2_MTU_OFFSET": {
+      "value": "0x4a"
+    },
+    "L2_TIMER": {
+      "value": "0xc28bcdd",
+      "entry_32_bytes": "2de9f041064600af0e4888461546fff7f1fa044690b14ff0ff330361037dc0f8"
+    },
+    "L2_TIMER_DELETE": {
+      "value": "0xc28b9c5",
+      "entry_32_bytes": "98b50146044600af0448fff7b8fc0122034b20461a70fff779ff98bdb0920820"
+    },
+    "OWNER_LOOP": {
+      "value": "0x20098cfc"
+    },
+    "BT_LOOP": {
+      "value": "0x200852e8"
+    },
+    "TIMER_INIT": {
+      "value": "0xc1d7175",
+      "entry_32_bytes": "0d230b72082380b5cb62c31848600b61c26801f110034a611360c36000220020"
+    },
+    "TIMER_START": {
+      "value": "0xc1d72ad",
+      "entry_32_bytes": "2de9f0479946c36a044613f003068846924600af6cd100296ad05b0701d5fff7"
+    },
+    "TIMER_SIZE": {
+      "value": "0x58"
+    },
+    "UV_CLOSE": {
+      "value": "0xc1d31a9",
+      "entry_32_bytes": "98b50446c06a00af830703d000226f214d4862e040f00103e362237ae160013b"
+    },
+    "FW_OPEN": {
+      "value": "0xc394421",
+      "entry_32_bytes": "0eb490b582b000af07f1140301460b4853f8042b00687b60fff7b6ff041e05da"
+    },
+    "FW_CLOSE": {
+      "value": "0xc3903dd",
+      "entry_32_bytes": "98b5084b01461b6800af986868f1f0fd041e05dacef562fe644204604ff0ff34"
+    },
+    "FW_READ": {
+      "value": "0xc3935e7",
+      "entry_32_bytes": "b0b584b000af0d4607f10c017a60fff794fd041e06db29467a68f868fef72dfa"
+    },
+    "FW_WRITE": {
+      "value": "0xc39361f",
+      "entry_32_bytes": "b0b584b00d4600af41b96ff01504cbf544fd644204604ff0ff340de007f10c01"
+    },
+    "FW_LSEEK": {
+      "value": "0xc39343d",
+      "entry_32_bytes": "90b587b002af07f10c01c7e90023fff769fe002804460fdbd7e90023f86820b9"
+    },
+    "FW_MKDIR": {
+      "value": "0xc3915ed",
+      "entry_32_bytes": "f0b589b000af05460c46d7f5d1fd0023066d381dc7e90233c7e904337d60bb61"
+    },
+    "FW_RENAME": {
+      "value": "0xc391af5",
+      "entry_32_bytes": "2de9f04fa9b00e46804600af002800f060810378002b00f05c81002900f05981"
+    },
+    "FW_FSYNC": {
+      "value": "0xc393661",
+      "entry_32_bytes": "90b583b000af391dfff75afd041e15db786820b902466f211448ccf510fa0269"
+    },
+    "FW_ERRNO": {
+      "value": "0xc15f0b9",
+      "entry_32_bytes": "80b500af0af05ef808b1143080bd0148fce700bf50140820b0b5054600af6820"
+    },
+    "FW_OPENDIR": {
+      "value": "0xc15f0d1",
+      "entry_32_bytes": "b0b5054600af68200bf0cafe044628b9fff7eaff0c2303602046b0bd40f60141"
+    },
+    "FW_READDIR": {
+      "value": "0xc15f131",
+      "entry_32_bytes": "98b5044600af28b9fff7beff09230360204698bd54f8040b6222214634f24bfa"
+    },
+    "FW_CLOSEDIR": {
+      "value": "0xc15f109",
+      "entry_32_bytes": "b0b5044600af38b9fff7d2ff09234ff0ff3503602846b0bd006831f25bf90546"
+    },
+    "FW_REMOVE": {
+      "value": "0xc15f7fb",
+      "entry_32_bytes": "90b599b000af3946044632f255fc40b9bb68204603f47043b3f5804f04d132f2"
+    },
+    "FW_STAT": {
+      "value": "0xc3920b3",
+      "entry_32_bytes": "98b5012200affff7caff041e05daccf5faff644204604ff0ff34204698bd98b5"
+    },
+    "FW_RUNTIME_VERSION_ADDRESS": {
+      "value": "0xc5fca3d",
+      "entry_32_bytes": "3d332e312e33350a726f2e70726f647563742e6465766963652e73637265656e"
+    },
+    "FW_RAW_STYLE_PROP": {
+      "value": "0xc2782dd",
+      "entry_32_bytes": "2de9f8430d4600af1946064691461c46fcf734f980463cb920212846fbf76efb"
+    },
+    "FW_FONT_CREATE": {
+      "value": "0xc29ad4d",
+      "entry_32_bytes": "2de9f04f164680460c4689b002af07f1080508212846f7f60dfcfe813c4ec7f8"
+    },
+    "FW_RAW_LABEL_CREATE": {
+      "value": "0xc28f5e5",
+      "entry_32_bytes": "98b5014600af0448e4f71cfe0446e8f70ffd204698bd00bf7854632c98b50146"
+    },
+    "FW_O66_LAUNCHER_ENTRIES": {
+      "value": "0x2006e89c"
+    },
+    "FW_O66_LAUNCHER_LOAD_INFO": {
+      "value": "0xc2c8e9d",
+      "entry_32_bytes": "f0b585b0054602af50b90420284b294a29499cf6f9fc002420460c37bd46f0bd"
+    },
+    "FW_O66_LAUNCHER_INSERT_ICON": {
+      "value": "0xc2ceb2d",
+      "entry_32_bytes": "2de9f04383b0dff814910546d9f8000002af48b93b4b3c4a3c49062096f6acfe"
+    },
+    "FW_O66_LAUNCHER_NOTIFY": {
+      "value": "0xc448821",
+      "entry_32_bytes": "2de9f041804600af0c200e46154622f51ffb044648b30023c0e900868360edb9"
+    },
+    "FW_APP_INSTALL": {
+      "value": "0xc459651",
+      "entry_32_bytes": "2de9f04782b088461646044600af002846d08368002b43d0008afff7f1fb0546"
+    },
+    "FW_APP_LAUNCHER_ADD": {
+      "value": "0x0"
+    },
+    "FW_APP_LAUNCHER_DEL": {
+      "value": "0x0"
+    },
+    "FW_APP_LOOKUP": {
+      "value": "0xc458e51",
+      "entry_32_bytes": "80b5074b00af1a685368934202d10023184680bd198a8142fad05b68f5e700bf"
+    },
+    "FW_REGISTER_DRIVER": {
+      "value": "0xc4f7de1",
+      "entry_32_bytes": "2de9f04182b000af80460e46154698f6f3f9041e11db4046391dfff78fff041e"
+    },
+    "FW_UNREGISTER_DRIVER": {
+      "value": "0xc3910f9",
+      "entry_32_bytes": "b0b500af0546fff76bf8041e05db2846fff7aeff0446fff799fc2046b0bd0000"
+    },
+    "FW_LVX_PAGE_TITLE_CREATE": {
+      "value": "0xc4c610d",
+      "entry_32_bytes": "2de9f0478a4600af01468146404815469846aef583f80446b1f576ffbaf1000f"
+    },
+    "FW_LVX_LABEL_SET_TEXT": {
+      "value": "0xc2953cd",
+      "entry_32_bytes": "2de9f04104460d4600afe2f762fa666a002d08bf3546ae420ed194f84c301b07"
+    },
+    "FW_LVX_OBJECT_SET_SIZE": {
+      "value": "0xc27844f",
+      "entry_32_bytes": "b0b50446154600affff7c0ff29462046fff7ddffb0bdf8b500af05460e465ff2"
+    },
+    "FW_LVX_OBJECT_ALIGN": {
+      "value": "0xc2783ab",
+      "entry_32_bytes": "f8b5044615461e460a460023092100affff78fff324629462046fff7defff8bd"
+    },
+    "FW_LV_OBJ_ALIGN_TO": {
+      "value": "0xc278bcd",
+      "entry_32_bytes": "2de9f04f0e4683b000af054691469a46fff7daff3ebb45b36e68d5f804804046"
+    },
+    "FW_PAGE_GOTO": {
+      "value": "0xc4b46e5",
+      "entry_32_bytes": "2de9f04784b002af04460e4691469a46a5f72aff054650b90420294b294a2a49"
+    },
+    "FW_PAGE_FINISH": {
+      "value": "0xc45e7b5",
+      "entry_32_bytes": "80b500af48b9064b5b8833b14ff0ff30fdf790fcfff7b6ff80bdfbf7bdfef9e7"
+    },
+    "FW_LV_OBJ_CREATE": {
+      "value": "0xc26d361",
+      "entry_32_bytes": "98b5014600af044806f05eff04460af051fe204698bd00bff8f6622c90b50446"
+    },
+    "FW_LV_OBJ_ADD_FLAG": {
+      "value": "0xc26f4e5",
+      "entry_32_bytes": "2de9f04184b00d4600af044608f05cf815f00108064602d0204608f0cef9e369"
+    },
+    "FW_LV_OBJ_CLEAR_FLAG": {
+      "value": "0xc26f55b",
+      "entry_32_bytes": "f0b585b00d4600af044608f022f8ea0606460ed53a46204607f1080107f009fd"
+    },
+    "FW_LV_OBJ_ADD_EVENT_CB": {
+      "value": "0xc274c7d",
+      "entry_32_bytes": "2de9f843044600af0e4690461d46fdf7cffaa268937e591c61f305039376d4f8"
+    },
+    "FW_LV_EVENT_GET_CODE": {
+      "value": "0x0"
+    },
+    "FW_LV_EVENT_GET_USER_DATA": {
+      "value": "0x0"
+    },
+    "FW_LVX_OBJECT_DELETE": {
+      "value": "0xc279101",
+      "entry_32_bytes": "2de9f04182b090f82340804614f0080402af09d1fef7c3fbd8f804503db94046"
+    },
+    "FW_LV_TIMER_DELETE": {
+      "value": "0xc28b9c5",
+      "entry_32_bytes": "98b50146044600af0448fff7b8fc0122034b20461a70fff779ff98bdb0920820"
+    },
+    "FW_LV_TIMER_CREATE": {
+      "value": "0xc28bcdd",
+      "entry_32_bytes": "2de9f041064600af0e4888461546fff7f1fa044690b14ff0ff330361037dc0f8"
+    },
+    "FW_STYLE_HR_NAME": {
+      "value": "0x0"
+    },
+    "FW_STYLE_CLOCK_FACE": {
+      "value": "0x0"
+    },
+    "FW_LV_OBJ_SET_SCROLL_DIR": {
+      "value": "0xc273b9f",
+      "entry_32_bytes": "b0b505460c4600affef741fbaa68537e03f00f01a1421cbf64f303035376b0bd"
+    },
+    "FW_LV_OBJ_SET_SCROLLBAR_MODE": {
+      "value": "0xc27793d",
+      "entry_32_bytes": "b0b504460d4600affaf772fca268137e03f00301a94205d065f3010320461376"
+    },
+    "FW_LV_OBJ_SCROLL_TO_X": {
+      "value": "0xc278fe9",
+      "entry_32_bytes": "b0b5044682b00d4600af08497a6012f02bfd2046fbf70dfa411b7b6800222046"
+    },
+    "FW_OBJ_FLAG_HIDDEN": {
+      "value": "0x1"
+    },
+    "FW_OBJ_FLAG_CLICKABLE": {
+      "value": "0x2"
+    },
+    "FW_OBJ_FLAG_SCROLLABLE": {
+      "value": "0x10"
+    },
+    "FW_OBJ_FLAG_SCROLL_ELASTIC": {
+      "value": "0x20"
+    },
+    "FW_OBJ_FLAG_SCROLL_CHAIN": {
+      "value": "0x300"
+    },
+    "FW_OBJ_FLAG_GESTURE_BUBBLE": {
+      "value": "0x8000"
+    },
+    "FW_EVENT_LONG_PRESSED": {
+      "value": "0x5"
+    },
+    "FW_EVENT_CLICKED": {
+      "value": "0x7"
+    },
+    "FW_DIR_HOR": {
+      "value": "0x3"
+    },
+    "FW_DIR_VER": {
+      "value": "0xc"
+    },
+    "FW_CLOCK_GETTIME": {
+      "value": "0xc13b1cd",
+      "entry_32_bytes": "f0b585b00d4600af21b90a4627483e2124f05ffc012801d004280cd12846fff7"
+    },
+    "FW_LOCALTIME_R": {
+      "value": "0xc16afd5",
+      "entry_32_bytes": "80b582b000af38607960fff793ff7a6800213868faf742fa0837bd4680bd0000"
+    },
+    "FW_CALENDAR_RELOAD": {
+      "value": "0x0"
+    },
+    "FW_ZOOM_PICKER_CREATE": {
+      "value": "0x0"
+    },
+    "FW_ZOOM_PICKER_SET_RANGE": {
+      "value": "0x0"
+    },
+    "FW_ZOOM_PICKER_SET_VALUE": {
+      "value": "0x0"
+    },
+    "FW_ZOOM_PICKER_TEXT": {
+      "value": "0x0"
+    },
+    "FW_OBJ_CLEAR_STATE": {
+      "value": "0x0"
+    },
+    "FW_CONFIRM_BTN_CREATE": {
+      "value": "0x0"
+    },
+    "FW_IMG_CREATE": {
+      "value": "0xc28f5c9",
+      "entry_32_bytes": "98b5014600af0448e4f72afe0446e8f71dfd204698bd00bf804b632c98b50146"
+    },
+    "FW_COLON_FACE_STYLE": {
+      "value": "0x0"
+    },
+    "FW_OBJ_FLAG_FLOATING": {
+      "value": "0x40000"
+    },
+    "FW_PROPERTY_GET": {
+      "value": "0xc3e6c89",
+      "entry_32_bytes": "2de9f0478eb00e469046814600af80b34df106fe441c7f2c2bd8fff73dfe051e"
+    },
+    "FW_UNLINK": {
+      "value": "0xc39227d",
+      "entry_32_bytes": "98b500affff790ff041e06daccf516ff644204604ff0ff3098bd0020fce70000"
+    },
+    "FW_HEAP_MALLOC": {
+      "value": "0xc16ae71",
+      "entry_32_bytes": "80b5034b014600af1868fff719fd80bdecd60720f8b50d46044600af38b159b9"
+    },
+    "FW_HEAP_ZALLOC": {
+      "value": "0xc16ae2d",
+      "entry_32_bytes": "80b5034b014600af1868fff7d9ff80bdecd6072080b5034b014600af1868fff7"
+    },
+    "FW_HEAP_FREE": {
+      "value": "0xc16a415",
+      "entry_32_bytes": "80b5034b014600af1868fff767ff80bdecd60720b0b598b000af3946054627f2"
+    },
+    "FW_ERRNO_LOCATION": {
+      "value": "0xc15f0b9",
+      "entry_32_bytes": "80b500af0af05ef808b1143080bd0148fce700bf50140820b0b5054600af6820"
+    },
+    "FW_PAGE_SIZE": {
+      "value": "0x70"
+    },
+    "FW_PAGE_OFF_NAME": {
+      "value": "0x10"
+    },
+    "FW_PAGE_OFF_ID": {
+      "value": "0x14"
+    },
+    "FW_PAGE_OFF_ON_SIGNAL": {
+      "value": "0x30"
+    },
+    "FW_PAGE_OFF_ON_CREATE": {
+      "value": "0x48"
+    },
+    "FW_PAGE_OFF_ON_RESUME": {
+      "value": "0x4c"
+    },
+    "FW_PAGE_OFF_ON_PAUSE": {
+      "value": "0x58"
+    },
+    "FW_PAGE_OFF_ON_DESTROY": {
+      "value": "0x5c"
+    },
+    "FW_PAGE_OFF_ON_UI_DESTROY": {
+      "value": "0x60"
+    },
+    "FW_APP_META_SIZE": {
+      "value": "0x2c"
+    },
+    "FW_APP_OFF_PKG": {
+      "value": "0x8"
+    },
+    "FW_APP_OFF_ICON": {
+      "value": "0xc"
+    },
+    "FW_APP_OFF_ID": {
+      "value": "0x10"
+    },
+    "FW_APP_OFF_NAME_CB": {
+      "value": "0x14"
+    }
+  }
+}

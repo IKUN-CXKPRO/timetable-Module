@@ -1,0 +1,11 @@
+/* N66 native message: 88 B; RGB565, reminder+76, borrowed context+80. */
+#ifndef TT_NOTIFICATION_ABI_H
+#define TT_NOTIFICATION_ABI_H
+#define NOTIFY_INSERT UINT32_C(0x0c4f9a11)
+#define NOTIFY_MESSAGE_SIZE 88u
+#define NOTIFY_TITLE_OFFSET 16u
+#define NOTIFY_SOURCE_OFFSET 12u
+#define NOTIFY_REMINDER_OFFSET 76u
+#define NOTIFY_CONTEXT_OFFSET 80u
+#define NOTIFY_CONTEXT_SIZE 16u
+#endif
