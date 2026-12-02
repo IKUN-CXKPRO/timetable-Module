@@ -52,7 +52,10 @@ static void unpad(void *o)
 }
 static void lock_card(void *o)
 {
+    /* Cards stay fixed, but v8 needs a vertical scroll chain to reach the
+     * containing viewport when a drag starts on the card or its text. */
     FN(FW_LV_OBJ_CLEAR_FLAG,void (*)(void *,unsigned))(o,FW_OBJ_FLAG_SCROLLABLE|FW_OBJ_FLAG_SCROLL_ELASTIC|FW_OBJ_FLAG_SCROLL_CHAIN);
+    FN(FW_LV_OBJ_ADD_FLAG,void (*)(void *,unsigned))(o,FW_OBJ_FLAG_SCROLL_CHAIN_VER);
     FN(FW_LV_OBJ_SET_SCROLL_DIR,void (*)(void *,unsigned))(o,0);
 }
 void *tt_n66_content(void *parent)
@@ -63,6 +66,7 @@ void *tt_n66_content(void *parent)
     if(!o)return 0;
     unpad(o);raw(o,33,0,0);raw(o,11,0,0);
     raw(o,16,TT_CARD_TOP,0);raw(o,17,32,0);
+    FN(FW_LV_OBJ_ADD_FLAG,void (*)(void *,unsigned))(o,FW_OBJ_FLAG_SCROLLABLE|FW_OBJ_FLAG_CLICKABLE);
     FN(FW_LV_OBJ_SET_SCROLLBAR_MODE,void (*)(void *,unsigned))(o,FW_SCROLLBAR_OFF);
     FN(FW_LV_OBJ_SET_SCROLL_DIR,void (*)(void *,unsigned))(o,FW_DIR_VER);
     FN(FW_LV_OBJ_CLEAR_FLAG,void (*)(void *,unsigned))(o,FW_OBJ_FLAG_SCROLL_ELASTIC|FW_OBJ_FLAG_SCROLL_CHAIN);

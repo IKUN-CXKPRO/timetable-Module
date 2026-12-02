@@ -313,6 +313,9 @@
     "FW_OBJ_FLAG_SCROLL_CHAIN": {
       "value": "0x300"
     },
+    "FW_OBJ_FLAG_SCROLL_CHAIN_VER": {
+      "value": "0x200"
+    },
     "FW_OBJ_FLAG_GESTURE_BUBBLE": {
       "value": "0x8000"
     },
