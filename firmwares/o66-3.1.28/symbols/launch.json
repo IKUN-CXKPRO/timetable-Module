@@ -1,0 +1,61 @@
+{
+  "target": "o66-3.1.28",
+  "firmware_sha256": "fb726472416e99ba11d1c20ce8f0d4f0831a6e9a673d63bb5918e2c3921d8845",
+  "source": "Exact 3.1.28 AP and MC full-body correspondences",
+  "functions": {
+    "FW_REGISTER_DRIVER": {
+      "callable": "0xc5281d1",
+      "entry_32_bytes": "f0b585b000af0e461546786066f6b0fb786807f10c01fff76fff041e0fdbf868"
+    },
+    "FW_LV_OBJ_CREATE": {
+      "callable": "0xc22d6ab",
+      "entry_32_bytes": "80b5002100af8ef082ff80bd80b50a4600af0021b3f257fc80bd98b50c4600af"
+    },
+    "FW_MKDIR": {
+      "callable": "0xc39034d",
+      "entry_32_bytes": "f0b589b000af04460d468ef5b7fc0023c66b381dc7e90233c7e904337c60bb61"
+    },
+    "FW_LSEEK": {
+      "callable": "0xc38f273",
+      "entry_32_bytes": "b0b586b002af07f10c01c7e90023fcf706fe002804460ddbd7e90023396af868"
+    },
+    "FW_RENAME": {
+      "callable": "0xc390409",
+      "entry_32_bytes": "2de9f04fa9b00e46804600af002800f05e810378002b00f05a81002900f05781"
+    },
+    "FW_FONT_CREATE": {
+      "callable": "0xc355d69",
+      "entry_32_bytes": "2de9f04f164680460c4689b002af07f1080508212846d7f69afcc7f80880fe81"
+    },
+    "FW_OBJ_SET_STYLE_TEXT_FONT": {
+      "callable": "0xc2bce65",
+      "entry_32_bytes": "80b582b0134600af0a465a21fff788fd0837bd4680bd80b582b0134600af0a46"
+    },
+    "FW_LV_OBJECT_PAD_TOP": {
+      "callable": "0xc2bcc4f",
+      "entry_32_bytes": "80b582b0134600af0a461021fff793fe0837bd4680bd80b582b0134600af0a46"
+    },
+    "FW_LV_OBJECT_PAD_BOTTOM": {
+      "callable": "0xc2bcc65",
+      "entry_32_bytes": "80b582b0134600af0a461121fff788fe0837bd4680bd80b582b0134600af0a46"
+    }
+  },
+  "abi": {
+    "FW_LVX_LIST_PRIMARY_OFFSET": 92,
+    "FW_LVX_LIST_SECONDARY_OFFSET": 96,
+    "driver_arguments": 3,
+    "inode_private_offset": 24
+  },
+  "witnesses": [
+    {
+      "address": "0xc22d6aa",
+      "bytes": "80b5002100af8ef082ff80bd",
+      "meaning": "one-arg object wrapper sets r1=0"
+    },
+    {
+      "address": "0xc2a5fa4",
+      "bytes": "4ff01c0c0446c0e908ab80f828903b690cfb053cbce80f000fc49ce8070084e807000135",
+      "meaning": "system calendar node fields unchanged"
+    }
+  ]
+}

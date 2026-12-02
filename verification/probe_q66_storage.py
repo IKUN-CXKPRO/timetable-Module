@@ -19,6 +19,7 @@ from elftools.elf.elffile import ELFFile
 from unicorn import UC_HOOK_CODE
 from unicorn.arm_const import *
 from phone_sync.machine import Machine, RETURN
+from o66_addresses import address_map
 from test_phone_sync import frame, path
 import zlib
 
@@ -56,11 +57,11 @@ int probe_dispatch(const uint8_t *p,unsigned n){
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('image', type=Path)
-    parser.add_argument('--target', default='q66-4.100.188', choices=['q66-4.100.188','q66-4.100.179','n67-3.1.190','o66-3.1.33'])
+    parser.add_argument('--target', default='q66-4.100.188', choices=['q66-4.100.188','q66-4.100.179','n67-3.1.190','o66-3.1.33','o66-3.1.28'])
     args = parser.parse_args()
     old=args.target=='q66-4.100.179'
     n67=args.target=='n67-3.1.190'
-    o66=args.target=='o66-3.1.33'
+    o66=args.target.startswith('o66-')
     compact=n67 or o66
     expected=tomllib.loads((ROOT/'firmwares'/args.target/'profile.toml').read_text())['firmware_sha256']
     # Exact native hook boundaries, recovered by matching bodies and callees.
@@ -102,8 +103,11 @@ def main():
             0xc8f379c:0xc457984,0xc535740:0xc253668,
             0xc8ca364:0xc511100,0xc338348:0xc390f44,0xc721290:0xc4e1268,
         }
-    def native(a):return mapping[a] if (old or compact) and a<0x20000000 else a
-    calendar_list=0x20082888 if o66 else 0x200a1e98 if n67 else 0x200852d4 if old else 0x20085330
+    native_addr = address_map(args.target) if o66 else lambda v:v
+    if o66:
+        mapping = {k:native_addr(v) for k,v in mapping.items()}
+    def native(p):return mapping[p] if (old or compact) and p<0x20000000 else p
+    calendar_list=native_addr(0x20082888) if o66 else 0x200a1e98 if n67 else 0x200852d4 if old else 0x20085330
     calendar_context=0x20084e58 if old else 0x20084ec4
     image = args.image.read_bytes()
     assert hashlib.sha256(image).hexdigest() == expected, 'Wrong firmware image'
@@ -246,7 +250,7 @@ def main():
                   (0xc721458, memset), (0xc350474, lambda u: 0)]:
         m.hooks[native(a)] = fn
     if o66:
-        m.hooks[0xc2d9ee6]=malloc
+        m.hooks[native_addr(0xc2d9ee6)]=malloc
     def timeval(u):
         m.u.mem_write(reg(u, 0), struct.pack('<qq', 1796080000, 0)); return 0
     def localtime(u):

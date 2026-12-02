@@ -21,6 +21,7 @@ from elftools.elf.elffile import ELFFile
 from unicorn import UC_HOOK_CODE, UcError
 from unicorn.arm_const import *
 from phone_sync.machine import Machine, RETURN
+from o66_addresses import address_map
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = 0x0c0a0000
@@ -29,13 +30,16 @@ BASE = 0x0c0a0000
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('image', type=Path)
+    parser.add_argument('--target', default='o66-3.1.33', choices=['o66-3.1.33','o66-3.1.28'])
     args = parser.parse_args()
+    native_addr = address_map(args.target)
+    fw = ROOT/'firmwares'/args.target
     image = args.image.read_bytes()
-    profile = tomllib.loads((ROOT/'firmwares/o66-3.1.33/profile.toml').read_text())
+    profile = tomllib.loads((fw/'profile.toml').read_text())
     assert hashlib.sha256(image).hexdigest() == profile['firmware_sha256']
-    evidence=json.loads((ROOT/'firmwares/o66-3.1.33/symbols/launch.json').read_text())
+    evidence=json.loads((fw/'symbols/launch.json').read_text())
     assert evidence['firmware_sha256']==profile['firmware_sha256']
-    header=(ROOT/'firmwares/o66-3.1.33/firmware.h').read_text()
+    header=(fw/'firmware.h').read_text()
     for name,record in evidence['functions'].items():
         actual=int(re.search(r'#define '+name+r' UINT32_C\((0x[\da-fA-F]+)\)',header).group(1),16)
         assert actual==int(record['callable'],16),name
@@ -47,7 +51,7 @@ def main():
     m = Machine(image, False, flash=BASE, cpu=UC_CPU_ARM_CORTEX_M33)
     source, dest, end = struct.unpack_from('<3I', image, 0x70)
     m.u.mem_write(dest, image[source-(BASE+0x20000000):source-(BASE+0x20000000)+end-dest])
-    objects = [p for p in (ROOT/'build/o66-3.1.33/module').glob('*.o')
+    objects = [p for p in (ROOT/'build'/args.target/'module').glob('*.o')
                if not p.name.endswith('-unqlite.o')]
     with tempfile.TemporaryDirectory(prefix='tt-o66-launch-') as temp:
         elf = Path(temp)/'launch.elf'
@@ -130,17 +134,17 @@ def main():
     def set_size(u):
         assert reg(u,0) in objects_by_ptr
         return 0
-    m.hooks.update({0xc26a360:obj_new,0xc26c614:obj_init,
-        0xc2320b6:lambda u:0,0xc26cee4:lambda u:0,0xc26cd10:lambda u:0,
-        0xc4fa844:lambda u:alloc(128,'title'),0xc37ad1c:content,
-        0xc26cc76:set_size,0xc26c9d8:style,0xc268964:event,
-        0xc26cbc0:lambda u:0,0xc26d3fc:lambda u:0,0xc26c02e:lambda u:0,
-        0xc3159fc:font,0xc26ceb8:lambda u:0,
-        0xc268598:lambda u:directions.append((reg(u,0),reg(u,1))) or 0,
-        0xc261020:lambda u:cleared.append((reg(u,0),reg(u,1))) or 0,
-        0xc30901c:lambda u:alloc(128,'label'),0xc30c730:lambda u:0,
-        0xc26d960:lambda u:0,0xc2da1e0:lambda u:alloc(32,'timer'),
-        0xc2d9df0:lambda u:0})
+    m.hooks.update({native_addr(0xc26a360):obj_new,native_addr(0xc26c614):obj_init,
+        native_addr(0xc2320b6):lambda u:0,native_addr(0xc26cee4):lambda u:0,native_addr(0xc26cd10):lambda u:0,
+        native_addr(0xc4fa844):lambda u:alloc(128,'title'),native_addr(0xc37ad1c):content,
+        native_addr(0xc26cc76):set_size,native_addr(0xc26c9d8):style,native_addr(0xc268964):event,
+        native_addr(0xc26cbc0):lambda u:0,native_addr(0xc26d3fc):lambda u:0,native_addr(0xc26c02e):lambda u:0,
+        native_addr(0xc3159fc):font,native_addr(0xc26ceb8):lambda u:0,
+        native_addr(0xc268598):lambda u:directions.append((reg(u,0),reg(u,1))) or 0,
+        native_addr(0xc261020):lambda u:cleared.append((reg(u,0),reg(u,1))) or 0,
+        native_addr(0xc30901c):lambda u:alloc(128,'label'),native_addr(0xc30c730):lambda u:0,
+        native_addr(0xc26d960):lambda u:0,native_addr(0xc2da1e0):lambda u:alloc(32,'timer'),
+        native_addr(0xc2d9df0):lambda u:0})
     # Real mkdir dispatch reaches the mount's +0x54 operation. A statfs call with
     # mode 0755 as its output buffer instead fails in native memset at 0x1ed.
     files={};fds={};directories={'/'};created=[]
@@ -172,13 +176,13 @@ def main():
         files[path]=files[path][:at]+data;fds[reg(u,0)][1]+=len(data);return len(data)
     def close(u):del fds[reg(u,0)];return 0
     def clock(u):m.u.mem_write(reg(u,1),struct.pack('<qii',1796083200,0,0));return 0
-    m.hooks.update({0xc11ecc8:lambda u:tcb,0xc511100:find,
-        0x20017000:mkdir,0xc390f44:lambda u:0,0xc4e10a8:memset,
-        0xc39547c:openf,0xc3955dc:readf,0xc395ac6:writef,0xc394d10:close,
-        0xc0ea200:clock})
+    m.hooks.update({native_addr(0xc11ecc8):lambda u:tcb,native_addr(0xc511100):find,
+        0x20017000:mkdir,native_addr(0xc390f44):lambda u:0,native_addr(0xc4e10a8):memset,
+        native_addr(0xc39547c):openf,native_addr(0xc3955dc):readf,native_addr(0xc395ac6):writef,native_addr(0xc394d10):close,
+        native_addr(0xc0ea200):clock})
     root=alloc(192)
     try:
-        call(0xc260edc,root,0xdeadbeef,expected_fault=True)
+        call(native_addr(0xc260edc),root,0xdeadbeef,expected_fault=True)
         raise AssertionError('old one-arg factory binding was unexpectedly safe')
     except AssertionError as err:
         assert 'uninitialized r1' in str(err),err
@@ -186,7 +190,7 @@ def main():
     # The wrong statfs binding is retained only as a regression witness.
     path=alloc(64);m.u.mem_write(path,b'/data/timetable\0')
     try:
-        call(0xc3959f4,path,0o755,expected_fault=True)
+        call(native_addr(0xc3959f4),path,0o755,expected_fault=True)
         raise AssertionError('old mkdir->statfs call did not reproduce invalid write')
     except UcError:
         pass
@@ -207,7 +211,7 @@ def main():
     # properties may contain only display values. Read the actual ROM line.
     files['/etc/build.prop']=b'ro.product.device.width=212\n'
     assert call('tt_about_on_create',0,root,0)==0
-    assert next(value for _,title,value in reversed(rows) if title=='运行固件')=='3.1.33'
+    assert next(value for _,title,value in reversed(rows) if title=='运行固件')==profile['firmware_version']
     assert not fds
     text=alloc(64);m.u.mem_write(text,'课程详情'.encode()+b'\0')
     assert call('tt_ui_label_cn',root,text,18)!=0
@@ -216,7 +220,7 @@ def main():
     # Driver registration also uses the target's native three-argument ABI.
     driver_inode=alloc(40,'inode')
     def reserve(u):m.put(reg(u,1),driver_inode);return 0
-    m.hooks.update({0xc390e10:lambda u:0,0xc390b2c:lambda u:0,0xc529218:reserve})
+    m.hooks.update({native_addr(0xc390e10):lambda u:0,native_addr(0xc390b2c):lambda u:0,native_addr(0xc529218):reserve})
     call('tt_register_driver')
     assert word(driver_inode+16)!=0 and word(driver_inode+24)==0
     assert struct.unpack('<H',m.u.mem_read(driver_inode+14,2))[0]&15==1

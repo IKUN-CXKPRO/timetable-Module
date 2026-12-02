@@ -1,0 +1,139 @@
+{
+  "target": "o66-3.1.28",
+  "firmware_sha256": "fb726472416e99ba11d1c20ce8f0d4f0831a6e9a673d63bb5918e2c3921d8845",
+  "source": "Exact user-provided AP; MC full-body 3.1.28/3.1.33 correspondences and targeted native callsite inspection; Canopus exact target clues",
+  "symbols": {
+    "L2_RX": {
+      "value": "0xc59a6d9",
+      "entry_32_bytes": "2de9f04186b00c4616461f46bdf8308001f004f818b3022e054639d0012c00f0"
+    },
+    "L2_SEND": {
+      "value": "0xc59a9e5",
+      "entry_32_bytes": "f0b500220c468bb009a90546c089099226782789fef7f8fb5448fdf7c5fa0328"
+    },
+    "L2_SESSION": {
+      "value": "0xc59b6f5",
+      "entry_32_bytes": "07494b688b4203d107e05b688b4204d0da898242f9d118467047002318467047"
+    },
+    "L2_CRYPTO": {
+      "value": "0xc597f29",
+      "entry_32_bytes": "f0b583b00f4615461e46fbf741ff044690f8400000f0030001281fd1e06c45f4"
+    },
+    "L2_CONNECTIONS": {
+      "value": "0x20092620"
+    },
+    "L2_RX_BUFFERED": {
+      "value": "0x0"
+    },
+    "L2_MTU_OFFSET": {
+      "value": "0x52"
+    },
+    "L2_TIMER": {
+      "value": "0xc327d6d",
+      "entry_32_bytes": "2de9f041064600af104888461546f7f791f90446b8b14ff0ff330361037dc0f8"
+    },
+    "L2_TIMER_DELETE": {
+      "value": "0xc327ecd",
+      "entry_32_bytes": "b0b5064d0446014600af2846f7f779fa01232046ab73fff7e7ffb0bd74240a20"
+    },
+    "OWNER_LOOP": {
+      "value": "0x200a2b80"
+    },
+    "BT_LOOP": {
+      "value": "0x2009cea0"
+    },
+    "TIMER_INIT": {
+      "value": "0xc1c0009",
+      "entry_32_bytes": "0d230b72082380b500f108024860cb620a61c26801f110034a611360c3600022"
+    },
+    "TIMER_START": {
+      "value": "0xc1c0143",
+      "entry_32_bytes": "2de9f0479946c36a044613f003068846924600af6cd100296ad05b0701d5fff7"
+    },
+    "TIMER_SIZE": {
+      "value": "0x58"
+    },
+    "UV_CLOSE": {
+      "value": "0xc1be755",
+      "entry_32_bytes": "2de9f843c36a05469c0700af03d0002299216f4868e043f00102c262027ac160"
+    },
+    "FW_OPEN": {
+      "value": "0xc390e1d",
+      "entry_32_bytes": "0eb490b582b000af07f1140301460b4853f8042b00687b60fff7b6ff041e05da"
+    },
+    "FW_CLOSE": {
+      "value": "0xc38de05",
+      "entry_32_bytes": "98b500affef764f8041e05da84f5f6ff644204604ff0ff34204698bdb0b5cab0"
+    },
+    "FW_READ": {
+      "value": "0xc38f8d1",
+      "entry_32_bytes": "b0b584b000af0d4607f10c017a60fcf7d7fa041e0adb29467a68f868fcf7f8fc"
+    },
+    "FW_WRITE": {
+      "value": "0xc38f911",
+      "entry_32_bytes": "b0b584b00d4600af41b96ff0150483f56ffa644204604ff0ff3411e007f10c01"
+    },
+    "FW_LSEEK": {
+      "value": "0xc38f273",
+      "entry_32_bytes": "b0b586b002af07f10c01c7e90023fcf706fe002804460ddbd7e90023396af868"
+    },
+    "FW_MKDIR": {
+      "value": "0xc39034d",
+      "entry_32_bytes": "f0b589b000af04460d468ef5b7fc0023c66b381dc7e90233c7e904337c60bb61"
+    },
+    "FW_RENAME": {
+      "value": "0xc390409",
+      "entry_32_bytes": "2de9f04fa9b00e46804600af002800f05e810378002b00f05a81002900f05781"
+    },
+    "FW_FSYNC": {
+      "value": "0xc38f959",
+      "entry_32_bytes": "90b583b000af391dfcf796fa041e08db7868faf7fdfd04467868fff711fa002c"
+    },
+    "FW_ERRNO": {
+      "value": "0xc112e01",
+      "entry_32_bytes": "80b500af0bf050ff08b1043080bd0148fce700bf54700920b0b5054600af6820"
+    },
+    "FW_OPENDIR": {
+      "value": "0xc112e19",
+      "entry_32_bytes": "b0b5054600af68200ef0d2ff044628b9fff7eaff0c2303602046b0bd40f60141"
+    },
+    "FW_READDIR": {
+      "value": "0xc112e79",
+      "entry_32_bytes": "98b5044600af28b9fff7beff09230360204698bd54f8040b622221467cf21cfd"
+    },
+    "FW_CLOSEDIR": {
+      "value": "0xc112e51",
+      "entry_32_bytes": "b0b5044600af38b9fff7d2ff09234ff0ff3503602846b0bd00687af2cbff0546"
+    },
+    "FW_REMOVE": {
+      "value": "0xc1137ab",
+      "entry_32_bytes": "98b500af04467ef232f858b1fff723fb0368152b07d120467cf291ff003818bf"
+    },
+    "FW_STAT": {
+      "value": "0xc38fce3",
+      "entry_32_bytes": "98b5012200affff7b4ff041e05da83f586f8644204604ff0ff34204698bd98b5"
+    }
+  },
+  "witnesses": [
+    {
+      "address": "0xc599c7a",
+      "bytes": "b4f85230",
+      "meaning": "native SAR reads connection MTU+0x52"
+    },
+    {
+      "address": "0xc59a6d8",
+      "bytes": "2de9f04186b00c4616461f46bdf8308001f004f8",
+      "meaning": "native five-argument RX reads uint16 length from stack"
+    },
+    {
+      "address": "0xc2a5d42",
+      "bytes": "774b774918681c461af75df9",
+      "meaning": "native calendar timer owner loop slot0x200a2b80"
+    },
+    {
+      "address": "0xc53b368",
+      "bytes": "6b4b0146186884f44bfe",
+      "meaning": "native BT timer loop slot0x2009cea0"
+    }
+  ]
+}

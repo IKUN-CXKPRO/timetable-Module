@@ -1,0 +1,78 @@
+# o66-3.1.28 — Xiaomi Smart Band 10 / 3.1.28
+schema = 1
+
+target_id = "o66-3.1.28"
+device = "o66"
+presentation_device = "q66"
+
+firmware_key = "xiaomi-band-10-3.1.28"
+firmware_version = "3.1.28"
+firmware_build = "9d8f394:nx_bestbsp_ap"
+firmware_sha256 = "fb726472416e99ba11d1c20ce8f0d4f0831a6e9a673d63bb5918e2c3921d8845"
+
+architecture = "armv8-m.main"
+cpu = "cortex-m33"
+instruction_set = "thumb2"
+float_abi = "soft"
+module_loader = "o66-staged-kmem-mpu"
+phone_sync = true
+extra_sources = [
+  "platform/backends/o66/calendar_reload.c",
+  "features/phone_sync/protocol/chaos_connect.c",
+  "features/phone_sync/protocol/chaos_files.c",
+  "platform/backends/chaos_connect/chaos_io.c",
+  "platform/backends/chaos_connect/bridge.c",
+  "platform/backends/o66/native_ui.c",
+]
+
+[loader]
+elf_type = "ET_REL"
+loader_family = "o66-staged"
+max_module_size = 524288
+lua_version = "Lua 5.4"
+identity_path = "/etc/build.prop"
+stage0_storage = "lua-owned-string"
+stage0_size = 4096
+stage0_mailbox_offset = 3840
+stage0_exec_size = 3840
+mpu_region_count = 8
+mpu_bitmap = 537696484
+mpu_type_addr = 3758157204
+mair0_addr = 3758157248
+mair0_expected = 4486946
+mpu_rnr = 3758157208
+mpu_rbar = 3758157212
+mpu_rlar = 3758157216
+mpu_sync = 206934207
+rw_access_attr = 0
+exec_access_attr = 1
+image_access_attr = 0
+exec_mem_attr = 1
+icache_ctrl = 134193152
+dcache_ctrl = 134201344
+cache_d_clean = 207004331
+cache_barrier = 206934207
+cache_i_invalidate = 201988127
+umem_slot = 537474728
+umem_descriptor = 1010003712
+mem_data_begin = 1010003712
+mem_data_end = 1023344640
+mem_code_alias_delta = 0
+kmem_slot = 537474460
+kmem_begin = 537832320
+kmem_end = 538309244
+kmem_malloc = 202514013
+kmem_free = 202501885
+mpu_allocate = 206934665
+mpu_configure = 206934289
+mpu_release = 206934753
+os_execute = 202828472
+io_open = 202827484
+fw_version_addr = 207935405
+fw_build_addr = 209497559
+fw_open = 205065757
+fw_read = 205060305
+fw_close = 205053445
+fw_memalign = 202514941
+fw_mallinfo = 202514333
+fw_free = 202501865

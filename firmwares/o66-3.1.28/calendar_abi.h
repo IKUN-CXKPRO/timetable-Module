@@ -1,0 +1,18 @@
+/* Exact O66 3.1.28: nanopb 0.3 descriptors; item28 / native list48. */
+#ifndef TT_O66_CALENDAR_ABI_H
+#define TT_O66_CALENDAR_ABI_H
+#include <stdint.h>
+#define CAL_PB_STREAM UINT32_C(0x0c5e5019)
+#define CAL_PB_DECODE UINT32_C(0x0c5e5dad)
+#define CAL_PB_RELEASE UINT32_C(0x0c5e5ef9)
+#define CAL_PB_FIELDS UINT32_C(0x2c7ac4fc)
+#define CAL_LIST UINT32_C(0x2008289c)
+#define CAL_LOADED UINT32_C(0x200a4599)
+#define CAL_LIST_APPEND UINT32_C(0x0c31f395)
+#define CAL_REGISTER UINT32_C(0x0c538dd5)
+#define CAL_CANCEL UINT32_C(0x0c529e4d)
+#define CAL_FREE UINT32_C(0x0c327eb5)
+#define CAL_DATA_CHANGED_EVENT UINT32_C(0x001b0001)
+#define CAL_EVENT_PUBLISH UINT32_C(0x0c4585a5)
+#define CAL_UI_REFRESH UINT32_C(0x0c24e651)
+#endif

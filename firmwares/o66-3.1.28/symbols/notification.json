@@ -1,0 +1,33 @@
+{
+  "target": "o66-3.1.28",
+  "firmware_sha256": "fb726472416e99ba11d1c20ce8f0d4f0831a6e9a673d63bb5918e2c3921d8845",
+  "source": "Exact AP native insert/init/clone and reminder event31; Canopus EVID-NOTIFY-1028-001",
+  "insert": {
+    "callable": "0xc52dad1",
+    "entry": "0xc52dad0",
+    "entry_32_bytes": "2de9f04383b0044602af48b90320334b334a3449ecf75cf00437bd46bde8f083"
+  },
+  "abi": {
+    "NOTIFY_MESSAGE_SIZE": 88,
+    "NOTIFY_REMINDER_OFFSET": 80,
+    "NOTIFY_CONTEXT_OFFSET": 84,
+    "NOTIFY_CONTEXT_SIZE": 16
+  },
+  "witnesses": [
+    {
+      "address": "0xc473558",
+      "bytes": "5820b4f6cdfd",
+      "meaning": "native message allocation88"
+    },
+    {
+      "address": "0xc473428",
+      "bytes": "6b6d6365",
+      "meaning": "native clone borrows context+84"
+    },
+    {
+      "address": "0xc473418",
+      "bytes": "95f8503084f85030",
+      "meaning": "native clone preserves reminder+80"
+    }
+  ]
+}
