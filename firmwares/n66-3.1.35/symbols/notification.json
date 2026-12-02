@@ -1,0 +1,43 @@
+{
+  "firmware_sha256": "03e838857f68a98688173053c19990571c44a561cbb90d92a7fa798c85a32522",
+  "insert": {
+    "entry": "0xc4f9a10",
+    "callable": "0xc4f9a11",
+    "entry_32_bytes": "2de9f04182b0044602af40b90320304b304a31496bf43effbd46bde8f08173f7"
+  },
+  "abi": {
+    "NOTIFY_MESSAGE_SIZE": 88,
+    "NOTIFY_TITLE_OFFSET": 16,
+    "NOTIFY_SOURCE_OFFSET": 12,
+    "NOTIFY_REMINDER_OFFSET": 76,
+    "NOTIFY_CONTEXT_OFFSET": 80,
+    "NOTIFY_CONTEXT_SIZE": 16
+  },
+  "witnesses": [
+    {
+      "address": "0xc46d0f4",
+      "bytes": "5820fdf4bbfe",
+      "meaning": "allocates 88 bytes"
+    },
+    {
+      "address": "0xc46d112",
+      "bytes": "58222946c7f03ffce36a",
+      "meaning": "copies 88-byte message"
+    },
+    {
+      "address": "0xc46cfaa",
+      "bytes": "6b8e638695f84c3084f84c3095f84e3084f84e302b6d2365",
+      "meaning": "RGB565 +50, reminder +76, focus +78, borrowed context +80"
+    },
+    {
+      "address": "0xc46cf5c",
+      "bytes": "c8680d46",
+      "meaning": "source at +12"
+    },
+    {
+      "address": "0xc46cf78",
+      "bytes": "28690028",
+      "meaning": "title at +16"
+    }
+  ]
+}

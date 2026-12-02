@@ -24,14 +24,14 @@ def run(target, image, wrong_version=False):
     assert hashlib.sha256(image).hexdigest() == profile['firmware_sha256']
     p = profile['loader']
     a = address_map(target)
-    m = Machine(image, False, flash=0xc0a0000)
+    m = Machine(image, False, flash=0xc100000 if target.startswith('n66-') else 0xc0a0000)
     u = m.u
     u.mem_map(0x3c330000, 0xcc0000)
     u.mem_map(0xe000e000, 0x2000)
     u.mem_map(0x07ffa000, 0x4000)
     source, dest, end = struct.unpack_from('<3I', image, 0x70)
-    u.mem_write(dest, image[source-0x2c0a0000:source-0x2c0a0000+end-dest])
-    module_name = f"timetable-o66-{profile['firmware_version']}.elf"
+    u.mem_write(dest, image[source-(0x2c100000 if target.startswith('n66-') else 0x2c0a0000):source-(0x2c100000 if target.startswith('n66-') else 0x2c0a0000)+end-dest])
+    module_name = f"timetable-{profile['device']}-{profile['firmware_version']}.elf"
     out = ROOT/'build'/target
     files = {
         '/data/timetable/bootstrap.bin': (out/'bootstrap/bootstrap.bin').read_bytes(),
@@ -70,7 +70,8 @@ def run(target, image, wrong_version=False):
     def word(addr): return struct.unpack('<I', u.mem_read(addr, 4))[0]
     def string(addr):
         return bytes(u.mem_read(addr, 160)).split(b'\0', 1)[0].decode()
-    heap = [0x3c400000]
+    resident_begin = max(0x3c400000, (p['mem_data_begin']+0x10000+31)&~31)
+    heap = [resident_begin]
     allocations, freed, fds, opened = {}, set(), {}, []
 
     def allocate(uc):
@@ -157,18 +158,18 @@ def run(target, image, wrong_version=False):
         assert result == (-602)&0xffffffff and not allocations and not opened
         return
     assert result == 0, (result, list(map(hex, trace)))
-    assert len(reservations) == 1 and word(inode+16) != 0 and word(inode+24) == 0
+    assert len(reservations) == 1 and word(inode+16) != 0 and word(inode+(28 if target.startswith('n66-') else 24)) == 0
     assert not fds and all(path in opened for path in files)
     assert 0x20120003 in freed
     resident = set(allocations)-freed
-    assert len(resident) == 1 and next(iter(resident)) >= 0x3c400000
+    assert len(resident) == 1 and next(iter(resident)) >= resident_begin
     assert word(p['mpu_bitmap']) == 0x2f and selector[0] == 2
     assert banks[4][1] == 0 and banks[5][1]&1
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--target', choices=['o66-3.1.28', 'o66-3.1.33'], required=True)
+    parser.add_argument('--target', choices=['o66-3.1.28', 'o66-3.1.33', 'n66-3.1.35'], required=True)
     parser.add_argument('image', type=Path)
     args = parser.parse_args()
     image = args.image.read_bytes()

@@ -57,12 +57,13 @@ int probe_dispatch(const uint8_t *p,unsigned n){
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('image', type=Path)
-    parser.add_argument('--target', default='q66-4.100.188', choices=['q66-4.100.188','q66-4.100.179','n67-3.1.190','o66-3.1.33','o66-3.1.28'])
+    parser.add_argument('--target', default='q66-4.100.188', choices=['q66-4.100.188','q66-4.100.179','n67-3.1.190','o66-3.1.33','o66-3.1.28','n66-3.1.35'])
     args = parser.parse_args()
     old=args.target=='q66-4.100.179'
     n67=args.target=='n67-3.1.190'
     o66=args.target.startswith('o66-')
-    compact=n67 or o66
+    n66=args.target=='n66-3.1.35'
+    compact=n67 or o66 or n66
     expected=tomllib.loads((ROOT/'firmwares'/args.target/'profile.toml').read_text())['firmware_sha256']
     # Exact native hook boundaries, recovered by matching bodies and callees.
     mapping={
@@ -103,15 +104,28 @@ def main():
             0xc8f379c:0xc457984,0xc535740:0xc253668,
             0xc8ca364:0xc511100,0xc338348:0xc390f44,0xc721290:0xc4e1268,
         }
+    if n66:
+        mapping={
+            0xc342c94:0xc394420,0xc33822c:0xc3903dc,0xc33d7c4:0xc3935e6,
+            0xc33dc8e:0xc39361e,0xc33d550:0xc39343c,0xc33dca6:0xc393660,
+            0xc33dc2c:0xc39227c,0xc349796:0xc15f7fa,0xc33d5a4:0xc3915ec,
+            0xc3513e8:0xc16ae70,0xc34cd2c:0xc16a414,0xc349538:0xc15f0b8,
+            0xc34d58c:0xc13b1cc,0xc33e96c:0xc3920b2,0xc351724:0xc16ae70,
+            0xc350d10:0xc16adbc,0xc3ac8b8:0xc28ab90,0xc3ac8f0:0xc28b8d0,
+            0xc721100:0xc534998,0xc721458:0xc534d20,0xc350474:0xc1658a4,
+            0xc34fdfc:0xc16afd4,0xc6e2168:0xc44c848,0xc8f38b0:0xc4f5960,
+            0xc8f379c:0xc448820,0xc535740:0xc2b55e0,
+            0xc8ca364:0xc391030,0xc338348:0xc390b84,0xc721290:0xc534bd0,
+        }
     native_addr = address_map(args.target) if o66 else lambda v:v
     if o66:
         mapping = {k:native_addr(v) for k,v in mapping.items()}
     def native(p):return mapping[p] if (old or compact) and p<0x20000000 else p
-    calendar_list=native_addr(0x20082888) if o66 else 0x200a1e98 if n67 else 0x200852d4 if old else 0x20085330
+    calendar_list=0x2006ea70 if n66 else native_addr(0x20082888) if o66 else 0x200a1e98 if n67 else 0x200852d4 if old else 0x20085330
     calendar_context=0x20084e58 if old else 0x20084ec4
     image = args.image.read_bytes()
     assert hashlib.sha256(image).hexdigest() == expected, 'Wrong firmware image'
-    m = Machine(image, initialize_data=False,flash=0xc0a0000 if o66 else 0xc080000 if n67 else 0xc0c0000)
+    m = Machine(image, initialize_data=False,flash=0xc100000 if n66 else 0xc0a0000 if o66 else 0xc080000 if n67 else 0xc0c0000)
     objects = ROOT/'build'/args.target/'module'
     with tempfile.TemporaryDirectory(prefix='q66-storage-') as tmp:
         tmp = Path(tmp)
@@ -278,7 +292,7 @@ def main():
     # Leave native rename unhooked; emulate only inode/mount dependencies.
     inode, ops = 0x20071000, 0x20071100
     m.u.mem_write(inode+14, struct.pack('<H', 3)); m.put(inode+16, ops)
-    m.put(ops+(0x5c if o66 else 0x58 if n67 else 0x64), 0x20017201, 0x20017211)
+    m.put(ops+(0x5c if o66 else 0x58 if n67 or n66 else 0x64), 0x20017201, 0x20017211)
     def find(u):
         p = reg(u, 0); m.put(p+4, inode); m.put(p+16, word(p)); m.put(p+20, 0); return 0
     renames = []
@@ -300,7 +314,10 @@ def main():
         for r, v in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3), (*args, 0, 0, 0, 0)):
             m.u.reg_write(r, v)
         m.u.reg_write(UC_ARM_REG_SP, stacktop); m.u.reg_write(UC_ARM_REG_LR, RETURN | 1)
-        m.u.emu_start(address | 1, RETURN, count=10000000)
+        try: m.u.emu_start(address | 1, RETURN, count=10000000)
+        except Exception:
+            print('ARM PC',hex(m.u.reg_read(UC_ARM_REG_PC)),'LR',hex(m.u.reg_read(UC_ARM_REG_LR)))
+            raise
         assert m.u.reg_read(UC_ARM_REG_PC) == RETURN, f'{name}: instruction budget'
         r = m.u.reg_read(UC_ARM_REG_R0); return r if r < 0x80000000 else r-(1 << 32)
 

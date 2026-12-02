@@ -154,8 +154,9 @@ def check_target(target_id: str) -> None:
     if profile.get("lvgl_version", 9) == 8:
         header = struct.unpack_from("<I", icon)[0]
         width, height = (header >> 10) & 0x7ff, (header >> 21) & 0x7ff
-        check(header & 0x3ff == 5 and len(icon) == 4 + width * height * 4,
+        check(header & 0x3ff == 5 and len(icon) == 4 + width * height * (3 if profile.get("color_depth") == 16 else 4),
               "应用图标为 LVGL v8 TRUE_COLOR_ALPHA")
+    if loader_family == "n67-staged":
         prefix_payload = {name:container_module.read_block(raw, item["offset"])["data"]
                           for name,item in packed.items()}
         for name in ["stage1.bin", "stage2.bin", "loader_profile.bin"]:
@@ -164,7 +165,7 @@ def check_target(target_id: str) -> None:
               "N67 包内 stage2 与当前构建一致")
         check(prefix_payload.get(prefix+"loader_profile.bin") == (ROOT/"firmwares"/target_id/"loader_profile.lua").read_bytes(),
               "N67 包内加载配置与固件目标一致")
-    else:
+    elif profile.get("lvgl_version", 9) != 8:
         check(icon[:1] == b"\x19" and len(icon) == 12 + struct.unpack_from("<H", icon, 6)[0]
               * struct.unpack_from("<H", icon, 8)[0], "应用图标为合法 LVGL 图片 bin")
 

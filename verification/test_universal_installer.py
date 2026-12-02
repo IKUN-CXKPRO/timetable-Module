@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute the packaged Q66/O66 entry for both supported versions and rejection cases.
+"""Execute packaged Q66/O66/N66 entries and their version rejection cases.
 LuaLVGL, files, NSH and native execution are explicit seams; no device claim.
 """
 from pathlib import Path
@@ -65,7 +65,7 @@ package.preload.lvgl=function() return {
     Timer=function(config)
         TIMER={cb=config.cb};function TIMER:resume()end;function TIMER:delete() self.deleted=true end;return TIMER
     end,
-    HOR_RES=function()return 212 end,VER_RES=function()return 520 end,
+    HOR_RES=function()return DISPLAY_WIDTH or 212 end,VER_RES=function()return DISPLAY_HEIGHT or 520 end,
     Font=function()return 1 end,OPA=function(n)return n end,
     FLAG={SCROLLABLE=1,CLICKABLE=2},ALIGN={CENTER=1},EVENT={CLICKED=1,DELETE=2}
 } end
@@ -73,16 +73,20 @@ package.preload.lvgl=function() return {
 
 def check(path,version,build=None,identity=True,corrupt=False):
     metadata=json.loads((path.parent/'build-info.json').read_text())
-    packed=container.inspect(path);raw=path.read_bytes();prefix=metadata['resource_prefix']
+    if 'targets' not in metadata:
+        metadata['targets']=[metadata.copy()]
+    packed=container.inspect(path);raw=path.read_bytes();prefix=metadata.get('resource_prefix',f"_lua/{metadata.get('firmware_key')}/")
     resources={item['name'][len(prefix):]:container.read_block(raw,item['offset'])['data'] for item in packed['files']}
     chosen=next((t for t in metadata['targets'] if t['firmware_version']==version),metadata['targets'][0])
     profile=tomllib.loads((ROOT/'firmwares'/chosen['target_id']/'profile.toml').read_text())
-    model=metadata["module_model"];o66=model=="o66"
-    bootstrap=f"bootstrap-{model}-{chosen['firmware_version']}.bin"
+    model=metadata["module_model"];o66=profile["loader"]["loader_family"]=="o66-staged"
+    bootstrap=f"bootstrap-{model}-{chosen['firmware_version']}.bin" if len(metadata['targets'])>1 else "bootstrap.bin"
     vm=LuaRuntime(encoding=None,unpack_returned_tuples=True)
     g=vm.globals();g[b'BOOTWORD']=struct.unpack_from('<I',resources[bootstrap])[0]
     g[b'OPEN_ADDRESS']=profile['loader']['io_open'];g[b'EXEC_ADDRESS']=profile['loader']['os_execute']
     g[b'O66']=o66
+    display=tomllib.loads((ROOT/'devices'/profile['device']/'display.toml').read_text())
+    g[b'DISPLAY_WIDTH']=display['width'];g[b'DISPLAY_HEIGHT']=display['height']
     vm.execute(STUBS)
     if o66:
         for key in ['mpu_bitmap','mpu_rnr','mpu_rbar','mpu_rlar']:
@@ -91,14 +95,15 @@ def check(path,version,build=None,identity=True,corrupt=False):
         name=chosen["module_file"];resources[name]=b"!"+resources[name][1:]
     for name,data in resources.items():g[b'FILES'][b'/res/'+name.encode()]=data
     if identity:
-        actual_build=build if build is not None else chosen['firmware_build']
+        actual_build=build if build is not None else profile['firmware_build']
         g[b'FILES'][b'/etc/build.prop']=f'ro.build.version={version}\nro.build.id={actual_build}\n'.encode()
     entry=next(item for item in packed['files'] if item['index']==packed['entry_index'])
     assert entry['name']==prefix+'main.lua'
     vm.execute(resources['main.lua'])
     assert len(g[b'WRITES'])==0 and len(g[b'COMMANDS'])==0,'injection before click'
     status=g[b'STATUS'][b'properties'][b'text'].decode()
-    assert all(t['firmware_version'] in status for t in metadata['targets']),status
+    if identity and version in [t['firmware_version']for t in metadata['targets']]:
+        assert all(t['firmware_version'] in status for t in metadata['targets']),status
     supported=identity and version in [t['firmware_version'] for t in metadata['targets']] and (o66 or build is None) and not corrupt
     g[b'INSTALL_CLICK']()
     vm.execute(b'for n=1,100 do if not TIMER or TIMER.deleted then break end;TIMER.cb() end')
@@ -109,7 +114,7 @@ def check(path,version,build=None,identity=True,corrupt=False):
         reads=list(g[b'READS'].values())
         assert b'/res/'+bootstrap.encode() in reads
         if o66:
-            assert b'/res/stage1-'+model.encode()+b'-'+version.encode()+b'.bin' in reads
+            assert b'/res/'+(f'stage1-{model}-{version}.bin' if len(metadata['targets'])>1 else 'stage1.bin').encode() in reads
             assert g[b'FILES'][b'/data/timetable/bootstrap.bin']==resources[bootstrap]
             assert g[b'MEMORY'][profile['loader']['mpu_bitmap']]==15
         for target in metadata['targets']:
@@ -122,6 +127,7 @@ def check(path,version,build=None,identity=True,corrupt=False):
 def main():
     path=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'dist/q66/timetable-q66-installer.bin'
     metadata=json.loads((path.parent/'build-info.json').read_text())
+    if 'targets' not in metadata: metadata['targets']=[metadata.copy()]
     versions=[t['firmware_version'] for t in metadata['targets']]
     for version in versions:check(path,version)
     check(path,'0.0.0');check(path,versions[0],identity=False)

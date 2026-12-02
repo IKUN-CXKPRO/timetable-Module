@@ -25,6 +25,8 @@ extra_sources = [
   "platform/backends/n66/native_ui.c",
 ]
 
+lvgl_version = 8
+color_depth = 16
 image_format = "lvgl8-rgb565a8"
 
 [loader]

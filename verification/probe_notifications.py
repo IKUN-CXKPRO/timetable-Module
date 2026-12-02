@@ -17,14 +17,15 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--target',required=True,choices=['q66-4.100.188','q66-4.100.179','p67-3.101.043','n67-3.1.190','o66-3.1.33','o66-3.1.28'])
+    ap.add_argument('--target',required=True,choices=['q66-4.100.188','q66-4.100.179','p67-3.101.043','n67-3.1.190','o66-3.1.33','o66-3.1.28','n66-3.1.35'])
     ap.add_argument('image',type=Path);args=ap.parse_args()
     fw=ROOT/'firmwares'/args.target;q66=args.target.startswith('q66')
     old=args.target=='q66-4.100.179'
     n67=args.target=='n67-3.1.190'
     o66=args.target.startswith('o66-')
+    n66=args.target=='n66-3.1.35'
     native_addr = address_map(args.target) if o66 else lambda v:v
-    base=0xc0a0000 if o66 else 0xc080000 if n67 else 0xc0c0000
+    base=0xc100000 if n66 else 0xc0a0000 if o66 else 0xc080000 if n67 else 0xc0c0000
     image=args.image.read_bytes();profile=tomllib.loads((fw/'profile.toml').read_text())
     assert hashlib.sha256(image).hexdigest()==profile['firmware_sha256']
     abi={k:int(v,0)for k,v in re.findall(r'#define (NOTIFY_\w+) (?:UINT32_C\()?((?:0x)?[0-9a-fA-F]+)',(fw/'notification_abi.h').read_text())}
@@ -90,17 +91,29 @@ def main():
         timers.append((r(u,0),r(u,1)));return 0x20075000
     def delete_timer(u):deleted.append(r(u,0));return 0
     def event(u):
-        assert r(u,0)==(31 if o66 else 29 if n67 else 34 if q66 else 32)and r(u,2)==1
+        assert r(u,0)==(27 if n66 else 31 if o66 else 29 if n67 else 34 if q66 else 32)and r(u,2)==1
         payload=r(u,1);assert m.u.mem_read(payload,1)==b'\x07'
         ll=word(payload+20);assert word(ll)==abi['NOTIFY_MESSAGE_SIZE']
-        first=word(ll+4)if q66 or n67 or o66 else lists[ll][0]
+        first=word(ll+4)if q66 or n67 or o66 or n66 else lists[ll][0]
         events.append((ll,first));return 0
     def observe(u,a,n,d):
         if a==abi['NOTIFY_INSERT']&~1:
             p=r(u,0);observed.append(bytes(m.u.mem_read(p,abi['NOTIFY_MESSAGE_SIZE'])))
     m.u.hook_add(UC_HOOK_CODE,observe)
     hooks={}
-    if o66:
+    if n66:
+        for a in [0xc16ae70,0xc28ab90]:hooks[a]=malloc
+        for a in [0xc16a414,0xc28b8d0]:hooks[a]=free
+        def zero(u):
+            p,n=r(u,0),r(u,1)
+            if n:m.u.mem_write(p,bytes(n))
+            return p
+        hooks.update({0xc534998:memcpy,0xc534d20:memset,0xc192580:zero,
+            0xc5348a8:lambda u:len(string(r(u,0)).encode()),0xc161664:strcpy,
+            0xc4e7efa:time,0xc1658a4:lambda u:0,0xc448820:event,0xc1d72ac:lambda u:0,
+            0xc28bcdc:create_timer,0xc28b9c4:delete_timer})
+        m.put(0x20070fec,12,0,0)
+    elif o66:
         for addr in [native_addr(v) for v in [0xc121dc8,0xc121d74,0xc2d9ee6,0xc2d9ef0]]:hooks[addr]=malloc
         for addr in [native_addr(v) for v in [0xc11eee8,0xc2d99f4]]:hooks[addr]=free
         def clock(u):m.u.mem_write(r(u,1),struct.pack('<qii',1796083200,0,0));return 0
@@ -182,12 +195,12 @@ def main():
         assert context==struct.unpack_from('<I',raw,abi['NOTIFY_CONTEXT_OFFSET'])[0]
         assert allocations[context-kind*abi['NOTIFY_CONTEXT_SIZE']]==7*abi['NOTIFY_CONTEXT_SIZE']
         assert bytes(m.u.mem_read(context,abi['NOTIFY_CONTEXT_SIZE']))==bytes(abi['NOTIFY_CONTEXT_SIZE'])
-        assert string(word(p+12))==['插件同步成功','日程数据写入成功'][kind]
-        assert string(word(p+16))=='环间课程表'
+        assert string(word(p+abi.get('NOTIFY_TITLE_OFFSET',12)))==['插件同步成功','日程数据写入成功'][kind]
+        assert string(word(p+abi.get('NOTIFY_SOURCE_OFFSET',16)))=='环间课程表'
         assert '已' in string(word(p+20))
-        assert word(p+12)!=struct.unpack_from('<I',raw,12)[0],'native firmware did not clone title'
+        assert word(p+abi.get('NOTIFY_TITLE_OFFSET',12))!=struct.unpack_from('<I',raw,abi.get('NOTIFY_TITLE_OFFSET',12))[0],'native firmware did not clone title'
         assert m.u.mem_read(p+abi['NOTIFY_REMINDER_OFFSET'],1)==b'\x01'
-        assert word(p+(80 if q66 else 72))==word(p+(84 if q66 else 76))==0
+        assert word(p+(68 if n66 else 80 if q66 else 72))==word(p+(72 if n66 else 84 if q66 else 76))==0
         assert string(word(p+28))=='/data/timetable/timetable_icon.bin'
         if q66:
             # Run the actual reminder prologue: .179 context+13, .188 context+21.
@@ -204,7 +217,7 @@ def main():
     call(timers[0][0],0)
     assert len(events)==8
     expected=['插件同步失败','插件同步已取消','日程数据写入失败','日程写入已取消','日程刷新失败']
-    assert [string(word(p+12)) for _,p in events[-5:]]==expected
+    assert [string(word(p+abi.get('NOTIFY_TITLE_OFFSET',12))) for _,p in events[-5:]]==expected
     for _,p in events[-5:]:
         context=word(p+abi['NOTIFY_CONTEXT_OFFSET'])
         assert bytes(m.u.mem_read(context,abi['NOTIFY_CONTEXT_SIZE']))==bytes(abi['NOTIFY_CONTEXT_SIZE'])
