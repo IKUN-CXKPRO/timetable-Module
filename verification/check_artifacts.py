@@ -68,11 +68,15 @@ def check_universal(out: Path, metadata: dict) -> None:
         payload = container_module.read_block(raw, item["offset"])["data"]
         check(payload == (out/name).read_bytes() and hashlib.sha256(payload).hexdigest() == target["module_sha256"], f"{version} 内嵌 ELF 与交付一致")
         check(elf_header(payload) == (1,40), f"{version} ELF 架构正确")
-        if metadata["loader_family"] == "band11-bootstrap":
+        if metadata["loader_family"] in ("band11-bootstrap", "o66-staged"):
             bootstrap = f"bootstrap-{metadata['module_model']}-{version}.bin"
             binary = container_module.read_block(raw, packed[prefix+bootstrap]["offset"])["data"]
             check((b"/data/timetable/"+name.encode()+b"\0") in binary, f"{version} bootstrap 读取对应 ELF")
             check(binary == (ROOT/'build'/target['target_id']/'bootstrap/bootstrap.bin').read_bytes(), f"{version} bootstrap 与本次构建一致")
+            if metadata["loader_family"] == "o66-staged":
+                stage = f"stage1-{metadata['module_model']}-{version}.bin"
+                data = container_module.read_block(raw, packed[prefix+stage]["offset"])["data"]
+                check(data == (ROOT/'build'/target['target_id']/'o66_stage1/stage1.bin').read_bytes(), f"{version} stage1 与本次构建一致")
     for name, record in metadata["artifacts"].items():
         check(hashlib.sha256((out/name).read_bytes()).hexdigest() == record["sha256"], f"{name} 哈希一致")
     check(metadata["device_status"] == "NOT_PROBED", "单安装包如实标记未真机验证")

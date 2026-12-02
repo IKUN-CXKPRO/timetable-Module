@@ -456,6 +456,16 @@ def band11_profile(target: Target, extra: dict | None = None) -> dict:
     return profile
 
 
+def o66_profile(target: Target, extra: dict | None = None) -> dict:
+    return {
+        **target.profile["loader"],
+        "target_id": target.target_id,
+        "firmware_version": target.profile["firmware_version"],
+        "firmware_build": target.profile["firmware_build"],
+        **(extra or {}),
+    }
+
+
 def render_installer(target: Target, extra_profile: dict | None = None,
                      profiles: dict | None = None, targets: dict | None = None) -> bytes:
     module = target.module
@@ -502,37 +512,7 @@ def render_installer(target: Target, extra_profile: dict | None = None,
     elif loader_family == "o66-staged":
         template = (ROOT / "loader" / "watchface" / "templates" / "installer_o66.lua").read_text(encoding="utf-8")
         ldr = target.profile["loader"]
-        profile = {
-            "target_id": target.target_id,
-            "firmware_version": target.profile["firmware_version"],
-            "firmware_build": target.profile["firmware_build"],
-            "lua_version": ldr["lua_version"],
-            "identity_path": ldr["identity_path"],
-            "stage0_storage": ldr["stage0_storage"],
-            "stage0_size": int(ldr["stage0_size"]),
-            "stage0_mailbox_offset": int(ldr["stage0_mailbox_offset"]),
-            "stage0_exec_size": int(ldr["stage0_exec_size"]),
-            "mpu_region_count": int(ldr["mpu_region_count"]),
-            "mpu_bitmap": int(ldr["mpu_bitmap"]),
-            "mpu_type_addr": int(ldr["mpu_type_addr"]),
-            "mair0_addr": int(ldr["mair0_addr"]),
-            "mair0_expected": int(ldr["mair0_expected"]),
-            "mpu_rnr": int(ldr["mpu_rnr"]),
-            "mpu_rbar": int(ldr["mpu_rbar"]),
-            "mpu_rlar": int(ldr["mpu_rlar"]),
-            "mpu_sync": int(ldr["mpu_sync"]),
-            "rw_access_attr": int(ldr["rw_access_attr"]),
-            "exec_access_attr": int(ldr["exec_access_attr"]),
-            "exec_mem_attr": int(ldr["exec_mem_attr"]),
-            "cache_d_clean": int(ldr["cache_d_clean"]),
-            "cache_i_invalidate": int(ldr["cache_i_invalidate"]),
-            "umem_slot": int(ldr["umem_slot"]),
-            "umem_descriptor": int(ldr["umem_descriptor"]),
-            "mem_data_begin": int(ldr["mem_data_begin"]),
-            "mem_data_end": int(ldr["mem_data_end"]),
-            "os_execute": int(ldr["os_execute"]),
-            **(extra_profile or {}),
-        }
+        profile = o66_profile(target, extra_profile)
         config = {
             "token": stem,
             "title": f"{module['display_name']} 安装器",
@@ -804,7 +784,7 @@ def package_universal(targets: list[Target]) -> Path:
     if len(families) != 1:
         raise SystemExit("同一单安装包不能混用不同加载器系列")
     family = next(iter(families))
-    if len(targets) > 1 and family not in ("band11-bootstrap", "insmod"):
+    if len(targets) > 1 and family not in ("band11-bootstrap", "o66-staged", "insmod"):
         raise SystemExit(f"{family} 尚未提供多固件路由；当前该设备可打包单固件")
     targets = sorted(targets, key=lambda t: tuple(map(int, t.profile["firmware_version"].split("."))))
     for target in targets:
@@ -825,16 +805,23 @@ def package_universal(targets: list[Target]) -> Path:
         resources[icon_name] = current[icon_name]
         filename = target.module_filename
         resources[filename] = current[filename]
-        if family == "band11-bootstrap":
+        if family in ("band11-bootstrap", "o66-staged"):
             bootstrap = f"bootstrap-{target.model}-{target.profile['firmware_version']}.bin"
             resources[bootstrap] = current["bootstrap.bin"]
-            profiles[target.profile["firmware_version"]] = band11_profile(target, {
+            extra = {
                 "module_file": filename, "module_size": len(current[filename]),
                 "module_crc": zlib.crc32(current[filename]) & 0xffffffff,
                 "bootstrap_file": bootstrap, "bootstrap_size": len(current["bootstrap.bin"]),
                 "bootstrap_crc": zlib.crc32(current["bootstrap.bin"]) & 0xffffffff,
                 "icon_size": len(current[icon_name]), "icon_crc": zlib.crc32(current[icon_name]) & 0xffffffff,
-            })
+            }
+            if family == "o66-staged":
+                stage1 = f"stage1-{target.model}-{target.profile['firmware_version']}.bin"
+                resources[stage1] = current["stage1.bin"]
+                extra.update(stage1_file=stage1, stage1_size=len(current["stage1.bin"]),
+                             stage1_crc=zlib.crc32(current["stage1.bin"]) & 0xffffffff)
+            profiles[target.profile["firmware_version"]] = (
+                o66_profile(target, extra) if family == "o66-staged" else band11_profile(target, extra))
         else:
             routes[target.profile["firmware_version"]] = {
                 "id": target.firmware_key, "module": filename, "icon": icon_name,

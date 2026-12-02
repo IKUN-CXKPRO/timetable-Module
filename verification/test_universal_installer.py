@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute the packaged Q66 entry for both supported versions and rejection cases.
+"""Execute the packaged Q66/O66 entry for both supported versions and rejection cases.
 LuaLVGL, files, NSH and native execution are explicit seams; no device claim.
 """
 from pathlib import Path
@@ -37,6 +37,7 @@ local function native_execute(command)
     if addr then FILES[path]=string.format('value=0x%08x',assert(MEMORY[tonumber(addr,16)],addr));return 0 end
     local at,value=command:match('^mw (%x+)=(%x+)$')
     if at then MEMORY[tonumber(at,16)]=tonumber(value,16);return 0 end
+    if O66 and command:find('exec 0x20003021',1,true) then MEMORY[0x20003f20]=0;LOADED=true end
     if command:match('^exec 0x%x+ > ') then MEMORY[0x20003010]=0;LOADED=true end
     return 0
 end
@@ -76,11 +77,16 @@ def check(path,version,build=None,identity=True,corrupt=False):
     resources={item['name'][len(prefix):]:container.read_block(raw,item['offset'])['data'] for item in packed['files']}
     chosen=next((t for t in metadata['targets'] if t['firmware_version']==version),metadata['targets'][0])
     profile=tomllib.loads((ROOT/'firmwares'/chosen['target_id']/'profile.toml').read_text())
-    bootstrap=f"bootstrap-q66-{chosen['firmware_version']}.bin"
+    model=metadata["module_model"];o66=model=="o66"
+    bootstrap=f"bootstrap-{model}-{chosen['firmware_version']}.bin"
     vm=LuaRuntime(encoding=None,unpack_returned_tuples=True)
     g=vm.globals();g[b'BOOTWORD']=struct.unpack_from('<I',resources[bootstrap])[0]
     g[b'OPEN_ADDRESS']=profile['loader']['io_open'];g[b'EXEC_ADDRESS']=profile['loader']['os_execute']
+    g[b'O66']=o66
     vm.execute(STUBS)
+    if o66:
+        for key in ['mpu_bitmap','mpu_rnr','mpu_rbar','mpu_rlar']:
+            g[b'MEMORY'][profile['loader'][key]]=15 if key=='mpu_bitmap' else 0
     if corrupt:
         name=chosen["module_file"];resources[name]=b"!"+resources[name][1:]
     for name,data in resources.items():g[b'FILES'][b'/res/'+name.encode()]=data
@@ -92,8 +98,8 @@ def check(path,version,build=None,identity=True,corrupt=False):
     vm.execute(resources['main.lua'])
     assert len(g[b'WRITES'])==0 and len(g[b'COMMANDS'])==0,'injection before click'
     status=g[b'STATUS'][b'properties'][b'text'].decode()
-    assert '4.100.179' in status and '4.100.188' in status,status
-    supported=identity and version in [t['firmware_version'] for t in metadata['targets']] and build is None and not corrupt
+    assert all(t['firmware_version'] in status for t in metadata['targets']),status
+    supported=identity and version in [t['firmware_version'] for t in metadata['targets']] and (o66 or build is None) and not corrupt
     g[b'INSTALL_CLICK']()
     vm.execute(b'for n=1,100 do if not TIMER or TIMER.deleted then break end;TIMER.cb() end')
     if supported:
@@ -102,6 +108,10 @@ def check(path,version,build=None,identity=True,corrupt=False):
         assert '安装完成' in g[b'STATUS'][b'properties'][b'text'].decode()
         reads=list(g[b'READS'].values())
         assert b'/res/'+bootstrap.encode() in reads
+        if o66:
+            assert b'/res/stage1-'+model.encode()+b'-'+version.encode()+b'.bin' in reads
+            assert g[b'FILES'][b'/data/timetable/bootstrap.bin']==resources[bootstrap]
+            assert g[b'MEMORY'][profile['loader']['mpu_bitmap']]==15
         for target in metadata['targets']:
             if target!=chosen:assert b'/res/'+target['module_file'].encode() not in reads
         assert g[b'FILES'][b'/dev/timetable']==b'R'
@@ -111,9 +121,13 @@ def check(path,version,build=None,identity=True,corrupt=False):
 
 def main():
     path=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'dist/q66/timetable-q66-installer.bin'
-    for version in ['4.100.179','4.100.188']:check(path,version)
-    check(path,'4.100.179',corrupt=True)
-    check(path,'4.100.999');check(path,'4.100.188',build='wrong-build');check(path,'4.100.188',identity=False)
-    print('PASS packaged Q66 Lua: both firmware routes select matching ELF/bootstrap, stage and register; unsupported/missing version, wrong build and corrupt ELF execute no native commands')
+    metadata=json.loads((path.parent/'build-info.json').read_text())
+    versions=[t['firmware_version'] for t in metadata['targets']]
+    for version in versions:check(path,version)
+    check(path,'0.0.0');check(path,versions[0],identity=False)
+    if metadata['module_model']=='q66':
+        check(path,versions[0],corrupt=True)
+        check(path,versions[0],build='wrong-build')
+    print(f"PASS packaged {metadata['module_model'].upper()} Lua: {versions}; exact per-version ELF/bootstrap/stage selection and registration; unsupported/missing version performs no writes or native commands")
     print('NSH execution, memory, VFS and display are seams; not a device injection test.')
 if __name__=='__main__':main()

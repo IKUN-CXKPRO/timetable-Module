@@ -1,7 +1,7 @@
 -- 环间课程表 安装器（Band 10 / o66 Watchface Lua Loader）
 --
 -- 由 build.py 从模板生成，不要手改生成物。
--- 仅校验系统固件版本（3.1.33），去除多余校验，加载 ET_REL 后通过 /dev/timetable 登记应用。
+-- 根据模块文件名选择系统固件版本，加载 ET_REL 后通过 /dev/timetable 登记应用。
 
 -- @CONFIG@
 -- @UI@
@@ -25,7 +25,7 @@ local recovery = (function()
         if type(os) ~= "table" or type(os.execute) ~= "function" then
             return nil, "系统执行接口不可用"
         end
-        return os.execute, "系统固件 3.1.33 已就绪"
+        return os.execute, "系统固件 " .. profile.firmware_version .. " 已就绪"
     end
 
     return M
@@ -111,8 +111,8 @@ local native_loader = (function()
 
         local function work()
             checkpoint("正在准备安装文件")
-            local stage1 = read(resources .. "stage1.bin")
-            local stage2 = read(resources .. "bootstrap.bin")
+            local stage1 = read(resources .. (profile.stage1_file or "stage1.bin"))
+            local stage2 = read(resources .. (profile.bootstrap_file or "bootstrap.bin"))
             local module = read(resources .. profile.module_file)
             local icon = read(resources .. CONFIG.icon_name)
             check(stage1 and stage2 and module and icon, "安装资源读取失败")
@@ -193,9 +193,18 @@ local native_loader = (function()
 end)()
 
 local PROFILE = CONFIG.profile
-local selected, profile_err = recovery.select_profile({[PROFILE.firmware_version] = PROFILE})
+local profiles = {}
+for _, candidate in pairs(CONFIG.profiles or {PROFILE}) do
+    local _, version = module_catalog.parse(candidate.module_file)
+    if not version or version ~= candidate.firmware_version or profiles[version] then
+        error("模块名称或固件版本无效/重复", 0)
+    end
+    profiles[version] = candidate
+end
+local selected, profile_err = recovery.select_profile(profiles)
 local recovery_ok, recovery_res, recovery_msg = false, profile_err, nil
 if selected then
+    PROFILE = selected
     recovery_ok, recovery_res, recovery_msg = pcall(recovery.recover, PROFILE)
 end
 local execute = recovery_ok and type(recovery_res) == "function" and recovery_res or nil

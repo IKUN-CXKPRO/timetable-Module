@@ -1,7 +1,7 @@
 /*
  * o66_stage1.c — Band 10 (o66) 独立 staged Kmem/MPU 加载器（stage1）
  *
- * 仅保留系统固件版本校验（3.1.33），去除多余的寄存器/CRC/对齐校验。
+ * 系统固件版本和原生入口由目标 profile 注入，所有 O66 版本复用此加载流程。
  */
 #include <stdint.h>
 
