@@ -26,6 +26,7 @@ python3 build.py --target o66-3.1.28            # Band 10 / .28
 python3 build.py --target o66-3.1.33            # Band 10 / .33
 python3 build.py --device q66 --universal       # Q66 两个固件合成一个安装包
 python3 build.py --all
+python3 build.py --all --universal              # 每个设备代号一个安装包
 python3 build.py --target p67-3.101.043 --clean
 python3 verification/check_artifacts.py         # 产物自检
 ```
@@ -59,7 +60,8 @@ python3 verification/check_artifacts.py q66
 该命令编译所选设备的全部已登记固件，分版本文件保留在 `build/`，交付目录只生成一个安装包。
 Q66 包含 4.100.179 和 4.100.188 各自的 ELF/bootstrap；Lua 解析模块名中的机型与固件，
 显示适配列表，读取运行版本后选择对应资源。版本未知或不支持时不执行注入，既有精确 Build 校验保留。
-原 `--device q66` 仍分别生成每个固件的独立包；`--universal` 必须配合 `--device`。
+原 `--device q66` 仍分别生成每个固件的独立包。
+`--all --universal` 会按设备代号分组，输出 `dist/n66/`、`dist/n67/`、`dist/o66/`、`dist/p67/`、`dist/q66/`，每个目录包含该设备全部已适配固件的 ELF 和一个通用安装包。
 P67 使用 `--device p67`；O66 使用 `--device o66 --universal` 将 3.1.28 / 3.1.33 合成一个包，输出 `dist/o66/timetable-o66-installer.bin`。
 N66 和 N67 当前各只有一个固件，单包模式也可使用。
 新增多个固件时需要使用同一加载器系列；当前多固件路由支持 Q66 bootstrap、O66 staged 和 P67 insmod 系列。

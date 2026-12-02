@@ -59,6 +59,7 @@ def check_universal(out: Path, metadata: dict) -> None:
     check(entry is not None and entry["name"] == prefix + "main.lua", "单安装包入口为 main.lua")
     check(info["version"] == container_module.version_word(metadata["module_version"]), "单安装包版本与模块一致")
     check(all(name.startswith(prefix) for name in packed), "单安装包资源使用统一机型目录")
+    single_target = len(metadata["targets"]) == 1
     versions = set()
     for target in metadata["targets"]:
         version, name = target["firmware_version"], target["module_file"]
@@ -69,14 +70,28 @@ def check_universal(out: Path, metadata: dict) -> None:
         check(payload == (out/name).read_bytes() and hashlib.sha256(payload).hexdigest() == target["module_sha256"], f"{version} 内嵌 ELF 与交付一致")
         check(elf_header(payload) == (1,40), f"{version} ELF 架构正确")
         if metadata["loader_family"] in ("band11-bootstrap", "o66-staged"):
-            bootstrap = f"bootstrap-{metadata['module_model']}-{version}.bin"
+            bootstrap = "bootstrap.bin" if single_target else f"bootstrap-{metadata['module_model']}-{version}.bin"
             binary = container_module.read_block(raw, packed[prefix+bootstrap]["offset"])["data"]
             check((b"/data/timetable/"+name.encode()+b"\0") in binary, f"{version} bootstrap 读取对应 ELF")
             check(binary == (ROOT/'build'/target['target_id']/'bootstrap/bootstrap.bin').read_bytes(), f"{version} bootstrap 与本次构建一致")
             if metadata["loader_family"] == "o66-staged":
-                stage = f"stage1-{metadata['module_model']}-{version}.bin"
+                stage = "stage1.bin" if single_target else f"stage1-{metadata['module_model']}-{version}.bin"
                 data = container_module.read_block(raw, packed[prefix+stage]["offset"])["data"]
                 check(data == (ROOT/'build'/target['target_id']/'o66_stage1/stage1.bin').read_bytes(), f"{version} stage1 与本次构建一致")
+        elif metadata["loader_family"] == "n67-staged":
+            for stage, source in (("stage1.bin", "stages/stage1.bin"),
+                                  ("stage2.bin", "stages/stage2.bin"),
+                                  ("loader_profile.bin", f"firmwares/{target['target_id']}/loader_profile.lua")):
+                item = packed[prefix + stage]
+                data = container_module.read_block(raw, item["offset"])["data"]
+                if stage == "stage1.bin":
+                    # N67 wraps the raw stage1 machine code in a Lua word table.
+                    check(data.startswith(b"return {size="), f"{version} {stage} 为 Lua stage1 表")
+                else:
+                    expected = ((ROOT / "build" / target["target_id"] / source).read_bytes()
+                                if source.startswith("stages/") else
+                                (ROOT / source).read_bytes())
+                    check(data == expected, f"{version} {stage} 与本次构建一致")
     for name, record in metadata["artifacts"].items():
         check(hashlib.sha256((out/name).read_bytes()).hexdigest() == record["sha256"], f"{name} 哈希一致")
     check(metadata["device_status"] == "NOT_PROBED", "单安装包如实标记未真机验证")

@@ -6,10 +6,11 @@
     python3 build.py --device p67
     python3 build.py --device q66 --universal
     python3 build.py --all
+    python3 build.py --all --universal
     python3 build.py --target p67-3.101.043 --clean
 
 一次构建完成：选目标 -> 编译模块 -> ELF 检查 -> 生成预览块 -> 打包表盘容器
--> 输出 dist/<target-id>/。
+-> 输出 dist/<target-id>/，或在 --universal 下输出 dist/<device>/。
 
 模块是**独立**的：自己注册 /dev/timetable，自己登记原生应用，由本项目的
 表盘安装器 insmod，不依赖任何第三方 Supervisor。
@@ -902,19 +903,41 @@ def package_universal(targets: list[Target]) -> Path:
     return container
 
 
+def clean_universal_outputs(targets: list[Target], clear_dist_root: bool = False) -> None:
+    """Remove stale per-firmware outputs before creating device-level packages."""
+    devices = {target.device for target in targets}
+    for target in targets:
+        for path in (target.out, target.dist):
+            if path.exists():
+                shutil.rmtree(path)
+    for device in devices:
+        for path in (BUILD / "universal" / device, DIST / device):
+            if path.exists():
+                shutil.rmtree(path)
+    if clear_dist_root and DIST.is_dir():
+        for path in DIST.iterdir():
+            if path.name == ".gitkeep" or path.name in devices:
+                continue
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="环间课程表统一构建入口")
     choice = parser.add_mutually_exclusive_group()
     choice.add_argument("--target", help="精确固件目标 ID，如 p67-3.101.043")
     choice.add_argument("--device", help="机型，如 p67")
     choice.add_argument("--all", action="store_true", help="构建全部已适配目标")
-    parser.add_argument("--universal", action="store_true", help="配合 --device，将该设备全部已适配固件打包成一个安装器")
+    parser.add_argument("--universal", action="store_true",
+                        help="配合 --device 或 --all，按设备代号合并已适配固件")
     parser.add_argument("--list-targets", action="store_true", help="列出已登记目标")
     parser.add_argument("--clean", action="store_true", help="清理该目标的中间产物与产物")
     args = parser.parse_args(argv)
 
-    if args.universal and not args.device:
-        parser.error("--universal 必须与 --device 一起使用")
+    if args.universal and not args.device and not args.all:
+        parser.error("--universal 必须与 --device 或 --all 一起使用")
     targets = load_targets()
     if args.list_targets:
         widths = max(len(t.target_id) for t in targets)
@@ -932,12 +955,18 @@ def main(argv: list[str]) -> int:
                     shutil.rmtree(path)
                     print(f"清理 {path}")
         if args.universal:
-            for path in (BUILD/"universal"/selected[0].device, DIST/selected[0].device):
-                if path.exists():shutil.rmtree(path);print(f"清理 {path}")
+            for device in {target.device for target in selected}:
+                for path in (BUILD/"universal"/device, DIST/device):
+                    if path.exists():shutil.rmtree(path);print(f"清理 {path}")
         return 0
 
     if args.universal:
-        package_universal(selected)
+        clean_universal_outputs(selected, clear_dist_root=args.all)
+        if args.all:
+            for device in sorted({target.device for target in selected}):
+                package_universal([target for target in selected if target.device == device])
+        else:
+            package_universal(selected)
         return 0
     for t in selected:
         build_target(t)
